@@ -10,6 +10,7 @@ import { fileSizeText, sendProblemText } from '../shared/sends-text'
 import { Button, Group, Notice, Tabs, TextField, useLoad, useToast } from '../shared/ui/components'
 import { errorMessage, t } from '../shared/ui/i18n'
 import { Icon } from '../shared/ui/icons'
+import { repromptCancelled, withReprompt } from '../popup/reprompt'
 import { ask } from './ask'
 import { stageFile } from './files'
 import { useBackgroundHeld } from './keepalive'
@@ -189,7 +190,15 @@ export function NewSend(props: {
 
   const copyLink = async (id: string) => {
     try {
-      const done = await ask('sendCopyLink', { id })
+      const done = await withReprompt(
+        (password) =>
+          ask('sendCopyLink', {
+            id,
+            ...(password === undefined ? {} : { password }),
+          }),
+        'copy',
+      )
+      if (done === repromptCancelled) return
       if (done.ok) say(t('sends_linkCopied'), t('sends_clipboardClears'))
       else say(sendProblemText(done))
     } catch (failure) {

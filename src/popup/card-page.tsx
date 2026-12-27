@@ -45,6 +45,7 @@ import {
 import { changedFrom, useDraft } from './use-draft'
 import { HistorySection } from './item-history'
 import { DeleteQuestion, DetailRow, ItemBar, SecretRow, useFillForm } from './items-ui'
+import { ItemRepromptToggle, repromptCancelled, withReprompt } from './reprompt'
 import type { Route } from './route'
 import { ask } from './send'
 import { TagEditor } from './tools/tag-editor'
@@ -91,8 +92,12 @@ export function CardPage(props: {
   }
   const expiry = monthYearText(card.expMonth, card.expYear)
   const validFrom = monthYearText(card.validFromMonth, card.validFromYear)
-  const secret = (what: 'cardNumber' | 'cardCode' | 'cardPin') => () =>
-    ask('showSecret', { what, id: card.id })
+  const secret = (what: 'cardNumber' | 'cardCode' | 'cardPin') => (password?: string) =>
+    ask('showSecret', {
+      what,
+      id: card.id,
+      ...(password === undefined ? {} : { password }),
+    })
   return (
     <div class="screen">
       <ItemBar
@@ -202,6 +207,13 @@ export function CardPage(props: {
           </Section>
         )}
         <FieldsSection item={{ kind: 'card', id: card.id }} fields={card.fields} />
+        {card.space?.canEdit !== false && (
+          <ItemRepromptToggle
+            item={{ kind: 'card', id: card.id }}
+            reprompt={card.reprompt === true}
+            onChanged={() => vault.reload()}
+          />
+        )}
         <LinksSection
           item={{ kind: 'card', id: card.id }}
           onRoute={props.onRoute}
@@ -238,10 +250,19 @@ export function EditCard(props: {
   /** What was typed before the popup closed on this form. */
   restore?: Record<string, unknown>
 }) {
-  const full = useLoad<CardFull | undefined>(
-    () => (props.id === null ? Promise.resolve(undefined) : ask('revealCard', { id: props.id })),
-    [props.id],
-  )
+  const full = useLoad<CardFull | undefined>(async () => {
+    if (props.id === null) return undefined
+    const id = props.id
+    const loaded = await withReprompt(
+      (password) => ask('revealCard', { id, ...(password === undefined ? {} : { password }) }),
+      'show',
+    )
+    if (loaded === repromptCancelled) {
+      props.onBack()
+      return undefined
+    }
+    return loaded
+  }, [props.id])
   if (props.id !== null && full.value === undefined) {
     return (
       <div class="screen">
@@ -283,6 +304,7 @@ export interface CardDraft {
   pin: string
   note: string
   pinned: boolean
+  reprompt: boolean
 }
 
 export function draftOf(card: CardFull | undefined): CardDraft {
@@ -297,6 +319,7 @@ export function draftOf(card: CardFull | undefined): CardDraft {
     pin: card?.pin ?? '',
     note: card?.note ?? '',
     pinned: card?.pinned ?? false,
+    reprompt: card?.reprompt === true,
   }
 }
 
@@ -328,6 +351,7 @@ export function inputOf(draft: CardDraft): { input: CardInput } | { problem: str
     ...(from.year === null ? {} : { validFromYear: from.year }),
     ...(draft.note.trim() === '' ? {} : { note: draft.note.trim() }),
     pinned: draft.pinned,
+    ...(draft.reprompt ? { reprompt: true } : {}),
   }
   return { input }
 }
@@ -394,14 +418,24 @@ function CardForm(props: {
     setBusy(true)
     setError(undefined)
     try {
-      const saved = await ask('saveCard', {
-        id: props.id,
-        input: {
-          ...made.input,
-          ...(opened === undefined ? {} : { base: opened }),
-          ...extras.members(),
-        },
-      })
+      const saved = await withReprompt(
+        (password) =>
+          ask('saveCard', {
+            id: props.id,
+            input: {
+              ...made.input,
+              ...(draft.reprompt !== start.reprompt ? { reprompt: draft.reprompt } : {}),
+              ...(opened === undefined ? {} : { base: opened }),
+              ...extras.members(),
+            },
+            ...(password === undefined ? {} : { password }),
+          }),
+        'setting',
+      )
+      if (saved === repromptCancelled) {
+        setBusy(false)
+        return
+      }
       endDraft()
       await props.vault.reload()
       props.onSaved(saved.id)
@@ -519,6 +553,12 @@ function CardForm(props: {
               checked={draft.pinned}
               label={t('items_pin')}
               onChange={(on) => set('pinned', on)}
+            />
+            <Switch
+              checked={draft.reprompt}
+              label={t('hardening_itemReprompt')}
+              detail={t('hardening_itemRepromptDetail')}
+              onChange={(on) => set('reprompt', on)}
             />
           </Group>
           <LinkPicker {...extras.linkProps} />

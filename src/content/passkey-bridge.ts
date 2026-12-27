@@ -9,6 +9,7 @@
 //   send), or the page script says `cancel`. If the extension is gone, or it fails to answer, the request ends as `fallback`, so
 //   the page script calls the browser's own function.
 import type { Answer } from '../shared/api'
+import { isAutomatedBrowser } from '../shared/automation'
 import type { PasskeyOutcome, PasskeyStart } from '../shared/passkeys'
 import { isRecord, passkeyMarker, requestId } from './passkey-protocol'
 
@@ -134,11 +135,13 @@ export function startPasskeyBridge(win: Window, runtime: BridgeRuntime): void {
       port.close()
     }
     port.postMessage({ op: 'ack' })
+    const automated = isAutomatedBrowser(win.navigator)
     void call('passkeyBegin', {
       id,
       type: data.type,
       conditional: data.conditional,
       options: data.options,
+      ...(automated ? { automated: true } : {}),
     }).then((answer) => {
       const start = startOf(answer)
       if (start.outcome !== 'pending') end(id, start)

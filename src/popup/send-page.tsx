@@ -24,6 +24,7 @@ import { sendKindText, sendOpensText, sendProblemText, sendStatusText } from '..
 import type { QrModules } from '../shared/transfer'
 import { QrImage } from '../transfer/qr'
 import type { Vault } from './data'
+import { repromptCancelled, withReprompt } from './reprompt'
 import { ask } from './send'
 import './sends.css'
 
@@ -222,7 +223,15 @@ export function SendPage(props: { id: string; vault: Vault; onBack: () => void }
 
   const copyLink = async () => {
     try {
-      const done = await ask('sendCopyLink', { id: send.id })
+      const done = await withReprompt(
+        (password) =>
+          ask('sendCopyLink', {
+            id: send.id,
+            ...(password === undefined ? {} : { password }),
+          }),
+        'copy',
+      )
+      if (done === repromptCancelled) return
       if (!done.ok) say(sendProblemText(done))
       else
         say(
@@ -236,7 +245,15 @@ export function SendPage(props: { id: string; vault: Vault; onBack: () => void }
 
   const showQr = async () => {
     try {
-      const done = await ask('sendQr', { id: send.id })
+      const done = await withReprompt(
+        (password) =>
+          ask('sendQr', {
+            id: send.id,
+            ...(password === undefined ? {} : { password }),
+          }),
+        'show',
+      )
+      if (done === repromptCancelled) return
       if (!done.ok) say(sendProblemText(done))
       else setQr(done.value)
     } catch (failure) {

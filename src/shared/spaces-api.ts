@@ -478,7 +478,11 @@ declare module './api' {
       permission: CollectionPermission | null
     }): Promise<void>
     spaceHeld(args: { id: string }): Promise<HeldItemView[]>
-    spaceHeldContent(args: { id: string; item: string }): Promise<HeldContentView | null>
+    spaceHeldContent(args: {
+      id: string
+      item: string
+      password?: string
+    }): Promise<HeldContentView | null>
     spaceKeepHeld(args: { id: string; item: string; seen?: string }): Promise<void>
     spaceDeleteHeld(args: { id: string; item: string }): Promise<void>
     ownFingerprint(): Promise<string | null>

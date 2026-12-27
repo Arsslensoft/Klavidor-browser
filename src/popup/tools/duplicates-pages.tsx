@@ -17,6 +17,7 @@ import {
 } from '../../shared/ui/components'
 import { formatDate, hasMessage, t, tCount } from '../../shared/ui/i18n'
 import type { Vault } from '../data'
+import { repromptCancelled, withReprompt } from '../reprompt'
 import { isStale, toolsError, toolsLoadError } from './errors'
 import { ask } from '../send'
 import type { ToolsRoute } from './routes'
@@ -283,7 +284,20 @@ export function DuplicateReviewPage(props: { keyText: string; vault: Vault; onBa
       // What the person didn't change is what was preselected: the newest copy
       const chosen: Record<string, string> = {}
       for (const field of data.fields) chosen[field.id] = picks[field.id] ?? field.picked
-      const done = await ask('duplicateMerge', { key: data.key, keptId, picks: chosen })
+      const done = await withReprompt(
+        (password) =>
+          ask('duplicateMerge', {
+            key: data.key,
+            keptId,
+            picks: chosen,
+            ...(password === undefined ? {} : { password }),
+          }),
+        'setting',
+      )
+      if (done === repromptCancelled) {
+        setBusy(false)
+        return
+      }
       await props.vault.reload()
       say(
         done.skipped !== undefined && done.skipped > 0

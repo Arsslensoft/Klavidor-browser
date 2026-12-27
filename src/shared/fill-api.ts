@@ -38,6 +38,8 @@ export type FillWait = 'insecure' | 'frame' | 'site' | 'lookAlike'
  */
 export interface FillPlan {
   confirm: null | { origin: string; frameId: number; reason: FillWait; lookAlikeOf?: string }
+  /** True when filling this item requires confirming the vault password first. */
+  reprompt?: boolean
 }
 
 /** What an image's code turned out to be, once the page that asked for it takes it. */

@@ -5,6 +5,7 @@ import { Button, Notice, PageHeader, useLoad } from '../shared/ui/components'
 import { formatDateTime, t } from '../shared/ui/i18n'
 import { useCopy } from './copy'
 import { hostOf } from './format'
+import { repromptCancelled, withReprompt } from './reprompt'
 import type { Prefill } from './route'
 import { ask } from './send'
 
@@ -96,7 +97,17 @@ function Entry(props: { entry: GeneratedPassword; onSave: (prefill: Prefill) => 
 }
 
 export function Recent(props: { onBack: () => void; onSave: (prefill: Prefill) => void }) {
-  const recent = useLoad(() => ask('recentPasswords'))
+  const recent = useLoad(async () => {
+    const result = await withReprompt(
+      (password) => ask('recentPasswords', password === undefined ? undefined : { password }),
+      'show',
+    )
+    if (result === repromptCancelled) {
+      props.onBack()
+      return []
+    }
+    return result
+  })
   const entries = [...(recent.value ?? [])].sort((a, b) => b.at - a.at)
   return (
     <div class="screen">

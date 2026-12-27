@@ -78,6 +78,10 @@ export class VaultSession {
   }
   /** Said when `restore()` determines whether `storage.session` is restricted to trusted contexts. */
   onSessionTrusted: ((trusted: boolean) => Promise<void>) | undefined
+  /** True when the vault must stay locked (for example, when the browser reports automation). */
+  shouldStayLocked: (() => Promise<boolean>) | undefined
+  /** Called when `restore()` refuses to keep the vault open due to automation (drops session PIN, etc.). */
+  onAutomationLock: (() => Promise<void>) | undefined
   /** Said when the vault has locked, as the menus close: the passkey requests that waited for the person end here. */
   afterLock: (() => Promise<void>) | undefined
   /** What the background holds in memory that came out of the vault (the text of a note on its way to the Sends tab): let go on a lock. */
@@ -104,6 +108,15 @@ export class VaultSession {
     this.sessionKept = await limitSessionToTrusted()
     await this.tabs.setSessionTrusted(this.sessionKept)
     await this.onSessionTrusted?.(this.sessionKept)
+    if ((await this.shouldStayLocked?.()) === true) {
+      await this.onAutomationLock?.()
+      if ((await this.core.state()).unlocked) {
+        await this.lock()
+        return
+      }
+      await this.finishLock()
+      return
+    }
     if ((await this.autoLock?.isExpired()) === true) {
       if ((await this.core.state()).unlocked) {
         await this.lock()

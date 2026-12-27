@@ -2,10 +2,12 @@
 // When the vault locks the pages go with what they held (a text being written, a received Send's text, a file going up), and the tab
 // says that Klavidor is locked.
 import { useEffect, useState } from 'preact/hooks'
+import { isAutomatedBrowser } from '../shared/automation'
 import { Wordmark } from '../shared/brand/brand'
 import { Button, Notice, Tabs } from '../shared/ui/components'
 import { t } from '../shared/ui/i18n'
 import { useVaultLock } from '../shared/vault-lock'
+import { RepromptHost } from '../popup/reprompt'
 import { ask } from './ask'
 import { NewSend } from './new-send'
 import { OpenSend } from './open-send'
@@ -35,12 +37,14 @@ export function App() {
   // nothing typed or received stays in the tab. The check on coming to the front is for a tab that missed the message.
   useVaultLock(
     () => setLocked(true),
-    async () => (await ask('pageState')).unlocked,
+    async () =>
+      (await ask('pageState', isAutomatedBrowser() ? { automated: true } : undefined)).unlocked,
   )
 
   const again = async () => {
     try {
-      if ((await ask('pageState')).unlocked) setLocked(false)
+      if ((await ask('pageState', isAutomatedBrowser() ? { automated: true } : undefined)).unlocked)
+        setLocked(false)
     } catch {
       // Still locked, or the background is not answering: the page stays as it is
     }
@@ -94,6 +98,7 @@ export function App() {
           <OpenSend />
         )}
       </div>
+      <RepromptHost />
     </main>
   )
 }

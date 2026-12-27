@@ -41,6 +41,7 @@ import {
 import { changedFrom, overNow, useDraft } from './use-draft'
 import { HistorySection } from './item-history'
 import { DeleteQuestion, DetailRow, ItemBar, SecretRow, uiLanguage, useFillForm } from './items-ui'
+import { ItemRepromptToggle, repromptCancelled, withReprompt } from './reprompt'
 import type { Route } from './route'
 import { ask } from './send'
 import { TagEditor } from './tools/tag-editor'
@@ -184,11 +185,12 @@ export function IdentityPage(props: {
                       <SecretRow
                         label={t('items_number')}
                         hidden="••••••••"
-                        load={() =>
+                        load={(password) =>
                           ask('showSecret', {
                             what: 'documentNumber',
                             id: identity.id,
                             documentId: document.id,
+                            ...(password === undefined ? {} : { password }),
                           })
                         }
                         showLabel={t('items_showDocumentNumber')}
@@ -235,6 +237,13 @@ export function IdentityPage(props: {
           </Section>
         )}
         <FieldsSection item={{ kind: 'identity', id: identity.id }} fields={identity.fields} />
+        {identity.space?.canEdit !== false && (
+          <ItemRepromptToggle
+            item={{ kind: 'identity', id: identity.id }}
+            reprompt={identity.reprompt === true}
+            onChanged={() => vault.reload()}
+          />
+        )}
         <LinksSection
           item={{ kind: 'identity', id: identity.id }}
           onRoute={props.onRoute}
@@ -271,11 +280,19 @@ export function EditIdentity(props: {
   /** What was typed before the popup closed on this form. */
   restore?: Record<string, unknown>
 }) {
-  const full = useLoad<IdentityFull | undefined>(
-    () =>
-      props.id === null ? Promise.resolve(undefined) : ask('revealIdentity', { id: props.id }),
-    [props.id],
-  )
+  const full = useLoad<IdentityFull | undefined>(async () => {
+    if (props.id === null) return undefined
+    const id = props.id
+    const loaded = await withReprompt(
+      (password) => ask('revealIdentity', { id, ...(password === undefined ? {} : { password }) }),
+      'show',
+    )
+    if (loaded === repromptCancelled) {
+      props.onBack()
+      return undefined
+    }
+    return loaded
+  }, [props.id])
   if (props.id !== null && full.value === undefined) {
     return (
       <div class="screen">
@@ -366,6 +383,7 @@ export interface IdentityDraft {
   country: string
   note: string
   pinned: boolean
+  reprompt: boolean
   documents: DocumentDraft[]
 }
 
@@ -407,6 +425,7 @@ export function draftOf(identity: IdentityFull | undefined, language: string): I
     country: address?.country === undefined ? '' : countryLabel(address.country, language),
     note: identity?.note ?? '',
     pinned: identity?.pinned ?? false,
+    reprompt: identity?.reprompt === true,
     documents: (identity?.documents ?? []).map((document, index) =>
       documentDraft(document, index, language),
     ),
@@ -463,10 +482,11 @@ export function inputOf(draft: IdentityDraft): { input: IdentityInput } | { prob
     documents,
     ...(given(draft.note) === undefined ? {} : { note: draft.note.trim() }),
     pinned: draft.pinned,
+    ...(draft.reprompt ? { reprompt: true } : {}),
   }
   const details = Object.entries(input).some(
     ([key, value]) =>
-      !['name', 'pinned', 'address', 'documents'].includes(key) && value !== undefined,
+      !['name', 'pinned', 'reprompt', 'address', 'documents'].includes(key) && value !== undefined,
   )
   if (!details && lines.length === 0 && Object.keys(address).length === 0 && documents.length === 0)
     return { problem: t('items_identityNeedsDetail') }
@@ -579,14 +599,24 @@ function IdentityForm(props: {
     setBusy(true)
     setError(undefined)
     try {
-      const saved = await ask('saveIdentity', {
-        id: props.id,
-        input: {
-          ...made.input,
-          ...(opened === undefined ? {} : { base: opened }),
-          ...extras.members(),
-        },
-      })
+      const saved = await withReprompt(
+        (password) =>
+          ask('saveIdentity', {
+            id: props.id,
+            input: {
+              ...made.input,
+              ...(draft.reprompt !== start.reprompt ? { reprompt: draft.reprompt } : {}),
+              ...(opened === undefined ? {} : { base: opened }),
+              ...extras.members(),
+            },
+            ...(password === undefined ? {} : { password }),
+          }),
+        'setting',
+      )
+      if (saved === repromptCancelled) {
+        setBusy(false)
+        return
+      }
       endDraft()
       await props.vault.reload()
       props.onSaved(saved.id)
@@ -776,6 +806,12 @@ function IdentityForm(props: {
               checked={draft.pinned}
               label={t('items_pin')}
               onChange={(on) => set('pinned', on)}
+            />
+            <Switch
+              checked={draft.reprompt}
+              label={t('hardening_itemReprompt')}
+              detail={t('hardening_itemRepromptDetail')}
+              onChange={(on) => set('reprompt', on)}
             />
           </Group>
           <LinkPicker {...extras.linkProps} />

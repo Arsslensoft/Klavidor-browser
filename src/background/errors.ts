@@ -32,6 +32,12 @@ export type ErrorCode =
   /** The server's connector page is too old to make credentials, or answered a creation with something else. */
   | 'connectorOld'
   | 'badRequest'
+  /** Vault password re-prompt is required before releasing this secret or continuing. */
+  | 'repromptRequired'
+  /** The vault password supplied for re-prompt or settings change did not match. */
+  | 'wrongPassword'
+  /** The browser reports automation (e.g. `navigator.webdriver`) and the vault stays locked. */
+  | 'automatedBrowser'
 
 export class BackgroundError extends Error {
   constructor(readonly code: ErrorCode) {

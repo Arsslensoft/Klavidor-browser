@@ -5,6 +5,7 @@ import { useState } from 'preact/hooks'
 import type { KeyView, PgpVerified, SshVerified } from '../../shared/keys-api'
 import { Button, Notice, SelectField, TextField } from '../../shared/ui/components'
 import { t } from '../../shared/ui/i18n'
+import { repromptCancelled, withReprompt } from '../reprompt'
 import { ask } from '../send'
 import type { KeysData } from './data'
 import { keysError, wantsPassphrase, wordOf } from './data'
@@ -93,20 +94,25 @@ export function Sign(props: { data: KeysData; keyId?: string }) {
     setError(undefined)
     setOut(undefined)
     try {
-      setOut(
-        ssh
-          ? await ask('sshSign', {
-              ...source,
-              keyId: key.id,
-              namespace: namespaceOf(purpose, namespace),
-            })
-          : await ask('pgpSign', {
-              ...source,
-              keyId: key.id,
-              form,
-              ...(passphrase !== '' && (key.protected || needsPassphrase) ? { passphrase } : {}),
-            }),
+      const signed = await withReprompt(
+        (password) =>
+          ssh
+            ? ask('sshSign', {
+                ...source,
+                keyId: key.id,
+                namespace: namespaceOf(purpose, namespace),
+                ...(password === undefined ? {} : { password }),
+              })
+            : ask('pgpSign', {
+                ...source,
+                keyId: key.id,
+                form,
+                ...(passphrase !== '' && (key.protected || needsPassphrase) ? { passphrase } : {}),
+                ...(password === undefined ? {} : { password }),
+              }),
+        'show',
       )
+      if (signed !== repromptCancelled) setOut(signed)
     } catch (failure) {
       if (wantsPassphrase(failure)) setNeedsPassphrase(true)
       setError(wordOf(failure) === 'pgpPassphraseNeeded' ? undefined : keysError(failure))

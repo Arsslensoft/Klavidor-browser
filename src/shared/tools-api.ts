@@ -231,7 +231,7 @@ export interface ToolsPageApi {
   /** Saves the order of a list: its ids, first first. (A request's `kind` names the request, so the item's is `itemKind`.) */
   reorder(args: { itemKind: OrderedKind; ids: string[] }): Promise<void>
 
-  backupDetail(args: { serviceId: string }): Promise<BackupDetail>
+  backupDetail(args: { serviceId: string; password?: string }): Promise<BackupDetail>
   parseBackupCodes(args: { text: string }): Promise<string[]>
   addBackupService(args: { name: string; text: string }): Promise<BackupCodeView>
   editBackupService(args: {
@@ -270,6 +270,7 @@ export interface ToolsPageApi {
     key: string
     keptId: string
     picks: Record<string, string>
+    password?: string
   }): Promise<MergeDone>
   duplicateDismiss(args: { key: string }): Promise<boolean>
   duplicateRestore(args: { key: string }): Promise<void>

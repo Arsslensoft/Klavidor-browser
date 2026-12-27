@@ -24,6 +24,7 @@ Map<String, Object?> codeView(
   ({List<String> hosts, List<Map<String, Object?>> from})? lent,
   List<Map<String, Object?>> fields = const [],
   int links = 0,
+  bool reprompt = false,
 }) => {
   'id': account.id,
   'name': ?_named(account.name),
@@ -45,6 +46,7 @@ Map<String, Object?> codeView(
   'space': ?space,
   'fields': fields,
   'links': links,
+  if (reprompt) 'reprompt': true,
 };
 
 String? _named(String? name) => name == null || name.trim().isEmpty ? null : name;
@@ -90,6 +92,7 @@ Map<String, Object?> loginView(
 
   /// The id of the login's code, however the two are tied (`codeOfLogin`).
   String? codeId,
+  bool reprompt = false,
 }) {
   final warnings = health.of(login.id);
   final password = login.password ?? '';
@@ -111,6 +114,7 @@ Map<String, Object?> loginView(
     'previousPasswords': login.previousPasswords?.length ?? 0,
     'codeId': ?codeId,
     'space': ?space,
+    if (reprompt) 'reprompt': true,
     'health': {
       'reused': warnings.contains(FindingKind.reused),
       'weak': warnings.contains(FindingKind.weak),
@@ -129,6 +133,7 @@ Map<String, Object?> backupView(
   Map<String, Object?>? space,
   List<Map<String, Object?>> fields = const [],
   int links = 0,
+  bool reprompt = false,
 }) => {
   'serviceId': service.id,
   'name': ?_named(service.name),
@@ -141,4 +146,5 @@ Map<String, Object?> backupView(
   'left': service.codes.where((code) => !code.used).length,
   'space': ?space,
   'low': isLow(service),
+  if (reprompt) 'reprompt': true,
 };

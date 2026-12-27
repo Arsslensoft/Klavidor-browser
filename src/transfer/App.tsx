@@ -1,6 +1,7 @@
 // The transfer tab: Import and Export over the open vault. The vault must be open; the tab has a lock screen of its own for it,
 // since it is not the popup (the popup closes when a file dialog opens, which is why this is a tab).
 import { useCallback, useEffect, useState } from 'preact/hooks'
+import { isAutomatedBrowser } from '../shared/automation'
 import { KemlockIcon } from '../shared/brand/brand'
 import type { ExportInfo } from '../shared/transfer'
 import { Button, Notice, Tabs, TextField } from '../shared/ui/components'
@@ -22,10 +23,11 @@ type Gate =
   | { name: 'loading' }
   | { name: 'ready'; info: ExportInfo }
   | { name: 'locked'; wrong: number }
+  | { name: 'automated' }
   | { name: 'noVault' }
   | { name: 'failed'; error: string }
 
-function Unlock(props: { wrong: number; onOpened: () => void }) {
+function Unlock(props: { wrong: number; onOpened: () => void; onAutomated: () => void }) {
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [wrong, setWrong] = useState(props.wrong)
@@ -36,15 +38,25 @@ function Unlock(props: { wrong: number; onOpened: () => void }) {
     setBusy(true)
     setError(undefined)
     try {
-      const result = await ask('transferUnlock', { password })
+      const automated = isAutomatedBrowser()
+      const result = await ask('transferUnlock', {
+        password,
+        ...(automated ? { automated: true } : {}),
+      })
       if (result.ok) {
         setPassword('')
         props.onOpened()
         return
       }
+      setPassword('')
       setWrong(result.wrongPasswords)
       setError(t('transfer_unlock_wrong'))
     } catch (failure) {
+      setPassword('')
+      if (failure instanceof AskError && failure.code === 'automatedBrowser') {
+        props.onAutomated()
+        return
+      }
       setError(errorLine(failure))
     } finally {
       setBusy(false)
@@ -82,7 +94,8 @@ export function App() {
       setGate({ name: 'ready', info: await ask('transferExportInfo') })
     } catch (failure) {
       const code = failure instanceof AskError ? failure.code : 'failed'
-      if (code === 'locked') setGate({ name: 'locked', wrong: 0 })
+      if (code === 'automatedBrowser') setGate({ name: 'automated' })
+      else if (code === 'locked') setGate({ name: 'locked', wrong: 0 })
       else if (code === 'noVault') setGate({ name: 'noVault' })
       else setGate({ name: 'failed', error: errorLine(failure) })
     }
@@ -97,9 +110,12 @@ export function App() {
   useVaultLock(
     () =>
       setGate((previous) =>
-        previous.name === 'noVault' ? previous : { name: 'locked', wrong: 0 },
+        previous.name === 'noVault' || previous.name === 'automated'
+          ? previous
+          : { name: 'locked', wrong: 0 },
       ),
-    async () => (await ask('pageState')).unlocked,
+    async () =>
+      (await ask('pageState', isAutomatedBrowser() ? { automated: true } : undefined)).unlocked,
   )
 
   useEffect(() => {
@@ -134,7 +150,20 @@ export function App() {
           </div>
         </div>
       )}
-      {gate.name === 'locked' && <Unlock wrong={gate.wrong} onOpened={() => void load()} />}
+      {gate.name === 'automated' && (
+        <div class="card">
+          <Notice kind="warn">
+            <strong>{t('hardening_automatedTitle')}</strong> {t('hardening_automatedLocked')}
+          </Notice>
+        </div>
+      )}
+      {gate.name === 'locked' && (
+        <Unlock
+          wrong={gate.wrong}
+          onOpened={() => void load()}
+          onAutomated={() => setGate({ name: 'automated' })}
+        />
+      )}
       {gate.name === 'ready' && (
         <>
           <Tabs

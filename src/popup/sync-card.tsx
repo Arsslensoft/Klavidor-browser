@@ -10,6 +10,7 @@ import { AccountActions } from './account-actions'
 import { openSetup } from './links'
 import { MissingFileChoice } from './missing-file'
 import { HeldContent, HeldWhyText, KeptBack } from './held'
+import { repromptCancelled, withReprompt } from './reprompt'
 import { ask } from './send'
 import {
   HomeChangeQuestion,
@@ -161,7 +162,16 @@ function OwnHeld(props: { lastSync: number | undefined }) {
   const together = useLoad(async () => {
     if (!shown || unsigned.length === 0) return undefined
     const contents = new Map<string, HeldContentView | null>()
-    for (const item of unsigned) contents.set(item.id, await ask('heldContent', { item: item.id }))
+    let verifiedPassword: string | undefined
+    for (const item of unsigned) {
+      const content = await withReprompt((password) => {
+        if (password !== undefined) verifiedPassword = password
+        const pw = password ?? verifiedPassword
+        return ask('heldContent', { item: item.id, ...(pw === undefined ? {} : { password: pw }) })
+      }, 'show')
+      if (content === repromptCancelled) return undefined
+      contents.set(item.id, content)
+    }
     return { contents, unexpected: await ask('heldUnsignedUnexpected') }
   }, [shown, unsigned.map((item) => item.id).join(' '), props.lastSync])
   const [waiting, setWaiting] = useState(0)
@@ -203,7 +213,15 @@ function OwnHeld(props: { lastSync: number | undefined }) {
   }
   const look = async (item: HeldItemView) => {
     try {
-      setLooked({ id: item.id, content: await ask('heldContent', { item: item.id }) })
+      const content = await withReprompt(
+        (password) =>
+          ask('heldContent', {
+            item: item.id,
+            ...(password === undefined ? {} : { password }),
+          }),
+        'show',
+      )
+      if (content !== repromptCancelled) setLooked({ id: item.id, content })
     } catch {
       say(t('popup_heldFailed'))
     }

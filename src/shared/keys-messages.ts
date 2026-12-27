@@ -40,11 +40,16 @@ export function keysPageSpecs(
   const readKey = { ...source, passphrase: opt(secret) }
   const edits = { name: opt(text(512)), note: opt(text(20_000)) }
   return {
-    keysState: {},
+    keysState: { automated: opt(bool) },
     keys: {},
     keyPublic: { id: req(id) },
-    exportKey: { id: req(id), purpose: req(oneOf('show', 'file')), passphrase: opt(secret) },
-    copyKey: { id: req(id) },
+    exportKey: {
+      id: req(id),
+      purpose: req(oneOf('show', 'file')),
+      passphrase: opt(secret),
+      password: opt(text(4096)),
+    },
+    copyKey: { id: req(id), password: opt(text(4096)) },
     saveKey: {
       id: req(id),
       ...edits,
@@ -99,19 +104,25 @@ export function keysPageSpecs(
       signWith: opt(id),
       signPassphrase: opt(secret),
     },
-    pgpDecrypt: { ...source, passphrase: opt(secret), fileName: opt(text(255)) },
+    pgpDecrypt: {
+      ...source,
+      passphrase: opt(secret),
+      fileName: opt(text(255)),
+      password: opt(text(4096)),
+    },
     pgpSign: {
       ...source,
       keyId: req(id),
       passphrase: opt(secret),
       form: opt(oneOf('cleartext', 'detachedArmored', 'detached')),
+      password: opt(text(4096)),
     },
     pgpVerify: {
       ...source,
       signature: opt(text(maxText)),
       signatureBase64: opt(text(1_000_000)),
     },
-    sshSign: { ...source, keyId: req(id), namespace: req(text(64, 1)) },
+    sshSign: { ...source, keyId: req(id), namespace: req(text(64, 1)), password: opt(text(4096)) },
     sshVerify: {
       ...source,
       signature: opt(text(100_000)),

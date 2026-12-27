@@ -3,10 +3,12 @@
 // with what it held, and the background lets go of the files it was given.
 import { useCallback, useEffect, useState } from 'preact/hooks'
 import type { VaultState } from '../shared/api'
+import { isAutomatedBrowser } from '../shared/automation'
 import { Wordmark } from '../shared/brand/brand'
 import { Button, Notice } from '../shared/ui/components'
 import { errorMessage, t } from '../shared/ui/i18n'
 import { useVaultLock } from '../shared/vault-lock'
+import { RepromptHost } from '../popup/reprompt'
 import { ask, lockedEvent } from '../popup/send'
 import { AttachFiles } from './attach-files'
 import { NewFile } from './new-file'
@@ -40,7 +42,7 @@ export function FilesTab() {
 
   const refresh = useCallback(async () => {
     try {
-      setState(await ask('pageState'))
+      setState(await ask('pageState', isAutomatedBrowser() ? { automated: true } : undefined))
       setError(undefined)
     } catch (failure) {
       setError(errorMessage(failure))
@@ -53,7 +55,8 @@ export function FilesTab() {
       setState((previous) => (previous === undefined ? previous : { ...previous, unlocked: false }))
       void refresh()
     },
-    async () => (await ask('pageState')).unlocked,
+    async () =>
+      (await ask('pageState', isAutomatedBrowser() ? { automated: true } : undefined)).unlocked,
   )
 
   useEffect(() => {
@@ -91,10 +94,16 @@ export function FilesTab() {
     return (
       <main class="files-tab">
         <Head title={t('files_tabTitle')} />
-        <Notice kind="warn">
-          <strong>{state.exists ? t('files_lockedTitle') : t('files_noVault')}</strong>{' '}
-          {state.exists && t('files_locked')}
-        </Notice>
+        {state.automatedBrowser === true ? (
+          <Notice kind="warn">
+            <strong>{t('hardening_automatedTitle')}</strong> {t('hardening_automatedLocked')}
+          </Notice>
+        ) : (
+          <Notice kind="warn">
+            <strong>{state.exists ? t('files_lockedTitle') : t('files_noVault')}</strong>{' '}
+            {state.exists && t('files_locked')}
+          </Notice>
+        )}
         <div class="actions start">
           <Button kind="primary" onClick={() => void refresh()}>
             {t('files_tryAgain')}
@@ -118,6 +127,7 @@ export function FilesTab() {
       ) : (
         <NewFile />
       )}
+      <RepromptHost />
     </main>
   )
 }

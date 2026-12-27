@@ -6,6 +6,7 @@ import { Button, Notice, PageHeader, SelectField, Switch, Tabs } from '../../sha
 import { t } from '../../shared/ui/i18n'
 import type { IconName } from '../../shared/ui/icons'
 import { useCopy } from '../copy'
+import { repromptCancelled, withReprompt } from '../reprompt'
 import { ask } from '../send'
 import type { KeysData } from './data'
 import { keysError, wantsPassphrase, wordOf } from './data'
@@ -270,14 +271,20 @@ function Decrypt(props: { data: KeysData }) {
     setError(undefined)
     setOut(undefined)
     try {
-      setOut(
-        await ask('pgpDecrypt', {
-          ...source,
-          ...(passphrase === '' ? {} : { passphrase }),
-          ...(file === null ? {} : { fileName: file.name }),
-        }),
+      const decrypted = await withReprompt(
+        (password) =>
+          ask('pgpDecrypt', {
+            ...source,
+            ...(passphrase === '' ? {} : { passphrase }),
+            ...(file === null ? {} : { fileName: file.name }),
+            ...(password === undefined ? {} : { password }),
+          }),
+        'show',
       )
-      setNeedsPassphrase(false)
+      if (decrypted !== repromptCancelled) {
+        setOut(decrypted)
+        setNeedsPassphrase(false)
+      }
     } catch (failure) {
       const word = wordOf(failure)
       if (word === 'pgpPassphraseNeeded' || word === 'pgpWrongPassphrase') setNeedsPassphrase(true)

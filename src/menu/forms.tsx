@@ -55,13 +55,17 @@ function useGuarded(channel: Channel) {
             ? t('menu_reopen')
             : word === 'elsewhere'
               ? t('menu_elsewhere')
-              : word === 'insecure'
-                ? t('items_menu_insecure')
-                : word === 'confirm'
-                  ? t('items_menu_needsConfirm')
-                  : word === 'unverified'
-                    ? t('items_menu_unverified')
-                    : t('menu_fill_failed'),
+              : word === 'repromptRequired'
+                ? t('menu_reprompt_required')
+                : word === 'automatedBrowser'
+                  ? t('menu_automated_body')
+                  : word === 'insecure'
+                    ? t('items_menu_insecure')
+                    : word === 'confirm'
+                      ? t('items_menu_needsConfirm')
+                      : word === 'unverified'
+                        ? t('items_menu_unverified')
+                        : t('menu_fill_failed'),
         )
       }
     },
@@ -87,6 +91,57 @@ export function Elsewhere({
   return (
     <>
       <p class="lead">{t('menu_elsewhere')}</p>
+      {notice !== null ? (
+        <p class="notice" role="alert">
+          {notice}
+        </p>
+      ) : null}
+      <div class="buttons">
+        {onBack !== undefined ? (
+          <button type="button" class="secondary" onClick={onBack}>
+            {t('menu_back')}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          class="primary"
+          onClick={(event) =>
+            void guarded(pressOf(event), async () => {
+              await ask('openUnlock', {
+                tabId: init.tabId,
+                frameId: init.frameId,
+                fieldId: init.fieldId,
+                token: init.token ?? '',
+              })
+              channel.close(false)
+            })
+          }
+        >
+          {t('menu_elsewhere_open')}
+        </button>
+      </div>
+    </>
+  )
+}
+
+/**
+ * When whole-vault or per-item password re-prompt is enabled, the in-page menu never asks for the
+ * vault password inside a web page: the person confirms in Klavidor's own window instead.
+ */
+export function RepromptElsewhere({
+  channel,
+  init,
+  onBack,
+}: {
+  channel: Channel
+  init: Init
+  onBack?: () => void
+}) {
+  const { notice, guarded } = useGuarded(channel)
+  return (
+    <>
+      <p class="lead">{t('menu_reprompt_title')}</p>
+      <p class="muted">{t('menu_reprompt_body')}</p>
       {notice !== null ? (
         <p class="notice" role="alert">
           {notice}
@@ -187,14 +242,17 @@ export function FormMenu({
   const { notice, guarded } = useGuarded(channel)
   const [query, setQuery] = useState('')
   const [chosen, setChosen] = useState<Chosen | null>(null)
+  const [needReprompt, setNeedReprompt] = useState(false)
   const isCard = view.field.kind === 'card'
   const cards = view.cards ?? []
   const identities = view.identities ?? []
   const gate = view.form
-  useFirstFocus(chosen === null)
+  useFirstFocus(chosen === null && !needReprompt)
 
   // A card or an identity belongs to no site, so where the menu can't be checked for cover none is filled from it
   if (!channel.tracked) return <Elsewhere channel={channel} init={init} />
+  if (needReprompt)
+    return <RepromptElsewhere channel={channel} init={init} onBack={() => setNeedReprompt(false)} />
 
   // The fill: the frame's own gate is the background's to enforce; `picked` says the person confirmed the address on the next screen
   const fill = (press: Press, item: Chosen, confirmed: boolean) =>
@@ -227,6 +285,12 @@ export function FormMenu({
   }
 
   const pick = (press: Press, item: Chosen) => {
+    const itemReprompt =
+      'card' in item ? item.card.reprompt === true : item.identity.reprompt === true
+    if (view.reprompt === true || itemReprompt) {
+      setNeedReprompt(true)
+      return
+    }
     // Over https in the top frame the click fills; anywhere else it asks, with the frame's address in front
     if (gate === undefined || !gate.confirm) return void fill(press, item, false)
     setChosen(item)

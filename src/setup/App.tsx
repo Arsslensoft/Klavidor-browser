@@ -1,6 +1,7 @@
 // The setup tab: first run, "Set up again" (#again), "Sign in again" (#signin) and "Remove Klavidor
 // from this browser" (#remove). The steps are flow.ts's; each screen asks the background.
 import { useEffect, useReducer, useRef } from 'preact/hooks'
+import { isAutomatedBrowser } from '../shared/automation'
 import { holdSignIn } from '../shared/setup-port'
 import { initialState, reduce, type FlowState, type Mode, type ProblemInfo } from './flow'
 import { t } from './i18n'
@@ -65,7 +66,7 @@ export async function boot(dispatch: Dispatch, hash: string): Promise<void> {
     return
   }
   try {
-    const view = await ask('popup')
+    const view = await ask('popup', isAutomatedBrowser() ? { automated: true } : undefined)
     dispatch({ type: 'loaded', mode, vault: view.state })
   } catch {
     dispatch({ type: 'failed', problem: 'setup', message: t('setup_error_load') })

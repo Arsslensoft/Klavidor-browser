@@ -14,6 +14,7 @@ import {
 import { errorMessage, t } from '../shared/ui/i18n'
 import { openFilesTab, useFileSync } from './file-actions'
 import { LinkPicker } from './item-extras'
+import { repromptCancelled, withReprompt } from './reprompt'
 import { ask } from './send'
 
 export function EditFile(props: {
@@ -23,10 +24,19 @@ export function EditFile(props: {
   onSaved: (id: string) => void
 }) {
   const sync = useFileSync()
-  const full = useLoad<FileFull | undefined>(
-    () => (props.id === null ? Promise.resolve(undefined) : ask('revealFile', { id: props.id })),
-    [props.id],
-  )
+  const full = useLoad<FileFull | undefined>(async () => {
+    if (props.id === null) return undefined
+    const id = props.id
+    const result = await withReprompt(
+      (password) => ask('revealFile', { id, ...(password === undefined ? {} : { password }) }),
+      'show',
+    )
+    if (result === repromptCancelled) {
+      props.onBack()
+      return undefined
+    }
+    return result
+  }, [props.id])
   const current = props.id === null ? undefined : { kind: 'file' as const, id: props.id }
   // The links the file holds now, as the picker's starting point; sent only when the person changes them
   const held = useLoad<ItemRef[]>(

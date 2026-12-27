@@ -91,7 +91,10 @@ function kindOf(kind: string): string {
 export class AccountManager {
   private seenChain: Promise<unknown> = Promise.resolve()
 
-  constructor(private readonly d: Deps) {}
+  constructor(
+    private readonly d: Deps,
+    private readonly checkAutomation: () => Promise<boolean> = async () => false,
+  ) {}
 
   private serialSeen<T>(work: () => Promise<T>): Promise<T> {
     const next = this.seenChain.then(work, work)
@@ -118,6 +121,7 @@ export class AccountManager {
       (sender.page === 'setup' || (request.space === undefined && sender.page !== 'account'))
     )
       throw new BackgroundError('refused')
+    if (await this.checkAutomation()) throw new BackgroundError('automatedBrowser')
     const state = await this.d.core.state()
     if (!state.exists) throw new BackgroundError('noVault')
     if (!state.unlocked) throw new BackgroundError('locked')

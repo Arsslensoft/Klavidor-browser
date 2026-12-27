@@ -2,9 +2,10 @@
 // breach checks. Each one is for the extension's own pages (the popup, the setup tab) only, after the sender is checked and the vault
 // is known to be open, and each change tells sync, which follows shortly. The core does the work; a backup code leaves it only for
 // `backupDetail`, which the page that shows a service's codes asks.
-import type { PageRequest } from '../shared/api'
+import type { ItemRef, PageRequest } from '../shared/api'
 import type { ToolsPageApi } from '../shared/tools-api'
 import type { Deps } from './deps'
+import { duplicateRepromptKind, itemHasReprompt } from './reprompt'
 import type { ExtensionPage, PageSender } from './senders'
 
 /** What the tools take from the background's own class. */
@@ -14,6 +15,7 @@ export interface ToolsContext {
   needOpen(): Promise<void>
   touch(): Promise<void>
   changed(): Promise<void>
+  requireReprompt(options: { refs?: readonly ItemRef[]; password?: string }): Promise<void>
 }
 
 export type ToolsImpl = {
@@ -76,9 +78,10 @@ export function toolsHandlers(c: ToolsContext): ToolsImpl {
       }
     },
 
-    backupDetail: async ({ serviceId }, sender) => {
+    backupDetail: async ({ serviceId, password }, sender) => {
       // The codes themselves: only the popup, which shows them, may ask
       await gate(sender, popupOnly)
+      await c.requireReprompt({ refs: [{ kind: 'backup-codes', id: serviceId }], password })
       return core.backupDetail(serviceId)
     },
     parseBackupCodes: async ({ text }, sender) => {
@@ -144,9 +147,27 @@ export function toolsHandlers(c: ToolsContext): ToolsImpl {
       await gate(sender, popupOnly)
       return core.duplicateReview(key, keptId, picks)
     },
-    duplicateMerge: async ({ key, keptId, picks }, sender) => {
+    duplicateMerge: async ({ key, keptId, picks, password }, sender) => {
       await gate(sender)
+      const group = (await core.duplicates()).groups.find((candidate) => candidate.key === key)
+      const mapped = group === undefined ? null : duplicateRepromptKind(group.kind)
+      const refs: ItemRef[] =
+        group === undefined || mapped === null
+          ? []
+          : group.items.map((item) => ({ kind: mapped, id: item.id }))
+      let anyReprompt = false
+      for (const ref of refs) {
+        if (await itemHasReprompt(core, ref)) {
+          anyReprompt = true
+          break
+        }
+      }
+      await c.requireReprompt({ refs, password })
       const done = await core.duplicateMerge(key, keptId, picks)
+      // Propagate per-item re-prompt onto the surviving item if any merged duplicate was protected
+      if (anyReprompt && mapped !== null) {
+        await core.setItemReprompt({ kind: mapped, id: keptId }, true).catch(() => undefined)
+      }
       await c.changed()
       return done
     },

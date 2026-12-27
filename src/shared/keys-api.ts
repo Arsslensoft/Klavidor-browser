@@ -387,13 +387,18 @@ export interface KeysCoreApi {
 /** What the extension's pages ask the background (popup and the keys tab; `sender.page` is checked). */
 export interface KeysPageApi {
   /** Whether the vault is open, for the keys tab, which has no lock screen of its own: unlocking is the popup's. */
-  keysState(): Promise<VaultState>
+  keysState(args?: { automated?: boolean }): Promise<VaultState>
   keys(): Promise<KeyView[]>
   keyPublic(args: { id: string }): Promise<KeyPublic>
   /** The private half, for the page to show or save as a file: asked only after the page's own warning. */
-  exportKey(args: { id: string; purpose: 'show' | 'file'; passphrase?: string }): Promise<KeyExport>
+  exportKey(args: {
+    id: string
+    purpose: 'show' | 'file'
+    passphrase?: string
+    password?: string
+  }): Promise<KeyExport>
   /** Copies the private half through the background's clipboard, which clears itself. */
-  copyKey(args: { id: string }): Promise<void>
+  copyKey(args: { id: string; password?: string }): Promise<void>
   saveKey(args: {
     id: string
     name?: string
@@ -419,12 +424,16 @@ export interface KeysPageApi {
   deleteContact(args: { id: string }): Promise<void>
 
   pgpEncrypt(args: PgpEncryptInput): Promise<PgpEncrypted>
-  pgpDecrypt(args: Source & { passphrase?: string; fileName?: string }): Promise<PgpDecrypted>
+  pgpDecrypt(
+    args: Source & { passphrase?: string; fileName?: string; password?: string },
+  ): Promise<PgpDecrypted>
   pgpSign(
-    args: Source & { keyId: string; passphrase?: string; form?: PgpSignForm },
+    args: Source & { keyId: string; passphrase?: string; form?: PgpSignForm; password?: string },
   ): Promise<{ text: string } | { base64: string }>
   pgpVerify(args: Source & { signature?: string; signatureBase64?: string }): Promise<PgpVerified>
-  sshSign(args: Source & { keyId: string; namespace: string }): Promise<{ text: string }>
+  sshSign(
+    args: Source & { keyId: string; namespace: string; password?: string },
+  ): Promise<{ text: string }>
   sshVerify(
     args: Source & { signature?: string; namespace?: string; git?: boolean; signer?: string },
   ): Promise<SshVerified>

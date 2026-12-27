@@ -2,6 +2,7 @@
 // `Answer<T>` (src/shared/api.ts). A failure is an `AccountError` whose `code` is the one word the background or the core gave.
 import type { AccountOp, AccountOps, AccountRequest, AccountResult } from '../shared/account'
 import type { Answer, VaultState } from '../shared/api'
+import { isAutomatedBrowser } from '../shared/automation'
 
 export class AccountError extends Error {
   readonly code: string
@@ -45,8 +46,10 @@ export function codeOf(error: unknown): string {
 export async function vaultIsOpen(): Promise<boolean> {
   let answer: Answer<VaultState> | undefined
   try {
-    answer = (await chrome.runtime.sendMessage({ kind: 'pageState' })) as
-      Answer<VaultState> | undefined
+    answer = (await chrome.runtime.sendMessage({
+      kind: 'pageState',
+      ...(isAutomatedBrowser() ? { automated: true } : {}),
+    })) as Answer<VaultState> | undefined
   } catch {
     throw new AccountError('failed')
   }

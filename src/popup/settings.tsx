@@ -19,6 +19,7 @@ import { ExcludedSitesSection } from './excluded-sites'
 import { openSetup } from './links'
 import { PasskeySettings } from './passkeys'
 import { ReportSettingsSection } from './report-settings'
+import { repromptCancelled, withReprompt } from './reprompt'
 import { RemoveKemlock } from './lock'
 import { ask } from './send'
 import { ShortcutsSection } from './shortcuts-settings'
@@ -64,6 +65,26 @@ export function SettingsPage(props: {
       await props.vault.reload()
     } catch (failure) {
       setError(password === undefined ? errorMessage(failure) : passwordErrorText(failure))
+    }
+  }
+
+  /** Turning off password re-prompt or automated-browser locking requires confirming the vault password. */
+  const saveProtected = async (patch: Partial<SettingsValue>) => {
+    try {
+      const next = await withReprompt(
+        (password) =>
+          ask('saveSettings', {
+            settings: patch,
+            ...(password === undefined ? {} : { password }),
+          }),
+        'setting',
+      )
+      if (next === repromptCancelled) return
+      setSettings(next)
+      setError(undefined)
+      await props.vault.reload()
+    } catch (failure) {
+      setError(errorMessage(failure))
     }
   }
 
@@ -127,6 +148,28 @@ export function SettingsPage(props: {
         </Section>
 
         <PasswordSection />
+
+        <Section title={t('hardening_sectionTitle')}>
+          <Group>
+            <Switch
+              label={t('hardening_repromptLabel')}
+              detail={t('hardening_repromptDetail')}
+              checked={settings.passwordReprompt === true}
+              onChange={(passwordReprompt) => void saveProtected({ passwordReprompt })}
+            />
+            <Switch
+              label={t('hardening_automatedLabel')}
+              detail={t('hardening_automatedDetail')}
+              checked={settings.lockInAutomatedBrowsers !== false}
+              onChange={(lockInAutomatedBrowsers) =>
+                void saveProtected({ lockInAutomatedBrowsers })
+              }
+            />
+          </Group>
+          <div class="shell-row">
+            <Notice kind="info">{t('hardening_agentWarning')}</Notice>
+          </div>
+        </Section>
 
         <PinSection />
 

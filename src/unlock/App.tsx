@@ -4,6 +4,7 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { PasskeyUnlockInfo } from '../shared/api'
+import { isAutomatedBrowser } from '../shared/automation'
 import { KemlockIcon } from '../shared/brand/brand'
 import { Button, IconButton, Notice, SelectField, TextField } from '../shared/ui/components'
 import { t } from '../shared/ui/i18n'
@@ -40,6 +41,8 @@ export function problemText(error: unknown): string {
       return t('unlock_unsupportedFirefox')
     case 'locked':
       return t('unlock_errorLocked')
+    case 'automatedBrowser':
+      return t('hardening_errorAutomatedBrowser')
     case 'notFound':
       return t('unlock_errorNone')
     default:
@@ -100,7 +103,11 @@ export function UnlockPage() {
         if (info.passwordRequired !== undefined)
           return say({ at: 'password', why: info.passwordRequired })
         const answer = await askCredentials(info)
-        const result = await ask('unlockWithPasskey', answer)
+        const automated = isAutomatedBrowser()
+        const result = await ask('unlockWithPasskey', {
+          ...answer,
+          ...(automated ? { automated: true } : {}),
+        })
         if (result.ok) {
           say({ at: 'done' })
           await closeThisTab()
@@ -190,7 +197,8 @@ export function AddPage() {
       setMade(undefined)
       setState((previous) => (previous.at === 'added' ? previous : { at: 'form' }))
     },
-    async () => (await ask('pageState')).unlocked,
+    async () =>
+      (await ask('pageState', isAutomatedBrowser() ? { automated: true } : undefined)).unlocked,
   )
 
   useEffect(() => {
@@ -202,7 +210,12 @@ export function AddPage() {
       if (found === 'no' || found === 'firefox') return
       // The vault must be open to wrap its key, and the background says when it is not
       void ask('passkeyUnlockPrepare').catch((error: unknown) => {
-        if (alive && error instanceof AskError && error.message === 'locked') setLocked(true)
+        if (
+          alive &&
+          error instanceof AskError &&
+          (error.message === 'locked' || error.message === 'automatedBrowser')
+        )
+          setLocked(true)
       })
     })
     return () => {
@@ -219,7 +232,7 @@ export function AddPage() {
     if (!locked) return
     const again = () => {
       if (document.visibilityState !== 'visible') return
-      ask('pageState').then(
+      ask('pageState', isAutomatedBrowser() ? { automated: true } : undefined).then(
         (state) => {
           if (!state.unlocked) return
           stopped.current = false
@@ -253,13 +266,22 @@ export function AddPage() {
       setMade(undefined)
       setState({ at: 'added', name: credential.name })
     } catch (error) {
-      if (error instanceof AskError && error.message === 'locked') {
+      setPassword('')
+      if (
+        error instanceof AskError &&
+        (error.message === 'locked' || error.message === 'automatedBrowser')
+      ) {
         stopped.current = true
         setLocked(true)
       }
       setState({
         at: 'failed',
-        text: stopped.current ? t('unlock_errorLocked') : problemText(error),
+        text:
+          error instanceof AskError && error.message === 'automatedBrowser'
+            ? problemText(error)
+            : stopped.current
+              ? t('unlock_errorLocked')
+              : problemText(error),
       })
     }
   }

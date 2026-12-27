@@ -2,6 +2,7 @@
 import { useState } from 'preact/hooks'
 import type { FileFull } from '../shared/api'
 import { fileDetail, fileError, fileSize, itemFileLimit } from '../popup/file-actions'
+import { repromptCancelled, withReprompt } from '../popup/reprompt'
 import { ask } from '../popup/send'
 import { Button, Notice, useLoad } from '../shared/ui/components'
 import { t } from '../shared/ui/i18n'
@@ -12,7 +13,18 @@ import { stageBlob } from './stage'
 type Step = 'idle' | 'send' | 'seal'
 
 export function ReplaceFile(props: { id: string }) {
-  const loaded = useLoad<FileFull>(() => ask('revealFile', { id: props.id }), [props.id])
+  const loaded = useLoad<FileFull>(async () => {
+    const result = await withReprompt(
+      (password) =>
+        ask('revealFile', {
+          id: props.id,
+          ...(password === undefined ? {} : { password }),
+        }),
+      'show',
+    )
+    if (result === repromptCancelled) throw new Error('repromptRequired')
+    return result
+  }, [props.id])
   const [file, setFile] = useState<File | undefined>()
   const [step, setStep] = useState<Step>('idle')
   const [percent, setPercent] = useState(0)

@@ -17,7 +17,7 @@ import {
 import { ask } from './ask'
 import type { Channel, Init } from './channel'
 import { markDifference, type Part } from './diff'
-import { CardFacts, Elsewhere, FormMenu, IdentityFacts } from './forms'
+import { CardFacts, Elsewhere, FormMenu, IdentityFacts, RepromptElsewhere } from './forms'
 import type { Ignored, Verdict } from './gate'
 import {
   codeWords,
@@ -96,13 +96,17 @@ export function useGuarded(channel: Channel) {
               ? 'menu_reopen'
               : word === 'elsewhere'
                 ? 'menu_elsewhere'
-                : word === 'insecure'
-                  ? 'menu_confirm_insecure'
-                  : word === 'unverified'
-                    ? 'items_errorUnverified'
-                    : word === 'notStored'
-                      ? 'menu_not_stored'
-                      : 'menu_fill_failed',
+                : word === 'repromptRequired'
+                  ? 'menu_reprompt_required'
+                  : word === 'automatedBrowser'
+                    ? 'menu_automated_body'
+                    : word === 'insecure'
+                      ? 'menu_confirm_insecure'
+                      : word === 'unverified'
+                        ? 'items_errorUnverified'
+                        : word === 'notStored'
+                          ? 'menu_not_stored'
+                          : 'menu_fill_failed',
           ),
         )
       }
@@ -178,6 +182,7 @@ function MenuScreen({ channel, init }: AppProps) {
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' })
   const [screen, setScreen] = useState<Screen>('list')
   const [fromGuard, setFromGuard] = useState(false)
+  const [guardReprompt, setGuardReprompt] = useState(false)
 
   const load = useCallback(() => {
     const token = init.token ?? ''
@@ -205,6 +210,7 @@ function MenuScreen({ channel, init }: AppProps) {
   if (loaded.status === 'failed') return shell(<p class="muted">{t('menu_failed')}</p>)
   const { view } = loaded
   if (!view.state.exists) return shell(<p class="muted">{t('menu_no_vault')}</p>)
+  if (!view.state.unlocked && view.state.automatedBrowser === true) return shell(<AutomatedHere />)
   // No menu asks for the vault password inside a page, however it was opened: a page can draw the same box. The person unlocks
   // in Klavidor's own window.
   if (!view.state.unlocked) return shell(<LockedHere channel={channel} init={init} />)
@@ -214,14 +220,22 @@ function MenuScreen({ channel, init }: AppProps) {
     return shell(<Suggestions channel={channel} init={init} view={view} />)
   if (screen === 'guard')
     return shell(
-      <Guard
-        channel={channel}
-        view={view}
-        onPick={() => {
-          setFromGuard(true)
-          setScreen('picker')
-        }}
-      />,
+      guardReprompt ? (
+        <RepromptElsewhere channel={channel} init={init} onBack={() => setGuardReprompt(false)} />
+      ) : (
+        <Guard
+          channel={channel}
+          view={view}
+          onPick={() => {
+            if (view.reprompt === true) {
+              setGuardReprompt(true)
+              return
+            }
+            setFromGuard(true)
+            setScreen('picker')
+          }}
+        />
+      ),
       <span class="chip">
         <svg
           width="12"
@@ -343,10 +357,16 @@ function List({ channel, init, view }: AppProps & { view: MenuView }) {
   const logins = matchedLogins(view)
   const codes = matchedCodes(view)
   const [chosen, setChosen] = useState<Chosen | null>(null)
-  useFirstFocus(chosen === null)
+  const [needReprompt, setNeedReprompt] = useState(false)
+  useFirstFocus(chosen === null && !needReprompt)
 
-  // An http page is filled only after the person saw its address, on the Confirm screen
+  // An http page is filled only after the person saw its address, on the Confirm screen.
+  // Items requiring vault-password re-prompt are confirmed in Klavidor's own window, never in a page iframe.
   const pick = (press: Press, item: Chosen) => {
+    if (view.reprompt === true || item.login?.reprompt === true || item.code?.reprompt === true) {
+      setNeedReprompt(true)
+      return
+    }
     if (view.page?.secure === false) return void setChosen(item)
     void fill(press, {
       ...(item.login !== undefined ? { loginId: item.login.id } : {}),
@@ -368,8 +388,12 @@ function List({ channel, init, view }: AppProps & { view: MenuView }) {
 
   // Added by passkeys: the passkeys the page's conditional request can be answered with (docs/plans/add-passkeys.md)
   const passkeys = code ? [] : (view.passkeys ?? [])
-  const choose = (press: Press, passkeyId: string) =>
-    guarded(press, async () => {
+  const choose = (press: Press, passkeyId: string) => {
+    if (view.reprompt === true) {
+      setNeedReprompt(true)
+      return
+    }
+    return guarded(press, async () => {
       await ask('passkeyChoose', {
         tabId: init.tabId,
         frameId: init.frameId,
@@ -380,6 +404,7 @@ function List({ channel, init, view }: AppProps & { view: MenuView }) {
       // A pick, not a dismissal of the field's list
       channel.close(true, true)
     })
+  }
 
   // Added by fill: the site's choice to have no Klavidor button in its fields (Settings › Excluded sites brings it back)
   const hideHere = (press: Press) =>
@@ -392,6 +417,9 @@ function List({ channel, init, view }: AppProps & { view: MenuView }) {
       })
       channel.close(false)
     })
+
+  if (needReprompt)
+    return <RepromptElsewhere channel={channel} init={init} onBack={() => setNeedReprompt(false)} />
 
   if (chosen !== null)
     return (
@@ -694,6 +722,8 @@ function Confirm({
       ? view.match.logins.includes(chosen.login.id)
       : view.match.codes.includes(chosen.code!.id)
   const insecure = view.page?.secure === false
+  if (view.reprompt === true || chosen.login?.reprompt === true || chosen.code?.reprompt === true)
+    return <RepromptElsewhere channel={channel} init={init} onBack={onBack} />
   if (!channel.tracked && (!offered || insecure))
     return <Elsewhere channel={channel} init={init} onBack={onBack} />
   return (
@@ -822,6 +852,17 @@ function Guard({
 }
 
 /* Locked: the way to unlock is Klavidor's own window */
+
+function AutomatedHere() {
+  return (
+    <>
+      <p class="lead warn">{t('menu_automated_title')}</p>
+      <p class="notice" role="alert">
+        {t('menu_automated_body')}
+      </p>
+    </>
+  )
+}
 
 function LockedHere({ channel, init }: AppProps) {
   const { notice, guarded } = useGuarded(channel)

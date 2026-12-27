@@ -16,6 +16,8 @@ export interface Deps {
   autoLock: AutoLock
   vault: VaultSession
   now: () => number
+  /** Whether the runtime reports browser automation (default `isAutomatedBrowser`). */
+  isAutomated?: () => boolean
   /** Whether the screen is locked, where the browser has no `idle` API to say so (Safari). */
   screenLocked?: () => Promise<boolean>
 }

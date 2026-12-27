@@ -3,6 +3,7 @@
 // only, so a browser restart asks for the password, and time, a sleep and five wrong tries wipe it. Nothing of the PIN is kept here.
 import { useState } from 'preact/hooks'
 import type { PinStatus } from '../shared/api'
+import { isAutomatedBrowser } from '../shared/automation'
 import {
   Button,
   Group,
@@ -191,7 +192,8 @@ export function PinUnlock(props: { onUnlocked: () => void }) {
     setBusy(true)
     setError(undefined)
     try {
-      const result = await ask('pinUnlock', { pin })
+      const automated = isAutomatedBrowser()
+      const result = await ask('pinUnlock', { pin, ...(automated ? { automated: true } : {}) })
       if (result.ok) {
         setPin('')
         props.onUnlocked()
@@ -201,6 +203,7 @@ export function PinUnlock(props: { onUnlocked: () => void }) {
       if (result.wiped === true) setWiped(true)
       else setError(t('shell_pinWrong', result.left ?? pinMaxTries))
     } catch (failure) {
+      setPin('')
       setError(errorMessage(failure))
     }
     setBusy(false)

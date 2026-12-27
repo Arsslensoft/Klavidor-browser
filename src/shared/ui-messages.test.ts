@@ -85,4 +85,55 @@ describe('the browser shell requests', () => {
         String(autoLockMinutes),
       ).toBeNull()
   })
+
+  it('parse hardening settings, setReprompt, automated signals, and optional password proof', () => {
+    expect(
+      parsePageMessage({
+        kind: 'saveSettings',
+        settings: { passwordReprompt: true, lockInAutomatedBrowsers: false },
+        password: 'vault-password',
+      }),
+    ).toEqual({
+      kind: 'saveSettings',
+      settings: { passwordReprompt: true, lockInAutomatedBrowsers: false },
+      password: 'vault-password',
+    })
+    expect(
+      parsePageMessage({ kind: 'saveSettings', settings: { passwordReprompt: 'yes' } }),
+    ).toBeNull()
+    expect(
+      parsePageMessage({
+        kind: 'setReprompt',
+        ref: { kind: 'login', id: 'l1' },
+        reprompt: true,
+        password: 'pw',
+        extra: 1,
+      }),
+    ).toEqual({
+      kind: 'setReprompt',
+      ref: { kind: 'login', id: 'l1' },
+      reprompt: true,
+      password: 'pw',
+    })
+    expect(
+      parsePageMessage({ kind: 'setReprompt', ref: { kind: 'login', id: 'l1' }, reprompt: 1 }),
+    ).toBeNull()
+    expect(parsePageMessage({ kind: 'popup', automated: true })).toEqual({
+      kind: 'popup',
+      automated: true,
+    })
+    expect(parsePageMessage({ kind: 'popup', automated: 'yes' })).toBeNull()
+    expect(parsePageMessage({ kind: 'unlock', password: 'pw', automated: true })).toEqual({
+      kind: 'unlock',
+      password: 'pw',
+      automated: true,
+    })
+    expect(
+      parsePageMessage({ kind: 'showPassword', id: 'l1', password: 'vault-password' }),
+    ).toEqual({
+      kind: 'showPassword',
+      id: 'l1',
+      password: 'vault-password',
+    })
+  })
 })

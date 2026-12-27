@@ -137,8 +137,9 @@ export function itemFileHandlers(
       await begin(sender, everywhere)
       return core.files()
     },
-    revealFile: async ({ id }, sender) => {
+    revealFile: async ({ id, password }, sender) => {
       await begin(sender, everywhere)
+      await a.requireReprompt({ refs: [{ kind: 'file', id }], password })
       return core.revealFile(id)
     },
     deleteFile: async ({ id }, sender) => {
@@ -170,8 +171,9 @@ export function itemFileHandlers(
       await core.releaseStaged(handle)
       handles.unstaged(handle)
     },
-    addAttachments: async ({ noteId, files }, sender) => {
+    addAttachments: async ({ noteId, files, password }, sender) => {
       await begin(sender, tabOnly)
+      await a.requireReprompt({ refs: [{ kind: 'note', id: noteId }], password })
       // The core writes (and syncs) before it answers `failed`: sync is told whatever the answer is
       try {
         const note = await core.addAttachments(noteId, files)
@@ -183,14 +185,16 @@ export function itemFileHandlers(
         await a.changed()
       }
     },
-    removeAttachment: async ({ noteId, attachmentId }, sender) => {
+    removeAttachment: async ({ noteId, attachmentId, password }, sender) => {
       await begin(sender, popupAndTab)
+      await a.requireReprompt({ refs: [{ kind: 'note', id: noteId }], password })
       const note = await core.removeAttachment(noteId, attachmentId)
       await a.changed()
       return note
     },
-    openItemFile: async ({ ref, attachmentId }, sender) => {
+    openItemFile: async ({ ref, attachmentId, password }, sender) => {
       await begin(sender, readers)
+      await a.requireReprompt({ refs: [ref], password })
       const opened = await core.openItemFile(ref, attachmentId)
       handles.openedBy(sender, opened.handle)
       return opened

@@ -197,6 +197,26 @@ export class ClipboardManager {
     })
   }
 
+  /** Empties the clipboard immediately if it still holds what Klavidor copied last (used on lock). */
+  clearNow(): Promise<void> {
+    return this.serial(async () => {
+      const stored = (
+        (await chrome.storage.session.get(recordKey).catch(() => ({}))) as Record<string, unknown>
+      )[recordKey] as Copied | undefined
+      if (stored === undefined) return
+      try {
+        if (stored.token !== undefined && this.backend.clearIfUnchanged !== undefined)
+          await this.backend.clearIfUnchanged(stored.token)
+        else if ((await digest(await this.backend.read())) === stored.digest)
+          await this.backend.write('')
+      } catch {
+        // Lock must never fail if the clipboard backend is unavailable or unfocused
+      }
+      await chrome.storage.session.remove(recordKey).catch(() => undefined)
+      await chrome.alarms.clear(clipboardAlarm).catch(() => undefined)
+    })
+  }
+
   async alarm(name: string): Promise<void> {
     if (name === clipboardAlarm) await this.clear()
   }

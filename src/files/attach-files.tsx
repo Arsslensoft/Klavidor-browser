@@ -3,6 +3,7 @@
 import { useState } from 'preact/hooks'
 import type { NoteFull } from '../shared/api'
 import { fileError, fileSize, itemFileLimit, noteFileLimit } from '../popup/file-actions'
+import { repromptCancelled, withReprompt } from '../popup/reprompt'
 import { ask } from '../popup/send'
 import { Button, Notice, useLoad } from '../shared/ui/components'
 import { t } from '../shared/ui/i18n'
@@ -37,7 +38,18 @@ function failedOf(note: NoteFull): Set<string> {
 }
 
 export function AttachFiles(props: { noteId: string }) {
-  const note = useLoad<NoteFull>(() => ask('revealNote', { id: props.noteId }), [props.noteId])
+  const note = useLoad<NoteFull>(async () => {
+    const result = await withReprompt(
+      (password) =>
+        ask('revealNote', {
+          id: props.noteId,
+          ...(password === undefined ? {} : { password }),
+        }),
+      'show',
+    )
+    if (result === repromptCancelled) throw new Error('repromptRequired')
+    return result
+  }, [props.noteId])
   const [chosen, setChosen] = useState<Chosen[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | undefined>()
@@ -98,14 +110,21 @@ export function AttachFiles(props: { noteId: string }) {
           )
           handles.push({ key: item.key, handle: staged.handle })
         }
-        const result = await ask('addAttachments', {
-          noteId: props.noteId,
-          files: group.map((item) => ({
-            handle: handles.find((held) => held.key === item.key)!.handle,
-            name: item.file.name,
-            ...(item.file.type === '' ? {} : { type: item.file.type }),
-          })),
-        })
+        const attached = await withReprompt(
+          (password) =>
+            ask('addAttachments', {
+              noteId: props.noteId,
+              files: group.map((item) => ({
+                handle: handles.find((held) => held.key === item.key)!.handle,
+                name: item.file.name,
+                ...(item.file.type === '' ? {} : { type: item.file.type }),
+              })),
+              ...(password === undefined ? {} : { password }),
+            }),
+          'show',
+        )
+        if (attached === repromptCancelled) throw new Error('repromptRequired')
+        const result = attached
         // Only the files the core says did not go are left to try again
         const failed = failedOf(result)
         let went = 0

@@ -25,10 +25,15 @@ describe('the Sends requests of an extension page', () => {
       kind: 'sendDelete',
       id: 's1',
     })
-    // A QR code and a Send of a login's password name the Send or the login, and take nothing the page adds
+    // A QR code and a Send of a login's password name the Send or the login (with optional vault password for re-prompt) and drop other fields
     for (const kind of ['sendQr', 'sendFromLogin']) {
-      const extras = { link: 'https://evil.example/', password: 'x' }
-      expect(parsePageMessage({ kind, id: 's1', ...extras })).toEqual({ kind, id: 's1' })
+      expect(parsePageMessage({ kind, id: 's1', link: 'https://evil.example/' })).toEqual({
+        kind,
+        id: 's1',
+      })
+      expect(
+        parsePageMessage({ kind, id: 's1', password: 'x', link: 'https://evil.example/' }),
+      ).toEqual({ kind, id: 's1', password: 'x' })
       expect(parsePageMessage({ kind })).toBeNull()
       expect(parsePageMessage({ kind, id: '' })).toBeNull()
     }

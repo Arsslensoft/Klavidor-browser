@@ -233,6 +233,8 @@ export const methods = [
   // End of added by reports
   // The browser shell's: src/shared/ui-api.ts
   'changePassword',
+  'verifyPassword',
+  'setItemReprompt',
   'makePin',
   'unlockWithPin',
   'updatePasskey',
@@ -362,6 +364,9 @@ const answersNothing = new Set<string>([
   'deleteFile',
   'releaseStaged',
   'closeOpened',
+  // Phase 0 hardening
+  'verifyPassword',
+  'setItemReprompt',
 ])
 
 /** `CoreApi` over [bridge]. */

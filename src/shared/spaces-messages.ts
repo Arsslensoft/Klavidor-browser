@@ -51,7 +51,7 @@ export function spacePageSpecs(b: Builders): Record<SpacePageKind, Record<string
       permission: req(nullable(permissions)),
     },
     spaceHeld: { id: req(id) },
-    spaceHeldContent: { id: req(id), item: req(id) },
+    spaceHeldContent: { id: req(id), item: req(id), password: opt(text(4096)) },
     spaceKeepHeld: { id: req(id), item: req(id), seen: opt(text(100, 1)) },
     spaceDeleteHeld: { id: req(id), item: req(id) },
     spaceRestorePreview: { id: req(id) },

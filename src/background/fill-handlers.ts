@@ -10,6 +10,7 @@ import { clearOlder, excludedSites, setExclusion } from './exclusions'
 import type { Filler } from './fill'
 import type { ImageCodes } from './image-code'
 import { siteKey } from './passkey-prefs'
+import { needsFillReprompt } from './reprompt'
 import type { ExtensionPage, PageSender } from './senders'
 import { hostOf } from './site'
 
@@ -90,15 +91,18 @@ export function fillHandlers(c: FillContext): FillImpl {
     },
     fillPlan: async ({ tabId, loginId, codeId, cardId, identityId }, sender) => {
       await gate(sender, popupOnly)
-      return {
-        confirm: await c.filler.plan({
-          tabId,
-          ...(loginId === undefined ? {} : { loginId }),
-          ...(codeId === undefined ? {} : { codeId }),
-          ...(cardId === undefined ? {} : { cardId }),
-          ...(identityId === undefined ? {} : { identityId }),
-        }),
+      const target = {
+        tabId,
+        ...(loginId === undefined ? {} : { loginId }),
+        ...(codeId === undefined ? {} : { codeId }),
+        ...(cardId === undefined ? {} : { cardId }),
+        ...(identityId === undefined ? {} : { identityId }),
       }
+      const [confirm, reprompt] = await Promise.all([
+        c.filler.plan(target),
+        needsFillReprompt(core, target),
+      ])
+      return { confirm, ...(reprompt ? { reprompt: true } : {}) }
     },
     takeImageCode: async ({ which }, sender) => {
       await gate(sender, codePages)

@@ -1,7 +1,7 @@
 // Sends in the background (docs/plans/add-sends.md): what the popup and the Sends tab may ask, over the core. The core holds every key; this
 // only checks who asks, keeps the vault's idle time, and puts what is copied on the clipboard that clears itself (decision 14): the
 // owner's link goes from the core to the clipboard and to no page, and so does a received text on Copy.
-import type { CoreApi, PageApi, PageRequest } from '../shared/api'
+import type { CoreApi, ItemRef, PageApi, PageRequest } from '../shared/api'
 import {
   sendDraftKeepMs,
   sendNameMaxLength,
@@ -58,6 +58,8 @@ export interface SendsDeps {
   now(): number
   /** Asks to be called when the vault locks or goes, to let go of what it holds in memory. */
   onLock(forget: () => void): void
+  /** Verifies the vault password when whole-vault or per-item re-prompt applies. */
+  requireReprompt(options: { refs?: readonly ItemRef[]; password?: string }): Promise<void>
 }
 
 /** The note drafts the popup left for the Sends tab: held in memory only, taken once, kept two minutes, gone when the vault locks. */
@@ -133,15 +135,17 @@ export function sendsHandlers(deps: SendsDeps): SendsHandlers {
       await begin(sender, owners)
       return core.sendsGet(id)
     },
-    sendCopyLink: async ({ id }, sender): Promise<SendResult<null>> => {
+    sendCopyLink: async ({ id, password }, sender): Promise<SendResult<null>> => {
       await begin(sender, owners)
+      await deps.requireReprompt({ password })
       const link = await core.sendsLink(id)
       if (!link.ok) return link
       await clipboard.copy(link.value, await deps.clipboardSeconds())
       return { ok: true, value: null }
     },
-    sendQr: async ({ id }, sender) => {
+    sendQr: async ({ id, password }, sender) => {
       await begin(sender, popupOnly)
+      await deps.requireReprompt({ password })
       // The core draws the link into modules: its text goes to no page, and what the popup holds is a picture of it, for a minute
       return core.sendsQr(id)
     },
@@ -178,12 +182,14 @@ export function sendsHandlers(deps: SendsDeps): SendsHandlers {
       await begin(sender, tabOnly)
       return core.sendsDownload(handle)
     },
-    sendReadFile: async ({ handle, index }, sender) => {
+    sendReadFile: async ({ handle, index, password }, sender) => {
       await begin(sender, tabOnly)
+      await deps.requireReprompt({ password })
       return core.sendsReadFile(handle, index)
     },
-    sendCopyText: async ({ handle }, sender) => {
+    sendCopyText: async ({ handle, password }, sender) => {
       await begin(sender, tabOnly)
+      await deps.requireReprompt({ password })
       await clipboard.copy(await core.sendsReceivedText(handle), await deps.clipboardSeconds())
     },
     sendClose: async ({ handle }, sender) => {
@@ -191,19 +197,21 @@ export function sendsHandlers(deps: SendsDeps): SendsHandlers {
       received.delete(handle)
       await core.sendsClose(handle)
     },
-    sendFromNote: async ({ id }, sender): Promise<SendResult<{ token: string }>> => {
+    sendFromNote: async ({ id, password }, sender): Promise<SendResult<{ token: string }>> => {
       await begin(sender, popupOnly)
       const refused = await needsKemlockSync()
       if (refused !== undefined) return refused
+      await deps.requireReprompt({ refs: [{ kind: 'note', id }], password })
       const note = await core.revealNote(id)
       return hold({ name: note.title.slice(0, sendNameMaxLength), text: note.text })
     },
-    sendFromLogin: async ({ id }, sender): Promise<SendResult<{ token: string }>> => {
+    sendFromLogin: async ({ id, password }, sender): Promise<SendResult<{ token: string }>> => {
       await begin(sender, popupOnly)
       const refused = await needsKemlockSync()
       if (refused !== undefined) return refused
       // A password a space hides is never sent, as it is never shown or copied
       await refuseHidden(core, id)
+      await deps.requireReprompt({ refs: [{ kind: 'login', id }], password })
       const login = (await core.logins()).find((candidate) => candidate.id === id)
       const secret = await core.revealLogin(id)
       if (login === undefined || secret.password === '')

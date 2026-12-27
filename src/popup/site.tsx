@@ -141,7 +141,12 @@ export function SiteCards(props: {
               {code !== undefined && (
                 <>
                   <div class="well-sep" />
-                  <CodeLine code={code} live={live} variant="card" />
+                  <CodeLine
+                    code={code}
+                    live={live}
+                    variant="card"
+                    reprompt={vault.settings.passwordReprompt === true}
+                  />
                 </>
               )}
             </div>
@@ -178,7 +183,12 @@ export function SiteCards(props: {
             </span>
           </div>
           <div class="well">
-            <CodeLine code={code} live={live} variant="card" />
+            <CodeLine
+              code={code}
+              live={live}
+              variant="card"
+              reprompt={vault.settings.passwordReprompt === true}
+            />
           </div>
           {!code.onSecurityKey && (
             <div class="actions split">

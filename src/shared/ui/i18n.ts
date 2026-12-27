@@ -74,6 +74,9 @@ const knownErrors: Record<string, string> = {
   unverified: 'items_errorUnverified',
   notStored: 'popup_errorNotStored',
   moved: 'popup_errorMoved',
+  repromptRequired: 'hardening_errorRepromptRequired',
+  wrongPassword: 'hardening_errorWrongPassword',
+  automatedBrowser: 'hardening_errorAutomatedBrowser',
   // Files (the item format): only Klavidor Server holds them, and a file is staged in pieces
   unavailable: 'files_needSync',
   lost: 'files_error_lost',

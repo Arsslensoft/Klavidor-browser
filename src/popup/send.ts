@@ -22,7 +22,8 @@ export async function ask<K extends keyof PageApi>(kind: K, ...args: Args<K>): P
   }
   if (answer === undefined || answer === null) throw new AskError('failed')
   if (!answer.ok) {
-    if (answer.error === 'locked') window.dispatchEvent(new Event(lockedEvent))
+    if (answer.error === 'locked' || answer.error === 'automatedBrowser')
+      window.dispatchEvent(new Event(lockedEvent))
     if (answer.error === 'notStored') window.dispatchEvent(new Event(notStoredEvent))
     throw new AskError(answer.error)
   }

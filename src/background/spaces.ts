@@ -13,6 +13,7 @@ export interface SpaceSteps {
   needOpen(): Promise<void>
   touch(): Promise<void>
   changed(): Promise<void>
+  requireReprompt(options: { password?: string }): Promise<void>
 }
 
 type Impl = {
@@ -136,8 +137,9 @@ export function spacePageHandlers(d: Pick<Deps, 'core'>, steps: SpaceSteps): Imp
       await read(sender)
       return need(core.spaceHeld?.(id))
     },
-    spaceHeldContent: async ({ id, item }, sender) => {
+    spaceHeldContent: async ({ id, item, password }, sender) => {
       await read(sender)
+      await steps.requireReprompt({ password })
       return need(core.spaceHeldContent?.(id, item))
     },
     spaceKeepHeld: async ({ id, item, seen }, sender) => {

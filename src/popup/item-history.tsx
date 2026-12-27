@@ -16,6 +16,7 @@ import {
 } from '../shared/ui/components'
 import { errorMessage, formatDateTime, t } from '../shared/ui/i18n'
 import { DetailRow, SecretRow } from './items-ui'
+import { repromptCancelled, withReprompt } from './reprompt'
 import { ask } from './send'
 
 /** The messages of the fields a version names; any other key (a field another app wrote) shows as it is written. */
@@ -91,14 +92,19 @@ function Change(props: {
           : change.after
   const copy = async () => {
     try {
-      await ask('copy', {
-        what: 'history',
-        id: item.id,
-        ref: item,
-        index: version.index,
-        key: change.key,
-      })
-      say(t('itemhist_copied', name))
+      const done = await withReprompt(
+        (password) =>
+          ask('copy', {
+            what: 'history',
+            id: item.id,
+            ref: item,
+            index: version.index,
+            key: change.key,
+            ...(password === undefined ? {} : { password }),
+          }),
+        'copy',
+      )
+      if (done !== repromptCancelled) say(t('itemhist_copied', name))
     } catch (error) {
       say(errorMessage(error))
     }
@@ -113,8 +119,13 @@ function Change(props: {
           <SecretRow
             label={t('itemhist_then')}
             hidden={dots}
-            load={() =>
-              ask('revealHistoryValue', { ref: item, index: version.index, key: change.key })
+            load={(password) =>
+              ask('revealHistoryValue', {
+                ref: item,
+                index: version.index,
+                key: change.key,
+                ...(password === undefined ? {} : { password }),
+              })
             }
             showLabel={t('itemhist_showSecret', name)}
             hideLabel={t('itemhist_hideSecret', name)}

@@ -2,6 +2,7 @@
 // to set up again, removing Klavidor from the browser, and the end of setup.
 import { useEffect, useState } from 'preact/hooks'
 import type { SyncStatus } from '../shared/api'
+import { isAutomatedBrowser } from '../shared/automation'
 import type { FlowState } from './flow'
 import { t } from './i18n'
 import { Glyph } from './icons'
@@ -68,10 +69,14 @@ export function PasswordScreen({ state, dispatch }: Props) {
     event.preventDefault()
     if (busy || !canMakeVault(password, confirm, score)) return
     void run(async () => {
-      await ask('createVault', { password })
-      setPassword('')
-      setConfirm('')
-      dispatch({ type: 'created' })
+      try {
+        const automated = isAutomatedBrowser()
+        await ask('createVault', { password, ...(automated ? { automated: true } : {}) })
+        dispatch({ type: 'created' })
+      } finally {
+        setPassword('')
+        setConfirm('')
+      }
     })
   }
 
@@ -130,10 +135,14 @@ export function UnlockScreen({ state, dispatch }: Props) {
     event.preventDefault()
     if (busy || password === '') return
     void run(async () => {
-      const result = await ask('unlock', { password })
-      setPassword('')
-      if (result.ok) dispatch({ type: 'unlocked' })
-      else dispatch({ type: 'wrongPassword', wrongPasswords: result.wrongPasswords })
+      try {
+        const automated = isAutomatedBrowser()
+        const result = await ask('unlock', { password, ...(automated ? { automated: true } : {}) })
+        if (result.ok) dispatch({ type: 'unlocked' })
+        else dispatch({ type: 'wrongPassword', wrongPasswords: result.wrongPasswords })
+      } finally {
+        setPassword('')
+      }
     })
   }
 

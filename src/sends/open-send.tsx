@@ -6,6 +6,7 @@ import { sendLinkMaxLength, type ReceivedSendView, type SendFailure } from '../s
 import { fileSizeText, sendProblemText } from '../shared/sends-text'
 import { Button, Group, Notice, TextField, useToast } from '../shared/ui/components'
 import { errorMessage, formatDate, t } from '../shared/ui/i18n'
+import { repromptCancelled, withReprompt } from '../popup/reprompt'
 import { ask, AskError, isGone } from './ask'
 import { readFile, saveBlob } from './files'
 import { useBackgroundHeld } from './keepalive'
@@ -42,8 +43,15 @@ function Received(props: { send: ReceivedSendView; onClose: () => void }) {
 
   const copy = async () => {
     try {
-      await ask('sendCopyText', { handle: send.handle })
-      say(t('sends_copied'), t('sends_clipboardClears'))
+      const done = await withReprompt(
+        (password) =>
+          ask('sendCopyText', {
+            handle: send.handle,
+            ...(password === undefined ? {} : { password }),
+          }),
+        'copy',
+      )
+      if (done !== repromptCancelled) say(t('sends_copied'), t('sends_clipboardClears'))
     } catch (failure) {
       say(isGone(failure) ? t('sends_lostReceived') : errorMessage(failure))
     }
@@ -59,10 +67,25 @@ function Received(props: { send: ReceivedSendView; onClose: () => void }) {
         setError(sendProblemText(done, true))
         return
       }
-      const blob = await readFile(
-        (index) => ask('sendReadFile', { handle: send.handle, index }),
-        send.mime,
-      )
+      let verifiedPassword: string | undefined
+      let cancelled = false
+      const blob = await readFile(async (index) => {
+        const chunk = await withReprompt((password) => {
+          if (password !== undefined) verifiedPassword = password
+          const pw = password ?? verifiedPassword
+          return ask('sendReadFile', {
+            handle: send.handle,
+            index,
+            ...(pw === undefined ? {} : { password: pw }),
+          })
+        }, 'show')
+        if (chunk === repromptCancelled) {
+          cancelled = true
+          return ''
+        }
+        return chunk
+      }, send.mime)
+      if (cancelled) return
       saveBlob(blob, fileNameOnly(send.name))
       say(t('sends_savedFile'))
     } catch (failure) {

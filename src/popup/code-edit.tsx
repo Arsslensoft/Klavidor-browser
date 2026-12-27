@@ -19,6 +19,7 @@ import type { Vault } from './data'
 import { hostOf } from './format'
 import { DeleteQuestion, DetailRow } from './items-ui'
 import { FieldsEditor, LinkPicker, useItemExtras } from './item-extras'
+import { repromptCancelled, withReprompt } from './reprompt'
 import { ask } from './send'
 import { siteProblem } from './site-rules'
 
@@ -147,6 +148,7 @@ function CodeForm(props: {
   const [sites, setSites] = useState<string[]>(ownSites.length > 0 ? ownSites : [''])
   const [note, setNote] = useState(noteOf(code))
   const [pinned, setPinned] = useState(code.pinned === true)
+  const [reprompt, setReprompt] = useState(code.reprompt === true)
   const [error, setError] = useState<string | undefined>()
   const [busy, setBusy] = useState(false)
   const [asking, setAsking] = useState(false)
@@ -169,12 +171,25 @@ function CodeForm(props: {
       ...(lent || own.join('\n') === ownSites.join('\n') ? {} : { websites: own }),
       ...(note === noteOf(code) ? {} : { note: note.trim() }),
       ...(pinned === (code.pinned === true) ? {} : { pinned }),
+      ...(reprompt === (code.reprompt === true) ? {} : { reprompt }),
       ...extras.members(),
     }
     setBusy(true)
     setError(undefined)
     try {
-      await ask('saveCode', { id: code.id, input })
+      const saved = await withReprompt(
+        (password) =>
+          ask('saveCode', {
+            id: code.id,
+            input,
+            ...(password === undefined ? {} : { password }),
+          }),
+        'setting',
+      )
+      if (saved === repromptCancelled) {
+        setBusy(false)
+        return
+      }
       await props.vault.reload()
       if (props.onSaved === undefined) props.onBack()
       else props.onSaved(code.id)
@@ -234,6 +249,12 @@ function CodeForm(props: {
           <FieldsEditor {...extras.fieldsProps} />
           <Group>
             <Switch checked={pinned} label={t('items_pin')} onChange={setPinned} />
+            <Switch
+              checked={reprompt}
+              label={t('hardening_itemReprompt')}
+              detail={t('hardening_itemRepromptDetail')}
+              onChange={setReprompt}
+            />
           </Group>
           <LinkPicker {...extras.linkProps} />
           {/* A code of a shared space this account may not change is never deleted, as the core would refuse */}
@@ -303,6 +324,7 @@ function BackupForm(props: {
     (backup.websites ?? []).length > 0 ? (backup.websites ?? []) : [''],
   )
   const [note, setNote] = useState(noteOf(backup))
+  const [reprompt, setReprompt] = useState(backup.reprompt === true)
   const [error, setError] = useState<string | undefined>()
   const [busy, setBusy] = useState(false)
   const extras = useItemExtras('backup-codes', item, backup.fields)
@@ -321,12 +343,25 @@ function BackupForm(props: {
       ...(name.trim() === (backup.name ?? '') ? {} : { name: name.trim() }),
       ...(own.join('\n') === (backup.websites ?? []).join('\n') ? {} : { websites: own }),
       ...(note === noteOf(backup) ? {} : { note: note.trim() }),
+      ...(reprompt === (backup.reprompt === true) ? {} : { reprompt }),
       ...extras.members(),
     }
     setBusy(true)
     setError(undefined)
     try {
-      await ask('saveBackupCodes', { serviceId: backup.serviceId, input })
+      const saved = await withReprompt(
+        (password) =>
+          ask('saveBackupCodes', {
+            serviceId: backup.serviceId,
+            input,
+            ...(password === undefined ? {} : { password }),
+          }),
+        'setting',
+      )
+      if (saved === repromptCancelled) {
+        setBusy(false)
+        return
+      }
       await props.vault.reload()
       if (props.onSaved === undefined) props.onBack()
       else props.onSaved(backup.serviceId)
@@ -364,6 +399,14 @@ function BackupForm(props: {
           </Section>
           <TextField label={t('popup_fieldNote')} value={note} multiline onInput={setNote} />
           <FieldsEditor {...extras.fieldsProps} />
+          <Group>
+            <Switch
+              checked={reprompt}
+              label={t('hardening_itemReprompt')}
+              detail={t('hardening_itemRepromptDetail')}
+              onChange={setReprompt}
+            />
+          </Group>
           <LinkPicker {...extras.linkProps} />
         </div>
         <div class="foot-bar">

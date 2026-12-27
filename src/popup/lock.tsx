@@ -1,6 +1,7 @@
 // The lock screen: nothing of the vault shows here, only the password, and how many wrong tries.
 import { useEffect, useState } from 'preact/hooks'
 import type { SyncPlace, VaultState } from '../shared/api'
+import { isAutomatedBrowser } from '../shared/automation'
 import { KemlockIcon, Wordmark } from '../shared/brand/brand'
 import { Button, Confirm, IconButton, Notice, TextField } from '../shared/ui/components'
 import { errorMessage, formatDateTime, t } from '../shared/ui/i18n'
@@ -74,6 +75,8 @@ export function LockScreen(props: {
   const [wrong, setWrong] = useState(state.wrongPasswords)
   const [lastAt, setLastAt] = useState(state.lastWrongAt)
   const [place, setPlace] = useState<SyncPlace | undefined>(state.sync?.place)
+  const automatedBlocked = state.automatedBrowser === true
+  const automatedAdvisory = !automatedBlocked && isAutomatedBrowser()
 
   // Where the vault syncs isn't known while it is sealed: the popup remembers it from the last time it was open.
   useEffect(() => {
@@ -114,11 +117,12 @@ export function LockScreen(props: {
   }
 
   const unlock = async () => {
-    if (password === '') return
+    if (password === '' || automatedBlocked) return
     setBusy(true)
     setError(undefined)
     try {
-      const result = await ask('unlock', { password })
+      const automated = isAutomatedBrowser()
+      const result = await ask('unlock', { password, ...(automated ? { automated: true } : {}) })
       if (result.ok) {
         setPassword('')
         props.onUnlocked(Math.max(wrong, state.wrongPasswords))
@@ -129,6 +133,7 @@ export function LockScreen(props: {
       setError(t('popup_wrongPassword'))
       setPassword('')
     } catch (failure) {
+      setPassword('')
       setError(errorMessage(failure))
     }
     setBusy(false)
@@ -146,7 +151,15 @@ export function LockScreen(props: {
           </span>
         )}
       </div>
-      <PinUnlock onUnlocked={() => props.onUnlocked(Math.max(wrong, state.wrongPasswords))} />
+      {automatedBlocked && (
+        <Notice kind="warn">
+          <strong>{t('hardening_automatedTitle')}</strong> {t('hardening_automatedLocked')}
+        </Notice>
+      )}
+      {automatedAdvisory && <Notice kind="warn">{t('hardening_automatedAdvisory')}</Notice>}
+      {!automatedBlocked && (
+        <PinUnlock onUnlocked={() => props.onUnlocked(Math.max(wrong, state.wrongPasswords))} />
+      )}
       <form
         class="lock-form"
         onSubmit={(event) => {
@@ -154,13 +167,14 @@ export function LockScreen(props: {
           void unlock()
         }}
       >
-        <PasskeyUnlockButton />
+        {!automatedBlocked && <PasskeyUnlockButton />}
         <TextField
           label={t('popup_vaultPassword')}
           type={shown ? 'text' : 'password'}
           value={password}
           autocomplete="current-password"
-          autofocus
+          autofocus={!automatedBlocked}
+          readOnly={automatedBlocked}
           invalid={error !== undefined}
           onInput={setPassword}
           trailing={
@@ -168,13 +182,20 @@ export function LockScreen(props: {
               icon={shown ? 'eyeOff' : 'eye'}
               label={shown ? t('popup_hide') : t('popup_show')}
               pressed={shown}
+              disabled={automatedBlocked}
               onClick={() => setShown(!shown)}
             />
           }
         />
         {error !== undefined && <Notice kind="error">{error}</Notice>}
         {wrong > 0 && <Notice kind="warn">{wrongTriesText(wrong, lastAt)}</Notice>}
-        <Button kind="primary" tall type="submit" busy={busy} disabled={password === ''}>
+        <Button
+          kind="primary"
+          tall
+          type="submit"
+          busy={busy}
+          disabled={automatedBlocked || password === ''}
+        >
           {busy ? t('popup_unlocking') : t('popup_unlock')}
         </Button>
       </form>

@@ -4,6 +4,7 @@
 // in through `Deps`, so the tests run it over a jsdom page with a stand-in background.
 
 import type { ContentApi, FormPart } from '../shared/api'
+import { isAutomatedBrowser } from '../shared/automation'
 import { shadowRootOf } from '../shared/capabilities'
 import type { FieldKind } from '../shared/messages'
 import { Badge } from './badge'
@@ -82,6 +83,8 @@ export interface Deps {
   /** Whether this is the page's top frame, which alone shows the save prompt. */
   isTop: boolean
   geometry?: Geometry
+  /** Override for browser automation detection (defaults to `isAutomatedBrowser`). */
+  isAutomated?: () => boolean
 }
 
 /** A press on a form's button that may be a send, until the page navigates or the form goes. */
@@ -254,16 +257,22 @@ export class Controller {
     }
     this.watchShadowForms()
     const signature = signatureOfReports(scan.reports)
-    if (signature !== this.lastReports && !(this.lastReports === null && signature === '')) {
+    const automated = (this.deps.isAutomated ?? isAutomatedBrowser)()
+    if (
+      signature !== this.lastReports &&
+      !(this.lastReports === null && signature === '' && !automated)
+    ) {
       this.lastReports = signature
       try {
         const answer = await this.deps.call('fields', {
           fields: scan.reports,
           ...(asked ? { asked: true } : {}),
+          ...(automated ? { automated: true } : {}),
         })
         this.buttons = answer.buttons
         this.listOnFocus = answer.listOnFocus === true
       } catch {
+        this.lastReports = null
         this.buttons = false
         this.listOnFocus = false
       }

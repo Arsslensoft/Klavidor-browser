@@ -103,6 +103,8 @@ export interface CodeView extends ItemExtras {
   note?: string
   /** Backup codes left for the service, when the vault has them. */
   backupCodesLeft?: number
+  /** Require vault password re-prompt before copying or filling this item. */
+  reprompt?: boolean
 }
 
 /** A code found on a page, not yet added. */
@@ -162,6 +164,8 @@ export interface LoginView extends ItemExtras {
   previousPasswords: number
   codeId?: string
   health: LoginHealth
+  /** Require vault password re-prompt before showing, copying or filling this login. */
+  reprompt?: boolean
 }
 
 export interface LoginSecret {
@@ -180,6 +184,8 @@ export interface LoginInput extends ItemExtrasInput, EditBase<LoginInput> {
   tags?: string[]
   /** A login saved from "Save to Klavidor?": the app marks it `source: 'autofill'` (a new login only). */
   fromAutofill?: boolean
+  /** Require vault password re-prompt for this login. */
+  reprompt?: boolean
 }
 
 export interface BackupCodeView extends ItemExtras {
@@ -196,6 +202,8 @@ export interface BackupCodeView extends ItemExtras {
   left: number
   /** Two codes or fewer are left (the app's low warning). */
   low?: boolean
+  /** Require vault password re-prompt before copying backup codes of this service. */
+  reprompt?: boolean
 }
 
 /** What fills on a page or a tab's address: every match is offered (spec). */
@@ -467,6 +475,7 @@ export interface CodeInput extends ItemExtrasInput {
   websites?: string[]
   note?: string
   pinned?: boolean
+  reprompt?: boolean
 }
 
 /** What the browser edits of a service's backup codes (the codes themselves have their own calls). */
@@ -474,6 +483,7 @@ export interface BackupCodesInput extends ItemExtrasInput {
   name?: string
   websites?: string[]
   note?: string
+  reprompt?: boolean
 }
 
 /* ----------------------------------------------------------------------------------------------- */
@@ -494,6 +504,8 @@ export interface NoteView extends ItemExtras {
   keyNote?: boolean
   /** The shared space it is in, as the core describes it (docs/plans/add-spaces.md); absent for the vault's own. */
   space?: Record<string, unknown>
+  /** Require vault password re-prompt before revealing or copying this note. */
+  reprompt?: boolean
 }
 
 /** A note whole: its text, and the names of its files. */
@@ -513,6 +525,7 @@ export interface NoteInput extends ItemExtrasInput, EditBase<NoteInput> {
   text: string
   pinned?: boolean
   tags?: string[]
+  reprompt?: boolean
 }
 
 /** A card's row: its last four digits, never its number, security code or PIN. */
@@ -538,6 +551,8 @@ export interface CardView extends ItemExtras {
   changedAt: number
   /** The shared space it is in, as for a note. */
   space?: Record<string, unknown>
+  /** Require vault password re-prompt before showing, copying or filling this card. */
+  reprompt?: boolean
 }
 
 /** A card whole. */
@@ -566,6 +581,7 @@ export interface CardInput extends ItemExtrasInput, EditBase<CardInput> {
   pinned?: boolean
   /** A card saved from "Save this card to Klavidor?" (a new card only). */
   fromAutofill?: boolean
+  reprompt?: boolean
 }
 
 export interface IdentityAddress {
@@ -620,6 +636,8 @@ export interface IdentityView extends ItemExtras {
   changedAt: number
   /** The shared space it is in, as for a note. */
   space?: Record<string, unknown>
+  /** Require vault password re-prompt before showing, copying or filling this identity. */
+  reprompt?: boolean
 }
 
 /** An identity whole: each document with its number. */
@@ -658,6 +676,7 @@ export interface IdentityInput extends ItemExtrasInput, EditBase<IdentityInput> 
   note?: string
   tags?: string[]
   pinned?: boolean
+  reprompt?: boolean
 }
 
 /** The hidden things a page shows or copies on a click, one at a time. */
@@ -796,6 +815,8 @@ export interface VaultState {
   storageFailed?: boolean
   /** Added by item format: where files are kept; with `readOnly` they can be listed and left alone. */
   fileSync: FileSync
+  /** True when this browser reports automation (e.g. `navigator.webdriver`) and Klavidor stays locked. */
+  automatedBrowser?: boolean
 }
 
 export interface UnlockResult {
@@ -950,6 +971,16 @@ export interface Settings {
    * matches, never on a look-alike address or an excluded site.
    */
   fillOnLoad?: boolean
+  /**
+   * Opt-in (absent means off): asks for the vault password again before showing, copying or filling secrets,
+   * and before continuing past a look-alike site warning.
+   */
+  passwordReprompt?: boolean
+  /**
+   * On by default (absent means on): keeps the vault locked and refuses autofill when the browser reports
+   * automation (such as `navigator.webdriver`).
+   */
+  lockInAutomatedBrowsers?: boolean
 }
 
 // Added by unlock (begin): unlocking the vault with a passkey, Windows Hello, Touch ID or a security key (PRF).
@@ -1395,28 +1426,33 @@ export interface PageApi
    * it is the active tab of the last focused browser window, never the page's own. `refresh` is a page asking again because the tab in
    * front changed, which is not Klavidor being used: it doesn't start the idle time over.
    */
-  popup(args?: { tabId?: number; surface?: Surface; refresh?: boolean }): Promise<PopupView>
+  popup(args?: {
+    tabId?: number
+    surface?: Surface
+    refresh?: boolean
+    automated?: boolean
+  }): Promise<PopupView>
   /**
    * Whether the vault is open, for a page that holds what it decrypted (a tab) and asks again when it comes to the front, as it may
    * have missed the message that the vault locked (`useVaultLock`). Reads the state and starts nobody's idle time over.
    */
-  pageState(): Promise<VaultState>
-  createVault(args: { password: string }): Promise<void>
-  unlock(args: { password: string }): Promise<UnlockResult>
+  pageState(args?: { automated?: boolean }): Promise<VaultState>
+  createVault(args: { password: string; automated?: boolean }): Promise<void>
+  unlock(args: { password: string; automated?: boolean }): Promise<UnlockResult>
   lock(): Promise<void>
   removeVault(): Promise<void>
 
   codes(args?: { token?: string }): Promise<CodeView[]>
-  liveCodes(args: { ids: string[] }): Promise<LiveCode[]>
-  nextHotp(args: { id: string }): Promise<LiveCode>
+  liveCodes(args: { ids: string[]; password?: string }): Promise<LiveCode[]>
+  nextHotp(args: { id: string; password?: string }): Promise<LiveCode>
   logins(args?: { token?: string }): Promise<LoginView[]>
-  saveLogin(args: { id: string | null; input: LoginInput }): Promise<LoginView>
+  saveLogin(args: { id: string | null; input: LoginInput; password?: string }): Promise<LoginView>
   deleteLogin(args: { id: string }): Promise<void>
   /** Shows the password on the login's page, after the vault's password again when it was set so. */
-  showPassword(args: { id: string }): Promise<string>
+  showPassword(args: { id: string; password?: string }): Promise<string>
   backupCodes(): Promise<BackupCodeView[]>
   generate(args: { options: GeneratorOptions; token?: string }): Promise<string>
-  recentPasswords(): Promise<GeneratedPassword[]>
+  recentPasswords(args?: { password?: string }): Promise<GeneratedPassword[]>
 
   /** Copies through the background (decision 14), cleared later only if unchanged. */
   copy(args: {
@@ -1451,6 +1487,8 @@ export interface PageApi
     ref?: ItemRef
     index?: number
     key?: string
+    /** Vault password proof when password re-prompt is required. */
+    password?: string
   }): Promise<void>
   /** Fills the tab in front, its frame that holds the field, after the site check (decision 4). */
   fill(args: {
@@ -1481,6 +1519,8 @@ export interface PageApi
     identityId?: string
     /** The menu frame's one-time secret minted by the background on `openMenu`. */
     token?: string
+    /** Vault password proof from Klavidor's own window when password re-prompt is required. */
+    password?: string
   }): Promise<void>
 
   addCodeFromLink(args: { otpauth: string; website?: string; linkTo?: string }): Promise<CodeView>
@@ -1491,7 +1531,7 @@ export interface PageApi
   linkCode(args: { codeId: string; loginId: string | null }): Promise<void>
   // Added by popup
   /** The code each id will show once its current one ends (the popup asks in a code's last 5 seconds). */
-  nextCodes(args: { ids: string[] }): Promise<LiveCode[]>
+  nextCodes(args: { ids: string[]; password?: string }): Promise<LiveCode[]>
   /**
    * Marks the next unused backup code used; `copy({what:'backupCode'})` copies that same code. `alreadyMarked`: the code
    * that was copied is the one, so no other was marked.
@@ -1505,37 +1545,58 @@ export interface PageApi
   // Notes, cards and identities. The lists carry no secret; `reveal*` is for the edit pages, and a hidden field is shown or
   // copied one at a time (`showSecret`, `copy`).
   notes(): Promise<NoteView[]>
-  revealNote(args: { id: string }): Promise<NoteFull>
-  saveNote(args: { id: string | null; input: NoteInput }): Promise<NoteView>
+  revealNote(args: { id: string; password?: string }): Promise<NoteFull>
+  saveNote(args: { id: string | null; input: NoteInput; password?: string }): Promise<NoteView>
   deleteNote(args: { id: string }): Promise<void>
   cards(): Promise<CardView[]>
-  revealCard(args: { id: string }): Promise<CardFull>
-  saveCard(args: { id: string | null; input: CardInput }): Promise<CardView>
+  revealCard(args: { id: string; password?: string }): Promise<CardFull>
+  saveCard(args: { id: string | null; input: CardInput; password?: string }): Promise<CardView>
   deleteCard(args: { id: string }): Promise<void>
   identities(): Promise<IdentityView[]>
-  revealIdentity(args: { id: string }): Promise<IdentityFull>
-  saveIdentity(args: { id: string | null; input: IdentityInput }): Promise<IdentityView>
+  revealIdentity(args: { id: string; password?: string }): Promise<IdentityFull>
+  saveIdentity(args: {
+    id: string | null
+    input: IdentityInput
+    password?: string
+  }): Promise<IdentityView>
   deleteIdentity(args: { id: string }): Promise<void>
   /** A card's number, security code or PIN, or a document's number, to show on its page. */
-  showSecret(args: { what: ItemSecret; id: string; documentId?: string }): Promise<string>
+  showSecret(args: {
+    what: ItemSecret
+    id: string
+    documentId?: string
+    password?: string
+  }): Promise<string>
 
   // Added by item format (begin): custom fields, links and files. Staging, attaching and saving a file go from the files tab only.
   customFieldDefs(args?: { refresh?: boolean }): Promise<CustomFieldDefs>
   /** One field's value, to show or copy on a click. */
-  revealField(args: { ref: ItemRef; index: number }): Promise<string>
+  revealField(args: { ref: ItemRef; index: number; password?: string }): Promise<string>
   /** Every field's value, for an edit page. */
-  revealFields(args: { ref: ItemRef }): Promise<{ index: number; value: string }[]>
+  revealFields(args: {
+    ref: ItemRef
+    password?: string
+  }): Promise<{ index: number; value: string }[]>
   linkedItems(args: { ref: ItemRef }): Promise<LinkedItemView[]>
   linkCandidates(args: { ref: ItemRef | null; query: string }): Promise<LinkedItemView[]>
   setLinks(args: { ref: ItemRef; refs: ItemRef[] }): Promise<{ linkFailures: string[] }>
   itemHistory(args: { ref: ItemRef }): Promise<ItemHistoryView>
-  revealHistoryValue(args: { ref: ItemRef; index: number; key: string }): Promise<string>
+  revealHistoryValue(args: {
+    ref: ItemRef
+    index: number
+    key: string
+    password?: string
+  }): Promise<string>
   restoreHistory(args: { ref: ItemRef; index: number; at: number }): Promise<void>
-  saveCode(args: { id: string; input: CodeInput }): Promise<CodeView>
+  saveCode(args: { id: string; input: CodeInput; password?: string }): Promise<CodeView>
   deleteCode(args: { id: string }): Promise<void>
-  saveBackupCodes(args: { serviceId: string; input: BackupCodesInput }): Promise<BackupCodeView>
+  saveBackupCodes(args: {
+    serviceId: string
+    input: BackupCodesInput
+    password?: string
+  }): Promise<BackupCodeView>
   files(): Promise<FileView[]>
-  revealFile(args: { id: string }): Promise<FileFull>
+  revealFile(args: { id: string; password?: string }): Promise<FileFull>
   deleteFile(args: { id: string }): Promise<void>
   /** With `staged`: the files tab only, and `unavailable` off Klavidor Server. */
   saveFile(args: { id: string | null; input: FileInput }): Promise<FileView>
@@ -1546,10 +1607,18 @@ export interface PageApi
   }): Promise<{ handle: string; length: number }>
   releaseStaged(args: { handle: string }): Promise<void>
   /** Files tab only. The answer carries `failed` when only some of the files went up (see CoreApi). */
-  addAttachments(args: { noteId: string; files: StagedAttachment[] }): Promise<NoteFull>
-  removeAttachment(args: { noteId: string; attachmentId: string }): Promise<NoteFull>
+  addAttachments(args: {
+    noteId: string
+    files: StagedAttachment[]
+    password?: string
+  }): Promise<NoteFull>
+  removeAttachment(args: {
+    noteId: string
+    attachmentId: string
+    password?: string
+  }): Promise<NoteFull>
   /** Opens a File item's file or a note's attachment, to be read with `readOpened`. Popup and files tab. */
-  openItemFile(args: { ref: ItemRef; attachmentId?: string }): Promise<Opened>
+  openItemFile(args: { ref: ItemRef; attachmentId?: string; password?: string }): Promise<Opened>
   readOpened(args: { handle: string; index: number }): Promise<string>
   closeOpened(args: { handle: string }): Promise<void>
   // Added by item format (end)
@@ -1567,10 +1636,10 @@ export interface PageApi
   acceptRestored(): Promise<SyncStatus>
   heldItems(): Promise<HeldItemView[]>
   keepHeld(args: { item: string; seen?: string }): Promise<void>
-  heldContent(args: { item: string }): Promise<HeldContentView | null>
+  heldContent(args: { item: string; password?: string }): Promise<HeldContentView | null>
   keepAllHeld(args: { shown: { item: string; seen?: string }[] }): Promise<string[]>
   heldUnsignedUnexpected(): Promise<boolean>
-  keptBack(args: { space?: string }): Promise<KeptBackView>
+  keptBack(args: { space?: string; password?: string }): Promise<KeptBackView>
   saveAgain(args: { item: string; from: SaveAgainFrom; space?: string }): Promise<void>
   forgetLost(args: { item: string; space?: string }): Promise<void>
   forgetNotKept(args: KeptNotice): Promise<void>
@@ -1587,7 +1656,9 @@ export interface PageApi
   addPasskeyUnlock(args: NewPasskey): Promise<PasskeyUnlockInfo>
   renamePasskeyUnlock(args: { id: string; name: string }): Promise<PasskeyUnlockInfo>
   removePasskeyUnlock(args: { id: string }): Promise<PasskeyUnlockInfo>
-  unlockWithPasskey(args: PasskeyUnlockAnswer): Promise<PasskeyUnlockResult>
+  unlockWithPasskey(
+    args: PasskeyUnlockAnswer & { automated?: boolean },
+  ): Promise<PasskeyUnlockResult>
   // End of added by unlock
   // Added by sign-in: Klavidor Server's other ways in (the core's hooks do the browser's part).
   /** SSO on the provider the server names. Answers the steps a sign-in does; `email` only narrows which account the steps name. */
@@ -1652,9 +1723,9 @@ export interface PageApi
   // Added by sends (begin): the popup and the Sends tab. Copying a link or a received text goes through the background's clipboard.
   sends(): Promise<SendResult<SendsListing>>
   sendGet(args: { id: string }): Promise<SendResult<SendDetail>>
-  sendCopyLink(args: { id: string }): Promise<SendResult<null>>
+  sendCopyLink(args: { id: string; password?: string }): Promise<SendResult<null>>
   /** From the popup: the link's QR code, as modules to draw. It is shown for a minute and not kept. */
-  sendQr(args: { id: string }): Promise<SendResult<QrModules>>
+  sendQr(args: { id: string; password?: string }): Promise<SendResult<QrModules>>
   /** A piece of a file for a new Send, base64 (at most the chunk size): the first has no handle and is answered one, the others name it. */
   sendStageFile(args: {
     data: string
@@ -1668,19 +1739,19 @@ export interface PageApi
   /** From the Sends tab only. */
   sendOpen(args: { link: string; password?: string }): Promise<SendResult<ReceivedSendView>>
   sendDownload(args: { handle: string }): Promise<SendResult<{ size: number }>>
-  sendReadFile(args: { handle: string; index: number }): Promise<string>
-  sendCopyText(args: { handle: string }): Promise<void>
+  sendReadFile(args: { handle: string; index: number; password?: string }): Promise<string>
+  sendCopyText(args: { handle: string; password?: string }): Promise<void>
   sendClose(args: { handle: string }): Promise<void>
   /**
    * From the popup: "Send this note". Reads the note in the background and holds its title and text for the Sends tab, which takes
    * them once with the token this answers (the text is in no address). Needs Sends: the vault syncs with Klavidor Server.
    */
-  sendFromNote(args: { id: string }): Promise<SendResult<{ token: string }>>
+  sendFromNote(args: { id: string; password?: string }): Promise<SendResult<{ token: string }>>
   /**
    * From the popup: "Send the password". The same as `sendFromNote` for a login's password, named after the login. Refused for a
    * password a space hides, as Show and Copy are.
    */
-  sendFromLogin(args: { id: string }): Promise<SendResult<{ token: string }>>
+  sendFromLogin(args: { id: string; password?: string }): Promise<SendResult<{ token: string }>>
   /** From the Sends tab: the draft the token names, once; null when there is none (taken, kept too long, or the vault locked). */
   sendTakeDraft(args: { token: string }): Promise<SendDraft | null>
   /** From the Sends tab: the received text Send under `handle` as a new note named after the Send (the background knows its name); answers the note's id. */
@@ -1716,7 +1787,7 @@ export interface PageApi
   // Added by passkeys (end)
   // Added by transfer (begin): what the transfer tab asks (no other page may).
   /** Opens the vault from the transfer tab, which has no lock screen of its own. */
-  transferUnlock(args: { password: string }): Promise<UnlockResult>
+  transferUnlock(args: { password: string; automated?: boolean }): Promise<UnlockResult>
   transferOpen(args: { data: string }): Promise<TransferOpened>
   transferOpenQr(args: { images: string[] }): Promise<TransferOpened>
   transferPreview(args: {
@@ -1763,6 +1834,8 @@ export interface MenuView {
   signInAgain?: boolean
   /** Added by passkeys: the passkeys the page's conditional request in this frame can be answered with. */
   passkeys?: PasskeyChoice[]
+  /** True when whole-vault password re-prompt is enabled (fill must be confirmed in Klavidor's own window). */
+  reprompt?: boolean
 }
 
 export interface PendingSave {
@@ -1790,12 +1863,13 @@ export type MenuCard = Pick<
   | 'expired'
   | 'cardholder'
   | 'pinned'
+  | 'reprompt'
 >
 
 /** An identity as the in-page menu lists it. */
 export type MenuIdentity = Pick<
   IdentityView,
-  'id' | 'name' | 'fullName' | 'email' | 'company' | 'pinned'
+  'id' | 'name' | 'fullName' | 'email' | 'company' | 'pinned' | 'reprompt'
 >
 
 /**
@@ -1831,6 +1905,8 @@ export interface ContentApi {
      * stays): what it holds is the same page, which fill on page load already handled.
      */
     asked?: boolean
+    /** True when the content script's isolated world reports browser automation (`navigator.webdriver === true`). */
+    automated?: boolean
   }): Promise<{ buttons: boolean; listOnFocus: boolean }>
   /**
    * Added by items: a form with card fields was sent with these values (as the fields hold them): maybe offer to save the card.
@@ -1885,6 +1961,7 @@ export interface ContentApi {
     type: 'create' | 'get'
     conditional: boolean
     options: PasskeyCreationOptions | PasskeyRequestOptions
+    automated?: boolean
   }): Promise<PasskeyStart>
   /** The page aborted the request, or the script gave up on it. */
   passkeyCancel(args: { id: string }): Promise<void>

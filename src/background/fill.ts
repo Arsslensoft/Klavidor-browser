@@ -7,6 +7,7 @@ import { fillRefused, type FieldReport, type ToContent } from '../shared/message
 import { BackgroundError } from './errors'
 import { formValues } from './forms'
 import { rememberPick } from './picks'
+import { needsFillReprompt } from './reprompt'
 import { refuseHidden } from './spaces'
 import { checkFrames, pingFrame } from './liveness'
 import { injectContentScript } from './site-access'
@@ -90,9 +91,17 @@ export class Filler {
    * Fills. `confirmed` is the person's own pick after seeing the address (the menu's or the popup's confirmation), which may
    * fill an item the site doesn't match; otherwise the item must be one the frame's site offers, and a login or a code is not
    * put on an `http` page (`insecure`), as a card and an identity never are. `onLoad` is the fill on page load: it puts no
-   * hidden custom field on the page either.
+   * hidden custom field on the page either. `repromptVerified` says the background already verified the vault password when
+   * password re-prompt is required (defense-in-depth so no caller can fill a protected item without verification).
    */
-  async fill(args: FillArgs, confirmed: boolean, onLoad = false): Promise<void> {
+  async fill(
+    args: FillArgs,
+    confirmed: boolean,
+    onLoad = false,
+    repromptVerified = false,
+  ): Promise<void> {
+    if (!repromptVerified && (await needsFillReprompt(this.d.core, args)))
+      throw new BackgroundError('repromptRequired')
     if (args.newPassword !== undefined) await this.fillNewPassword(args, confirmed)
     else if (args.newUsername !== undefined) await this.fillNewUsername(args)
     else if (args.cardId !== undefined || args.identityId !== undefined)

@@ -28,6 +28,7 @@ import {
 } from '../shared/ui/components'
 import { FingerprintCheck } from '../shared/ui/fingerprint-check'
 import { t } from '../shared/ui/i18n'
+import { repromptCancelled, withReprompt } from './reprompt'
 import { SignedOnlyCard } from '../account/signed-only'
 import type { Vault } from './data'
 import type { Route } from './route'
@@ -961,8 +962,16 @@ function Held(props: { id: string; onChanged: () => void }) {
   const [looked, setLooked] = useState<{ id: string; content: HeldContentView | null }>()
   const look = async (item: HeldItemView) => {
     try {
-      const content = await ask('spaceHeldContent', { id: props.id, item: item.id })
-      setLooked({ id: item.id, content })
+      const content = await withReprompt(
+        (password) =>
+          ask('spaceHeldContent', {
+            id: props.id,
+            item: item.id,
+            ...(password === undefined ? {} : { password }),
+          }),
+        'show',
+      )
+      if (content !== repromptCancelled) setLooked({ id: item.id, content })
     } catch (error) {
       say(spaceError(error))
     }

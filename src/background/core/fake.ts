@@ -357,6 +357,8 @@ export interface StoredLogin {
   /** The shared space the login is in, and its collection there (fake-space-reports.ts). */
   space?: string
   collection?: string
+  /** Require vault password re-prompt for this login. */
+  reprompt?: boolean
 }
 
 export interface StoredCode {
@@ -382,6 +384,7 @@ export interface StoredCode {
   noBackupCodes?: boolean
   /** Breaches marked dealt with. */
   breachesDismissed?: string[]
+  reprompt?: boolean
 }
 
 export interface StoredBackup {
@@ -396,6 +399,7 @@ export interface StoredBackup {
   flags?: boolean[]
   note?: string
   breachesDismissed?: string[]
+  reprompt?: boolean
 }
 
 /** What survives a restart of the background: the same disk given to a new `FakeCore`. */
@@ -825,6 +829,7 @@ export class FakeCore implements CoreApi {
       ...(lent.from.length > 0 ? { websitesFrom: lent.from } : {}),
       ...(code.loginId === undefined ? {} : { loginId: code.loginId }),
       ...this.backupLeft(code),
+      ...(code.reprompt === true ? { reprompt: true } : {}),
     }
   }
 
@@ -901,6 +906,7 @@ export class FakeCore implements CoreApi {
       ...(login.codeId === undefined ? {} : { codeId: login.codeId }),
       health: this.health1(login),
       ...(space === undefined ? {} : { space }),
+      ...(login.reprompt === true ? { reprompt: true } : {}),
     }
   }
 
@@ -961,6 +967,7 @@ export class FakeCore implements CoreApi {
         passwordChangedAt: this.now(),
         previous: [],
         ignored: false,
+        ...(input.reprompt === true ? { reprompt: true } : {}),
       }
       disk.logins.push(login)
       return this.loginView(login, this.extras.apply({ kind: 'login', id: login.id }, input))
@@ -984,6 +991,10 @@ export class FakeCore implements CoreApi {
     })
     if (sites.rules.length === 0) delete login.websiteRules
     else login.websiteRules = sites.rules
+    if (input.reprompt !== undefined) {
+      if (input.reprompt) login.reprompt = true
+      else delete login.reprompt
+    }
     return this.loginView(login, this.extras.apply({ kind: 'login', id: login.id }, input))
   }
 
@@ -1021,6 +1032,7 @@ export class FakeCore implements CoreApi {
       low: b.codes.length > 0 && b.codes.length - b.used <= 2,
       ...this.extras.view(ref),
       ...(failures.length > 0 ? { linkFailures: failures } : {}),
+      ...(b.reprompt === true ? { reprompt: true } : {}),
     }
   }
 
@@ -1296,6 +1308,49 @@ export class FakeCore implements CoreApi {
     }
     disk.wrongPasswords = 0
     disk.password = next
+  }
+
+  async verifyPassword(password: string): Promise<void> {
+    this.log('verifyPassword')
+    const disk = this.need()
+    if (password !== disk.password) {
+      disk.wrongPasswords += 1
+      disk.lastWrongAt = this.now()
+      throw new FakeError('wrongPassword')
+    }
+    disk.wrongPasswords = 0
+  }
+
+  async setItemReprompt(ref: ItemRef, reprompt: boolean, password?: string): Promise<void> {
+    this.log('setItemReprompt')
+    const disk = this.need()
+    const find = (): { reprompt?: boolean } | undefined => {
+      switch (ref.kind) {
+        case 'login':
+          return disk.logins.find((item) => item.id === ref.id)
+        case 'otp':
+          return disk.codes.find((item) => item.id === ref.id)
+        case 'backup-codes':
+          return disk.backups.find((item) => item.serviceId === ref.id)
+        case 'note':
+          return disk.items.notes.find((item) => item.id === ref.id)
+        case 'card':
+          return disk.items.cards.find((item) => item.id === ref.id)
+        case 'identity':
+          return disk.items.identities.find((item) => item.id === ref.id)
+        default:
+          throw new FakeError('invalid')
+      }
+    }
+    const target = find()
+    if (target === undefined) throw new FakeError('notFound')
+    // Turning per-item re-prompt OFF requires verifying the vault password (matching ui_service.dart)
+    if (!reprompt && target.reprompt === true) {
+      if (password === undefined || password === '') throw new FakeError('invalid')
+      await this.verifyPassword(password)
+    }
+    if (reprompt) target.reprompt = true
+    else delete target.reprompt
   }
 
   async makePin(password: string, pin: string): Promise<string> {
@@ -1717,8 +1772,23 @@ export class FakeCore implements CoreApi {
       if (password === undefined || password === '') throw new FakeError('invalid')
       if (password !== disk.password) {
         disk.wrongPasswords += 1
+        disk.lastWrongAt = this.now()
         throw new FakeError('wrongPassword')
       }
+      disk.wrongPasswords = 0
+    }
+    const disablingReprompt =
+      settings.passwordReprompt === false && disk.settings.passwordReprompt === true
+    const disablingAutomationLock =
+      settings.lockInAutomatedBrowsers === false && disk.settings.lockInAutomatedBrowsers !== false
+    if (disablingReprompt || disablingAutomationLock) {
+      if (password === undefined || password === '') throw new FakeError('repromptRequired')
+      if (password !== disk.password) {
+        disk.wrongPasswords += 1
+        disk.lastWrongAt = this.now()
+        throw new FakeError('wrongPassword')
+      }
+      disk.wrongPasswords = 0
     }
     disk.settings = { ...disk.settings, ...settings }
     return { ...disk.settings }
@@ -2005,6 +2075,10 @@ export class FakeCore implements CoreApi {
       else code.note = input.note
     }
     if (input.pinned !== undefined) code.pinned = input.pinned
+    if (input.reprompt !== undefined) {
+      if (input.reprompt) code.reprompt = true
+      else delete code.reprompt
+    }
     return this.codeView(code, this.extras.apply({ kind: 'otp', id }, input))
   }
 
@@ -2040,6 +2114,10 @@ export class FakeCore implements CoreApi {
     if (input.note !== undefined) {
       if (input.note.trim() === '') delete backup.note
       else backup.note = input.note
+    }
+    if (input.reprompt !== undefined) {
+      if (input.reprompt) backup.reprompt = true
+      else delete backup.reprompt
     }
     return this.backupView(backup, this.extras.apply({ kind: 'backup-codes', id: serviceId }, input))
   }

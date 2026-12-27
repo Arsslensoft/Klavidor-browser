@@ -31,6 +31,7 @@ import {
 } from '../shared/ui/components'
 import { errorMessage, t } from '../shared/ui/i18n'
 import { DetailRow, SecretRow } from './items-ui'
+import { repromptCancelled, withReprompt } from './reprompt'
 import type { Route } from './route'
 import { ask } from './send'
 
@@ -94,8 +95,18 @@ export function FieldsSection(props: {
   if (shown.length === 0) return null
   const copy = async (field: FieldView) => {
     try {
-      await ask('copy', { what: 'field', id: props.item.id, ref: props.item, index: field.index })
-      say(t('extras_copiedField', field.name))
+      const done = await withReprompt(
+        (password) =>
+          ask('copy', {
+            what: 'field',
+            id: props.item.id,
+            ref: props.item,
+            index: field.index,
+            ...(password === undefined ? {} : { password }),
+          }),
+        'copy',
+      )
+      if (done !== repromptCancelled) say(t('extras_copiedField', field.name))
     } catch (error) {
       say(errorMessage(error))
     }
@@ -112,7 +123,13 @@ export function FieldsSection(props: {
                 key={field.index}
                 label={field.name}
                 hidden="••••••••"
-                load={() => ask('revealField', { ref: props.item, index: field.index })}
+                load={(password) =>
+                  ask('revealField', {
+                    ref: props.item,
+                    index: field.index,
+                    ...(password === undefined ? {} : { password }),
+                  })
+                }
                 showLabel={t('extras_showField', field.name)}
                 hideLabel={t('extras_hideField', field.name)}
                 copyLabel={t('extras_copyField', field.name)}
@@ -209,8 +226,19 @@ function FieldRow(props: {
   /** This row's value, asked for by itself; undefined when it can't be read. */
   const read = async (): Promise<string | undefined> => {
     if (props.item === null || field.origin === undefined) return undefined
+    const ref = props.item
+    const index = field.origin
     try {
-      return await ask('revealField', { ref: props.item, index: field.origin })
+      const value = await withReprompt(
+        (password) =>
+          ask('revealField', {
+            ref,
+            index,
+            ...(password === undefined ? {} : { password }),
+          }),
+        'show',
+      )
+      return value === repromptCancelled ? undefined : value
     } catch (error) {
       say(errorMessage(error))
       return undefined
