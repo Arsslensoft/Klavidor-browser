@@ -47,6 +47,7 @@ void main() {
     };
     final server = FakeKemlockServer(userId: account.accountId)
       ..checkTokens = false
+      ..publicBundle = account.publicBundle.bytes
       ..vaults = [
         {
           'vault': 'user:${account.accountId}',
@@ -90,6 +91,13 @@ void main() {
     );
 
     await core.sync.syncNow();
+    await pumpEventQueue();
+
+    // An address this browser doesn't know waits for the person, whoever names it
+    expect([for (final server in core.sync.kemlockTarget!.servers) server.url], [home]);
+    final asked = ((await core.call('syncNow'))! as Map<String, Object?>)['homeChange']! as Map<String, Object?>;
+    expect(asked['added'], [copy]);
+    await core.call('answerHomeChange', [asked['key']! as String, true]);
     await pumpEventQueue();
 
     final again = await CoreService.start(platform, data);

@@ -10,6 +10,7 @@ const server = process.env.KEMLOCK_SERVER_URL ?? ''
 const email = process.env.KEMLOCK_SERVER_EMAIL ?? ''
 const masterPassword = process.env.KEMLOCK_SERVER_PASSWORD ?? ''
 const totpSecret = process.env.KEMLOCK_SERVER_TOTP_SECRET
+const secretKey = process.env.KEMLOCK_SERVER_SECRET_KEY
 
 /** The Sends tab, on its New Send or its Open a Send page. */
 async function sendsTab(kemlock: Kemlock, page: 'new' | 'open') {
@@ -75,7 +76,12 @@ test.describe('Sends on Klavidor Server', () => {
   )
 
   async function signIn(kemlock: Kemlock): Promise<void> {
-    let step = await kemlock.call('signInKemlock', { server, email, password: masterPassword })
+    let step = await kemlock.call('signInKemlock', {
+      server,
+      email,
+      password: masterPassword,
+      ...(secretKey ? { secretKey } : {}),
+    })
     for (let i = 0; i < 6 && step.step !== 'done'; i++) {
       switch (step.step) {
         case 'second':
@@ -142,7 +148,9 @@ test.describe('Sends on Klavidor Server', () => {
     const popup = await kemlock.popup()
     await popup.getByRole('button', { name: /^Sends/ }).click()
     await expect(popup.getByText('E2E Send')).toBeVisible()
-    await expect(popup.getByText(/Text · Active · Opens: 1/)).toBeVisible()
+    await expect(
+      popup.getByRole('button', { name: 'Details of E2E Send' }).locator('..'),
+    ).toContainText(/Text · Active · Opens: 1/)
     await popup.getByRole('button', { name: 'Details of E2E Send' }).click()
     await popup.getByRole('button', { name: 'Delete E2E Send' }).click()
     await popup.getByRole('button', { name: 'Delete', exact: true }).click()

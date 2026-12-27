@@ -2,6 +2,10 @@
 // `api/twoStep.ts`, `api/passkeys.ts`). A security key is a second step; a passkey signs in and, when its authenticator gives the PRF
 // output, keeps a wrap of the root key that opens the vault at sign-in (docs/crypto.md, "The passkey PRF wrap of the root key").
 //
+// A passkey's copy of the root key takes the account's Secret Key beside the PRF output, which the server's page works out: the
+// page alone holds nothing that opens the vault. A security key, and a passkey of an account with no Secret Key here, is asked for
+// no PRF output at all.
+//
 // Listing and removing are plain calls. Making one needs `navigator.credentials.create`, and WebAuthn binds an answer to the origin of
 // the page that asks (design 13 of add-browser-extension), so the credential is made by the server's own connector page, as the
 // passkey sign-in asks it (`PasskeyCreator`, src/background/passkey.ts). The PRF output passes through the background, which hands it
@@ -9,7 +13,10 @@
 
 import 'package:kemlock_core/crypto/account/encoding.dart';
 import 'package:kemlock_core/crypto/account/prf_wrap.dart';
+import 'package:kemlock_core/crypto/account/secret_key.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_api.dart' show kmPathSegment;
+import 'package:kemlock_core/features/sync/kemlock/km_fresh_proof.dart' show kmCredentialWithoutPrfResults;
+import 'package:kemlock_core/features/sync/kemlock/km_passkey.dart' show kmPrfCopy;
 
 import '../failure.dart';
 import '../platform.dart';
@@ -48,6 +55,23 @@ Map<String, Object?> _optionsOf(Map<String, Object?> answer) {
   return options;
 }
 
+/// What the server signed for its connector page to make a credential from, when it signs it.
+Map<String, Object?>? _connectorOf(Map<String, Object?> answer) => switch (answer['connector']) {
+  final Map<String, Object?> connector => connector,
+  _ => null,
+};
+
+/// The Secret Key a passkey's copy of the root key takes, for a server that keeps such copies; null when there is none to be had,
+/// or the one held isn't the server's copy, which makes a passkey that signs in and doesn't open the vault.
+Future<KmSecretKeyV2?> _keyForCopy(AccountContext c) async {
+  try {
+    if (!(await c.api.config(c.server)).features.contains('prf-wrap-2')) return null;
+    return await agreedSecretKey(c);
+  } on Object {
+    return null;
+  }
+}
+
 /// Makes a security key and turns it on as a second step. The server always wants a fresh proof: [password] while no second step is on,
 /// else [code]. It is made after the key was touched, since a password proof holds a login state that is good for minutes only and the
 /// touch can take a while; a wrong password then shows after the touch, and the key is made again.
@@ -60,12 +84,12 @@ Future<Object?> securityKeyAdd(
   bool webauthn = false,
 }) async {
   final asker = _creator(creator);
-  final options = _optionsOf(objectOf(await c.call('POST', _factor), 'options'));
-  final made = await asker.create(options, c.server, prf: false);
+  final started = objectOf(await c.call('POST', _factor), 'options');
+  final made = await asker.create(_optionsOf(started), c.server, prf: false, connector: _connectorOf(started));
   if (made == null) throw const CoreFailure('cancelled');
   final prf = made.prfOutput;
   if (prf != null) wipe(prf);
-  final credential = _attestation(made.credential);
+  final credential = kmCredentialWithoutPrfResults(_attestation(made.credential));
   final proof = await freshProof(c, code: code, password: password, webauthn: webauthn);
   final answer = await asFailure(
     () => c.call('POST', '$_factor/confirm', body: {'name': name.trim(), 'credential': credential, 'proof': ?proof}),
@@ -102,9 +126,9 @@ Future<Object?> passkeyList(AccountContext c) async {
   };
 }
 
-/// Makes a passkey and stores it. An authenticator that gives a PRF output also stores a wrap of the open account's root key, which
-/// opens the vault at sign-in; one that doesn't stores a passkey that only proves who is asking. The server always wants a fresh proof,
-/// made after the credential, as for [securityKeyAdd].
+/// Makes a passkey and stores it. With the account's Secret Key held, an authenticator that gives a PRF output also stores a wrap of
+/// the open account's root key, which opens the vault at sign-in; else the passkey only proves who is asking. The server always wants
+/// a fresh proof, made after the credential, as for [securityKeyAdd].
 Future<Object?> passkeyAdd(
   AccountContext c,
   PasskeyCreator? creator,
@@ -114,23 +138,17 @@ Future<Object?> passkeyAdd(
   bool webauthn = false,
 }) async {
   final asker = _creator(creator);
-  final options = _optionsOf(objectOf(await c.call('POST', '$_passkeys/options'), 'options'));
-  final made = await asker.create(options, c.server, prf: true);
+  final started = objectOf(await c.call('POST', '$_passkeys/options'), 'options');
+  final secretKey = await _keyForCopy(c);
+  final made = await asker.create(_optionsOf(started), c.server, prf: secretKey != null, connector: _connectorOf(started));
   if (made == null) throw const CoreFailure('cancelled');
   final output = made.prfOutput;
   Map<String, Object?>? prf;
   try {
-    final credential = _attestation(made.credential);
+    final credential = kmCredentialWithoutPrfResults(_attestation(made.credential));
     final rawId = credential['rawId'];
-    if (output != null && output.length == prfOutputLength && rawId is String) {
-      final wrapped = await wrapRootWithPrf(
-        prfOutput: output,
-        credentialId: b64urlDecode(rawId),
-        accountId: uuidBytes(c.account.accountId),
-        keyVersion: c.account.keyVersion,
-        rootKey: c.account.rootKey,
-      );
-      prf = {'wrappedKey': b64urlEncode(wrapped), 'keyVersion': c.account.keyVersion};
+    if (secretKey != null && output != null && output.length == prfOutputLength && rawId is String) {
+      prf = await kmPrfCopy(account: c.account, prfOutput: output, credentialId: b64urlDecode(rawId), secretKey: secretKey);
     }
     final proof = await freshProof(c, code: code, password: password, webauthn: webauthn);
     final answer = await asFailure(

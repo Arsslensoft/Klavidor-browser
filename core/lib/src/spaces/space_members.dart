@@ -32,7 +32,7 @@ typedef BundleOffer = ({KeyBundle bundle, Uint8List bundleSignature});
 
 /// What the server told of a space's members, checked against the chain.
 class SpaceMembers {
-  const SpaceMembers({this.offers = const {}, this.reconfirm = const {}, this.names = const {}});
+  const SpaceMembers({this.offers = const {}, this.reconfirm = const {}, this.names = const {}, this.elsewhere = const {}});
 
   /// By account id, the bundles to compare and confirm.
   final Map<String, BundleOffer> offers;
@@ -42,6 +42,9 @@ class SpaceMembers {
 
   /// By account id, what the server calls the member.
   final Map<String, String> names;
+
+  /// The members the server has neither a name nor an address for: accounts of another server.
+  final Set<String> elsewhere;
 }
 
 /// The longest name the sheet shows.
@@ -77,6 +80,7 @@ class SpaceMembersClient {
     final offers = <String, BundleOffer>{};
     final reconfirm = <String>{};
     final names = <String, String>{};
+    final elsewhere = <String>{};
     for (final item in list) {
       if (item is! Map<String, Object?>) {
         continue;
@@ -91,9 +95,12 @@ class SpaceMembersClient {
       if (member == null || !member.inSpace) {
         continue;
       }
-      final name = _text(item['name']) ?? _text(item['email']);
+      final email = item['email'];
+      final name = _text(item['name']) ?? _text(email is String ? kmKnownEmail(email) : null);
       if (name != null) {
         names[id] = name;
+      } else {
+        elsewhere.add(id);
       }
       final needs = item['needsReconfirmation'] == true;
       final offer = await _offer(item, id);
@@ -114,7 +121,7 @@ class SpaceMembersClient {
         }
       }
     }
-    return SpaceMembers(offers: offers, reconfirm: reconfirm, names: names);
+    return SpaceMembers(offers: offers, reconfirm: reconfirm, names: names, elsewhere: elsewhere);
   }
 
   /// The member's bundle and its signature when they are the account's own: of [id], at the key version the server says,

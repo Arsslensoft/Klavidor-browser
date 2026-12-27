@@ -4,6 +4,7 @@
 import { useState } from 'preact/hooks'
 import type { SpaceContactView } from '../shared/spaces-api'
 import { Button, Group, Notice, PageHeader, useLoad } from '../shared/ui/components'
+import { FingerprintCheck } from '../shared/ui/fingerprint-check'
 import { t, tCount } from '../shared/ui/i18n'
 import { ask } from './send'
 import { digitRows, spaceError, spaceTitle } from './spaces-ui'
@@ -39,6 +40,8 @@ export function SpaceContact(props: { id: string; onBack: () => void; onDone: ()
   const [error, setError] = useState<string | undefined>()
   const [trusted, setTrusted] = useState(false)
   const [refused, setRefused] = useState(false)
+  // The fingerprint whose asked groups were typed as they are
+  const [typed, setTyped] = useState<string | undefined>()
   const [answered, setAnswered] = useState(false)
   const own = useLoad(() => ask('ownFingerprint').catch(() => null), [answered])
   const view = loaded.value
@@ -99,8 +102,10 @@ export function SpaceContact(props: { id: string; onBack: () => void; onDone: ()
                   : t('spaces_compareIntro', view.name)}
             </p>
             {view.accountRecovery && <Notice kind="warn">{t('spaces_recoveryNotice')}</Notice>}
-            {view.restored === true && <Notice kind="warn">{t('spaces_restored_compare')}</Notice>}
-            {view.kind === 'pickOwner' && (
+            {view.restored === true && view.nobody !== true && (
+              <Notice kind="warn">{t('spaces_restored_compare')}</Notice>
+            )}
+            {view.kind === 'pickOwner' && view.nobody !== true && (
               <Group pad>
                 <p>{t('spaces_pickOwner')}</p>
                 <ul class="list">
@@ -118,17 +123,40 @@ export function SpaceContact(props: { id: string; onBack: () => void; onDone: ()
                 </ul>
               </Group>
             )}
+            {view.nobody === true && !trusted && view.elsewhere === true && (
+              <Notice kind="warn">{t('spaces_err_restoredElsewhere')}</Notice>
+            )}
+            {view.nobody === true && !trusted && view.elsewhere !== true && (
+              <Group pad>
+                <Notice kind="warn">
+                  {t(view.restored === true ? 'spaces_nobodyRestored' : 'spaces_nobody')}
+                </Notice>
+                <div class="actions">
+                  {/* With nothing compared, going on is never the default */}
+                  <Button busy={busy} onClick={() => void matches()}>
+                    {t('spaces_continueUncompared')}
+                  </Button>
+                </div>
+              </Group>
+            )}
             {view.kind === 'compare' && view.digits !== undefined && !trusted && !refused && (
               <Group pad>
-                <p>{view.own === true ? t('spaces_compareOwn') : t('spaces_compareWith', who)}</p>
-                <Digits digits={view.digits} label={t('spaces_digitsOf', who)} />
+                <p>{t('spaces_compareWith', who)}</p>
+                <FingerprintCheck
+                  digits={view.digits}
+                  show={(masked) => <Digits digits={masked} label={t('spaces_digitsOf', who)} />}
+                  ask={(numbers) => t('spaces_typeGroups', numbers)}
+                  groupLabel={(number) => t('spaces_group', number)}
+                  wrong={t('spaces_groupsWrong')}
+                  onMatch={setTyped}
+                />
                 {!view.bundleSigned && <Notice kind="warn">{t('spaces_notSigned')}</Notice>}
                 <div class="actions">
                   <Button onClick={() => setRefused(true)}>{t('spaces_noMatch')}</Button>
                   <Button
                     kind="primary"
                     busy={busy}
-                    disabled={!view.bundleSigned}
+                    disabled={!view.bundleSigned || typed !== view.digits}
                     onClick={() => void matches()}
                   >
                     {t('spaces_itMatches')}

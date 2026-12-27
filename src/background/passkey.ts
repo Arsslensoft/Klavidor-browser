@@ -24,6 +24,8 @@ interface AskedOptions {
   rpId: string
   credentialIds: string[]
   userVerification?: string
+  /** false: a second step or a proof, which opens nothing, so the page is told not to work out the PRF output. */
+  prf?: boolean
 }
 
 /** What the connector's answer holds once read: the credential as `PublicKeyCredential.toJSON()` writes it, and the PRF output. */
@@ -76,6 +78,8 @@ function parseAsked(optionsJson: string): AskedOptions {
     rpId: raw.rpId,
     credentialIds: raw.credentialIds as string[],
     ...(typeof raw.userVerification === 'string' ? { userVerification: raw.userVerification } : {}),
+    // The core sends no PRF input when it has no use for the output
+    ...(raw.prfInput === '' ? { prf: false } : {}),
   }
 }
 
@@ -101,7 +105,23 @@ export function connectorAddress(server: string, asked: AskedOptions, state: str
     state,
     redirect: browserRedirectUrl(),
   })
+  if (asked.prf === false) fragment.set('prf', '0')
   return `${origin}${connectorPath}#${fragment.toString()}`
+}
+
+/** The credential without any PRF output in it: of the extension's results only whether PRF is there stays. */
+function withoutPrfOutput(credential: Record<string, unknown>): Record<string, unknown> {
+  const results = credential.clientExtensionResults
+  if (results === undefined) return credential
+  const { prf, ...others } = isRecord(results) ? results : {}
+  const enabled = isRecord(prf) ? prf.enabled : undefined
+  return {
+    ...credential,
+    clientExtensionResults: {
+      ...others,
+      ...(typeof enabled === 'boolean' ? { prf: { enabled } } : {}),
+    },
+  }
 }
 
 /**
@@ -143,7 +163,7 @@ export function readAnswer(
   const credential = body.credential
   if (!isRecord(credential)) throw new BackgroundError('failed')
   return {
-    credential,
+    credential: withoutPrfOutput(credential),
     ...(typeof body.prf === 'string' ? { prf: body.prf } : {}),
   }
 }
@@ -182,17 +202,34 @@ export async function passkeyAssertion(
   const state = base64url(crypto.getRandomValues(new Uint8Array(24)))
   try {
     const redirected = await browserAuth(connectorAddress(server, asked, state))
-    return assertionJson(readAnswer(redirected, state))
+    const answer = readAnswer(redirected, state)
+    return assertionJson(asked.prf === false ? { credential: answer.credential } : answer)
   } catch (error) {
     if (error instanceof BackgroundError && error.code === 'cancelled') return null
     throw error
   }
 }
 
-/** What the core asks to make (`PagePasskeyCreator` in core/lib/src/js/host.dart): the server's creation options, and whether to ask for PRF. */
+/**
+ * What the core asks to make (`PagePasskeyCreator` in core/lib/src/js/host.dart): the server's creation options, whether to ask for
+ * PRF, and, when the server signs them for its page, the signed options and their signature.
+ */
 interface AskedCreation {
   options: Record<string, unknown>
   prf: boolean
+  connector?: { options: string; signature: string }
+}
+
+const base64urlText = /^[A-Za-z0-9_-]+$/
+
+function parseConnector(raw: unknown): AskedCreation['connector'] {
+  if (raw === undefined) return undefined
+  if (!isRecord(raw)) throw new BackgroundError('badRequest')
+  const { options, signature } = raw
+  if (!isText(options) || !isText(signature)) throw new BackgroundError('badRequest')
+  if (!base64urlText.test(options) || !base64urlText.test(signature))
+    throw new BackgroundError('badRequest')
+  return { options, signature }
 }
 
 function parseCreation(json: string): AskedCreation {
@@ -208,7 +245,8 @@ function parseCreation(json: string): AskedCreation {
   const inner = isRecord(raw.options.publicKey) ? raw.options.publicKey : raw.options
   if (!isText(inner.challenge) || !isRecord(inner.user) || !isText(inner.user.id))
     throw new BackgroundError('badRequest')
-  return { options: inner, prf: raw.prf }
+  const connector = parseConnector(raw.connector)
+  return { options: inner, prf: raw.prf, ...(connector ? { connector } : {}) }
 }
 
 /**
@@ -225,14 +263,16 @@ export function creationAddress(server: string, asked: AskedCreation, state: str
   } catch {
     throw new BackgroundError('badRequest')
   }
+  // Signed options go to the page byte for byte: the signature is over them
   const fragment = new URLSearchParams({
-    options: base64url(
-      new TextEncoder().encode(JSON.stringify({ ...asked.options, timeout: 120_000 })),
-    ),
+    options:
+      asked.connector?.options ??
+      base64url(new TextEncoder().encode(JSON.stringify({ ...asked.options, timeout: 120_000 }))),
     state,
     redirect: browserRedirectUrl(),
     mode: 'create',
   })
+  if (asked.connector) fragment.set('sig', asked.connector.signature)
   if (!asked.prf) fragment.set('prf', '0')
   return `${origin}${connectorPath}#${fragment.toString()}`
 }

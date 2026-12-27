@@ -34,6 +34,14 @@ void main() {
     expect(CoreService.methods, names);
   });
 
+  test('a vault is not made under a password that is short or easy to guess', () async {
+    final core = await startCore(MemoryArea());
+    for (final weak in ['short', 'aaaaaaaaaaaaaaaa', 'klavidorkemlock1']) {
+      await expectLater(core.call('createVault', [weak]), failure(CoreFailure.invalid));
+    }
+    await core.call('createVault', [password]);
+  });
+
   test('two entries joined under one id keep the pick of the one that had it, in its place', () async {
     final core = await startCore(MemoryArea());
     await core.call('createVault', [password]);

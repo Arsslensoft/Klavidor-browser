@@ -90,6 +90,8 @@ export class FakeSends {
   /** The Sends being received, by handle. */
   private readonly received = new Map<string, { send: StoredSend; downloaded?: Uint8Array }>()
   private handles = 0
+  /** Whether the server lets a password protect what a text Send holds. */
+  protects = true
   /** False while the server can't be reached: the list answers what it last read, and every other call says `network`. */
   reachable = true
   /** The list as it was last read, and when. */
@@ -189,6 +191,16 @@ export class FakeSends {
     return this.reachable ? undefined : fail('network')
   }
 
+  async passwordProtects(): Promise<SendResult<boolean>> {
+    this.owned()
+    const refused = this.requireKemlock()
+    return refused ?? { ok: true, value: this.protects }
+  }
+
+  private sealed(send: StoredSend): boolean {
+    return this.protects && send.kind === 'text' && send.password !== undefined
+  }
+
   async get(id: string): Promise<SendResult<SendDetail>> {
     this.owned()
     const refused = this.requireKemlock()
@@ -200,7 +212,11 @@ export class FakeSends {
       value: {
         ...this.view(send),
         notes: send.notes,
-        ...(send.text === undefined ? {} : { text: send.text }),
+        ...(this.sealed(send)
+          ? { sealed: true }
+          : send.text === undefined
+            ? {}
+            : { text: send.text }),
       },
     }
   }
@@ -258,6 +274,12 @@ export class FakeSends {
     if (input.expiresAt !== undefined && (input.expiresAt > deletionAt || input.expiresAt <= now))
       return invalid('expiry')
     if (input.maxAccess !== undefined && input.maxAccess < 1) return invalid('maxAccess')
+    if (
+      !this.protects &&
+      (input.password ?? '') !== '' &&
+      input.acceptDownloadOnlyPassword !== true
+    )
+      return invalid('downloadOnlyPassword')
     let file: Uint8Array | undefined
     const staging = input.handle === undefined ? undefined : this.staged.get(input.handle)
     if (input.handle !== undefined) this.staged.delete(input.handle)
@@ -293,7 +315,7 @@ export class FakeSends {
     return { ok: true, value: { id: send.id, link: this.linkOf(send) } }
   }
 
-  async update(id: string, patch: SendPatch): Promise<SendResult<null>> {
+  async update(id: string, patch: SendPatch): Promise<SendResult<{ linkChanged: boolean }>> {
     this.owned()
     const refused = this.requireKemlock()
     if (refused) return refused
@@ -309,6 +331,23 @@ export class FakeSends {
     const maxAccess = patch.maxAccess === undefined ? send.maxAccess : (patch.maxAccess ?? undefined)
     if (maxAccess !== undefined && (maxAccess < 1 || maxAccess < send.accessCount))
       return invalid('maxAccess')
+    const newPassword = (patch.newPassword ?? '') !== ''
+    if (
+      this.sealed(send) &&
+      (newPassword ||
+        patch.removePassword === true ||
+        patch.text !== undefined ||
+        (patch.name !== undefined && patch.name !== send.name))
+    ) {
+      if ((patch.currentPassword ?? '') === '') return invalid('passwordNeeded')
+      if (patch.currentPassword !== send.password) return fail('wrongPassword')
+    }
+    if (!this.protects && newPassword && patch.acceptDownloadOnlyPassword !== true)
+      return invalid('downloadOnlyPassword')
+    const linkChanged =
+      this.protects &&
+      send.kind === 'text' &&
+      (newPassword || (patch.removePassword === true && send.password !== undefined))
     // A file Send's file and name never change
     if (send.kind === 'text') {
       if (patch.name !== undefined) send.name = patch.name
@@ -322,7 +361,7 @@ export class FakeSends {
     if (patch.disabled !== undefined) send.disabled = patch.disabled
     if (patch.removePassword === true) send.password = undefined
     if (patch.newPassword !== undefined && patch.newPassword !== '') send.password = patch.newPassword
-    return { ok: true, value: null }
+    return { ok: true, value: { linkChanged } }
   }
 
   async delete(id: string): Promise<SendResult<null>> {

@@ -3,7 +3,7 @@
 // KEMLOCK_SERVER_URL, KEMLOCK_SERVER_EMAIL and KEMLOCK_SERVER_PASSWORD are set (see kemlock-server.spec.ts for how), and the account
 // should have no other trusted device, so that its key opens with the master password. Making an account is tried only with
 // KEMLOCK_SERVER_REGISTER=1, against a server whose sign-ups are open.
-import { expect, test, type Kemlock } from './kemlock'
+import { expect, Kemlock, test } from './kemlock'
 import { freshTotp } from './otp'
 import { control, passwordBoxes } from './ui'
 
@@ -11,9 +11,18 @@ const server = process.env.KEMLOCK_SERVER_URL ?? ''
 const email = process.env.KEMLOCK_SERVER_EMAIL ?? ''
 const masterPassword = process.env.KEMLOCK_SERVER_PASSWORD ?? ''
 const totpSecret = process.env.KEMLOCK_SERVER_TOTP_SECRET
+const secretKey = process.env.KEMLOCK_SERVER_SECRET_KEY
 
-async function signIn(kemlock: Kemlock): Promise<void> {
-  let step = await kemlock.call('signInKemlock', { server, email, password: masterPassword })
+/** The account the run was given. */
+const given = { email, password: masterPassword, secretKey }
+
+async function signIn(kemlock: Kemlock, as: typeof given = given): Promise<void> {
+  let step = await kemlock.call('signInKemlock', {
+    server,
+    email: as.email,
+    password: as.password,
+    ...(as.secretKey ? { secretKey: as.secretKey } : {}),
+  })
   for (let i = 0; i < 6 && step.step !== 'done'; i++) {
     switch (step.step) {
       case 'second':
@@ -29,7 +38,7 @@ async function signIn(kemlock: Kemlock): Promise<void> {
         break
       case 'masterPassword':
         step = await kemlock.call('answerStep', {
-          answer: { step: 'masterPassword', password: masterPassword },
+          answer: { step: 'masterPassword', password: as.password },
         })
         break
       case 'firstSync':
@@ -104,6 +113,9 @@ test.describe('the account on a Klavidor Server', () => {
     const pieces = await page.locator('code.piece').allInnerTexts()
     expect(pieces).toHaveLength(3)
     await page.getByLabel(/type one piece back/i).fill(pieces[0]!)
+    // A server may ask a fresh proof with the first kit, which the master password gives
+    const proof = page.getByLabel(/^master password$/i)
+    if (await proof.isVisible()) await proof.fill(masterPassword)
     await control(page, /keep this kit/i).click()
     await expect(page.getByText(/kit [A-Z2-7]{8}/)).toBeVisible()
   })
@@ -122,13 +134,21 @@ test.describe('making an account', () => {
     'set KEMLOCK_SERVER_URL and KEMLOCK_SERVER_REGISTER=1, against a server whose sign-ups are open',
   )
 
-  test('creates an account, signs in as a device and syncs', async ({ kemlock }) => {
+  test('creates an account, signs in as a device and syncs, and a clean browser needs its Secret Key', async ({
+    kemlock,
+    site,
+  }, testInfo) => {
     test.slow()
     await kemlock.createVault()
     const address = `kemlock-e2e-${Date.now()}@example.com`
     const password = 'an account password that is long enough 7!'
+    // The Emergency Sheet of the new Secret Key first, then its last group typed back
+    const sheet = (await kemlock.call('account', {
+      request: { op: 'secretKeyNew', server, email: address },
+    })) as { secretKey: string }
+    const lastGroup = sheet.secretKey.split('-').at(-1)!
     const step = await kemlock.call('account', {
-      request: { op: 'register', server, email: address, name: 'E2E', password },
+      request: { op: 'register', server, email: address, name: 'E2E', password, lastGroup },
     })
     expect(step).toMatchObject({ step: 'done' })
     const status = await kemlock.call('syncNow')
@@ -138,5 +158,16 @@ test.describe('making an account', () => {
     const page = await kemlock.account('devices')
     await expect(page.getByText(/this browser/i).first()).toBeVisible()
     expect(await passwordBoxes(page).count()).toBe(0)
+
+    const clean = await Kemlock.launch(site, kemlock.options, testInfo)
+    try {
+      await clean.createVault()
+      const asked = await clean.call('signInKemlock', { server, email: address, password })
+      expect(asked).toMatchObject({ step: 'error', problem: 'wrongPasswordOrSecretKey' })
+      await signIn(clean, { email: address, password, secretKey: sheet.secretKey })
+      expect((await clean.call('syncNow')).problem).toBeUndefined()
+    } finally {
+      await clean.close()
+    }
   })
 })

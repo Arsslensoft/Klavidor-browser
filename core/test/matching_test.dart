@@ -181,6 +181,13 @@ void main() {
       );
     });
 
+    test('a code known by its issuer is not offered over plain http, except on a home network', () {
+      final otp = [code('a', issuer: 'orbit-cloud.com')];
+      expect(at('https://orbit-cloud.com/', codes: otp).codes, ['a']);
+      expect(at('http://orbit-cloud.com/', codes: otp).codes, isEmpty);
+      expect(at('http://nas.local/', codes: [code('b', issuer: 'nas.local')]).codes, ['b']);
+    });
+
     test('a code whose issuer is a domain is offered there', () {
       expect(at('https://orbit-cloud.com/', codes: [code('a', issuer: 'orbit-cloud.com')]).codes, ['a']);
     });

@@ -10,6 +10,9 @@ name: Release
 # style, refactor or build commits alone releases nothing. If a job fails, re-run its failed jobs:
 # a run started over takes a tag that is there already as it is.
 #
+# What is released is always the commit the run built: every job checks that commit out, and the
+# release is refused unless its tag is on it and it is on main.
+#
 # The stores are a step beyond that, each its own job in the `stores` environment (its owner can
 # require reviewers there), and off until the repository variable PUBLISH_STORES is `true` and the
 # store's secrets are set. The extension is in development: they are off.
@@ -70,6 +73,11 @@ jobs:
         id: next
         run: node .github/scripts/next-version.mjs
 
+      # Nothing is released with a package reported as malware or with a known advisory
+      - name: Dependency guard
+        if: steps.next.outputs.release == 'true'
+        run: node .github/scripts/dependency-guard.mjs --release
+
   # The commit, built in the container on two different runners: tool/build.sh builds from the
   # commit's own files with the pinned Node, so that the two give the same bytes. The commit has no
   # tag yet, so the version is given to the build
@@ -111,6 +119,11 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+      id-token: write # the attestation's signing certificate, tied to this workflow
+      attestations: write
+    # What the jobs that release and publish check the artifact against
+    outputs:
+      sums: ${{ steps.same.outputs.sums }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -118,6 +131,7 @@ jobs:
           path: builds
 
       - name: Compare the two builds
+        id: same
         run: |
           cd builds
           (cd zips-first && sha256sum ./*.zip) > first.sums
@@ -136,6 +150,14 @@ jobs:
           cp zips-first/*.zip ../files/
           (cd ../files && sha256sum ./*.zip | sed 's# \./# #' > SHA256SUMS)
           cat ../files/SHA256SUMS
+          { echo "sums<<END_OF_SUMS"; cat ../files/SHA256SUMS; echo END_OF_SUMS; } >> "$GITHUB_OUTPUT"
+
+      - name: Attest the files that compared equal
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            files/*.zip
+            files/SHA256SUMS
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -185,14 +207,24 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/${{ needs.version.outputs.tag }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+
+      - name: The tag is on this commit, and the commit on main
+        env:
+          TAG: ${{ needs.version.outputs.tag }}
+        run: .github/scripts/check-release-tag.sh "${TAG}"
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-files
           path: files
+
+      - name: The files are the ones the two builds agreed on
+        env:
+          SUMS: ${{ needs.compare.outputs.sums }}
+        run: .github/scripts/check-zips.sh files
 
       - uses: ./.github/actions/toolchain
         with:
@@ -230,13 +262,17 @@ jobs:
             --title "Klavidor for browsers ${VERSION}" --notes-file "${RUNNER_TEMP}/notes.md" \
             files/*.zip files/SHA256SUMS
 
-  # Firefox Add-ons, signed by Mozilla from the Firefox zip's files, with the source for the
-  # reviewers. The first listing of the add-on is made by hand on addons.mozilla.org
+  # Firefox Add-ons: the Firefox zip submitted as a listed version, with the source for the
+  # reviewers, and signed by Mozilla. The first listing of the add-on is made by hand on
+  # addons.mozilla.org. Nothing is installed here: one script of this repository, on Node's own
+  # crypto and fetch
   firefox:
     name: Firefox Add-ons
-    needs: [version, release]
+    needs: [version, compare, release]
     if: needs.version.outputs.release == 'true' && vars.PUBLISH_STORES == 'true'
     runs-on: ubuntu-24.04
+    # The job holds the release group: a store that never answers must not keep it
+    timeout-minutes: 30
     environment: stores
     permissions:
       contents: read
@@ -256,7 +292,7 @@ jobs:
       - if: steps.keys.outputs.ready == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/${{ needs.version.outputs.tag }}
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - if: steps.keys.outputs.ready == 'true'
@@ -266,35 +302,30 @@ jobs:
           path: files
 
       - if: steps.keys.outputs.ready == 'true'
+        name: The files are the ones the two builds agreed on
+        env:
+          SUMS: ${{ needs.compare.outputs.sums }}
+        run: .github/scripts/check-zips.sh files
+
+      - if: steps.keys.outputs.ready == 'true'
         uses: ./.github/actions/toolchain
         with:
           node: true
 
-      # web-ext only signs: no package's install script runs where the secrets are, and the step
-      # that installs has none
       - if: steps.keys.outputs.ready == 'true'
-        name: Install web-ext
-        run: npm ci --ignore-scripts --no-audit --no-fund
-
-      # web-ext reads the issuer and the secret from WEB_EXT_API_KEY and WEB_EXT_API_SECRET, which
-      # keeps them out of the command line
-      - if: steps.keys.outputs.ready == 'true'
-        name: Sign and submit
+        name: Upload and submit
         env:
-          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
-          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
         run: |
-          unzip -q files/kemlock-*-firefox.zip -d "${RUNNER_TEMP}/firefox"
           git archive --format=zip -o "${RUNNER_TEMP}/source.zip" HEAD
-          node_modules/.bin/web-ext sign --channel listed --approval-timeout 0 \
-            --source-dir "${RUNNER_TEMP}/firefox" --artifacts-dir "${RUNNER_TEMP}/signed" \
-            --upload-source-code "${RUNNER_TEMP}/source.zip"
+          node .github/scripts/publish-firefox.mjs files/kemlock-*-firefox.zip "${RUNNER_TEMP}/source.zip"
 
   # The Chrome Web Store: the Chrome zip uploaded and submitted for review (API v2, as a service
   # account)
   chrome:
     name: Chrome Web Store
-    needs: [version, release]
+    needs: [version, compare, release]
     if: needs.version.outputs.release == 'true' && vars.PUBLISH_STORES == 'true'
     runs-on: ubuntu-24.04
     environment: stores
@@ -318,7 +349,7 @@ jobs:
       - if: steps.keys.outputs.ready == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/${{ needs.version.outputs.tag }}
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - if: steps.keys.outputs.ready == 'true'
@@ -326,6 +357,12 @@ jobs:
         with:
           name: release-files
           path: files
+
+      - if: steps.keys.outputs.ready == 'true'
+        name: The files are the ones the two builds agreed on
+        env:
+          SUMS: ${{ needs.compare.outputs.sums }}
+        run: .github/scripts/check-zips.sh files
 
       - if: steps.keys.outputs.ready == 'true'
         uses: ./.github/actions/toolchain
@@ -343,7 +380,7 @@ jobs:
   # Microsoft Edge Add-ons: the same Chrome zip, uploaded and submitted for review
   edge:
     name: Edge Add-ons
-    needs: [version, release]
+    needs: [version, compare, release]
     if: needs.version.outputs.release == 'true' && vars.PUBLISH_STORES == 'true'
     runs-on: ubuntu-24.04
     environment: stores
@@ -366,7 +403,7 @@ jobs:
       - if: steps.keys.outputs.ready == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/${{ needs.version.outputs.tag }}
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - if: steps.keys.outputs.ready == 'true'
@@ -374,6 +411,12 @@ jobs:
         with:
           name: release-files
           path: files
+
+      - if: steps.keys.outputs.ready == 'true'
+        name: The files are the ones the two builds agreed on
+        env:
+          SUMS: ${{ needs.compare.outputs.sums }}
+        run: .github/scripts/check-zips.sh files
 
       - if: steps.keys.outputs.ready == 'true'
         uses: ./.github/actions/toolchain

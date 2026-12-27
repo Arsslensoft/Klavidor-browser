@@ -146,7 +146,9 @@ void main() {
       kx1PublicKey: kx1.publicKey,
       sig1PublicKey: sig1.publicKey,
     );
-    final server = FakeKemlockServer(userId: account.accountId)..checkTokens = false;
+    final server = FakeKemlockServer(userId: account.accountId)
+      ..checkTokens = false
+      ..publicBundle = account.publicBundle.bytes;
     // One browser puts the login in the account's own vault
     final first = await signedIn(account, server);
     final saved =

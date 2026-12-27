@@ -1,6 +1,6 @@
 // The option fields of a Send, as the New Send page and the popup's edit page both show them: when it is deleted, when its link stops
 // working, how many times it may be opened, its password, "Hide my email" and the owner's notes (docs/plans/add-sends.md, design 4).
-import { SelectField, Switch, TextField } from './ui/components'
+import { Notice, SelectField, Switch, TextField } from './ui/components'
 import { formatDate, t } from './ui/i18n'
 import {
   deleteChoices,
@@ -13,13 +13,17 @@ import {
 import { sendDaysText } from './sends-text'
 import type { SendDetail } from './sends'
 
-/** The fields. [was] is the Send being edited, which has a date to keep, opens used and maybe a password. */
+/**
+ * The fields. [was] is the Send being edited, which has a date to keep, opens used and maybe a password. [protects] says, once
+ * asked, whether the server lets a password protect what a text Send holds.
+ */
 export function SendOptionsFields(props: {
   draft: OptionsDraft
   onChange: (draft: OptionsDraft) => void
   was?: SendDetail
+  protects?: boolean
 }) {
-  const { draft, was } = props
+  const { draft, was, protects } = props
   const now = Date.now()
   const set = (patch: Partial<OptionsDraft>) =>
     props.onChange(fitExpiry({ ...draft, ...patch }, was, now))
@@ -42,6 +46,12 @@ export function SendOptionsFields(props: {
     })),
   ]
   const hasPassword = was?.hasPassword === true
+  const setting = draft.passwordMode === 'change' && draft.password !== ''
+  // A password that begins to protect the text, or stops, changes the link
+  const relinks =
+    was?.kind === 'text' &&
+    ((protects === true && setting && was.sealed !== true) ||
+      (was.sealed === true && draft.passwordMode === 'remove'))
   return (
     <>
       <SelectField
@@ -105,6 +115,10 @@ export function SendOptionsFields(props: {
           onInput={(password) => set({ password })}
         />
       )}
+      {setting && protects === false && (
+        <Notice kind="warn">{t('sends_passwordDownloadOnly')}</Notice>
+      )}
+      {relinks && <Notice kind="warn">{t('sends_linkWillChange')}</Notice>}
       <Switch
         checked={draft.hideEmail}
         label={t('sends_hideEmail')}

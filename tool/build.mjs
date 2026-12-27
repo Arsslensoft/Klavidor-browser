@@ -474,6 +474,7 @@ async function buildBrowser(browser, coreOut) {
     keys: 'src/keys/index.html',
     files: 'src/files/index.html',
     preview: 'src/preview/index.html',
+    warning: 'src/warning/index.html',
     transfer: 'src/transfer/index.html',
     ...(browser === 'chrome' ? { offscreen: 'src/offscreen/index.html' } : {}),
   }

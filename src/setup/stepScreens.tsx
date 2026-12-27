@@ -3,10 +3,13 @@
 // passphrase, and the first sync shown before it runs.
 import { useEffect, useState } from 'preact/hooks'
 import type { SecondMethod, SignInStep, StepAnswer } from '../shared/api'
+import { EmergencySheet } from '../shared/ui/emergency-sheet'
+import { t as word } from '../shared/ui/i18n'
 import { RecoveryKitOption } from './accountScreens'
 import type { FlowState } from './flow'
 import { t, tCount } from './i18n'
 import { placeName } from './placeScreens'
+import { SecretKeyField } from './secretKeyField'
 import { ask } from './send'
 import {
   Actions,
@@ -284,6 +287,9 @@ export function CompareScreen({ state, dispatch }: Props) {
   const screen = state.screen
   const groups = screen.name === 'compare' ? screen.fingerprint.split(' ') : []
   const asked = screen.name === 'compare' ? screen.asked : []
+  const mayHaveNothing = screen.name === 'compare' && screen.mayHaveNothing === true
+  // "Nothing to compare with" shows what that risks before it is taken
+  const [warned, setWarned] = useState(false)
   const [typed, setTyped] = useState<string[]>([])
   const [busy, run] = useBusy(dispatch)
   const digits = asked.map((_, index) => (typed[index] ?? '').replace(/\s+/g, ''))
@@ -301,6 +307,28 @@ export function CompareScreen({ state, dispatch }: Props) {
     void run(async () => {
       await answer(dispatch, { step: 'rejectCompare' })
     })
+
+  const goOn = () =>
+    void run(async () => {
+      await answer(dispatch, { step: 'compareNothing' })
+    })
+
+  if (mayHaveNothing && warned) {
+    return (
+      <Frame title={t('setup_nothing_title')} error={state.error}>
+        <Alert tone="warn">{t('setup_nothing_warn')}</Alert>
+        {busy ? <Status>{t('setup_form_busy')}</Status> : null}
+        <Actions>
+          <button type="button" class="primary" disabled={busy} onClick={() => setWarned(false)}>
+            {t('setup_back')}
+          </button>
+          <button type="button" class="secondary" disabled={busy} onClick={goOn}>
+            {t('setup_nothing_goOn')}
+          </button>
+        </Actions>
+      </Frame>
+    )
+  }
 
   return (
     <Frame title={t('setup_compare_title')} lead={t('setup_compare_lead')} error={state.error}>
@@ -339,6 +367,144 @@ export function CompareScreen({ state, dispatch }: Props) {
           <button type="button" class="secondary" disabled={busy} onClick={differ}>
             {t('setup_compare_differ')}
           </button>
+          {mayHaveNothing ? (
+            <button type="button" class="secondary" disabled={busy} onClick={() => setWarned(true)}>
+              {t('setup_compare_nothing')}
+            </button>
+          ) : null}
+        </Actions>
+      </form>
+    </Frame>
+  )
+}
+
+/** Klavidor Server, during a passkey sign-in: this device has seen a newer version of the passkey that answered. */
+export function TakeBackScreen({ state, dispatch }: Props) {
+  const [busy, run] = useBusy(dispatch, stepFailed)
+  const give = (yes: boolean) =>
+    void run(async () => {
+      await answer(dispatch, { step: 'takeBack', yes })
+    })
+  return (
+    <Frame title={t('setup_takeBack_title')} lead={t('setup_takeBack_lead')} error={state.error}>
+      <Alert tone="warn">{t('setup_takeBack_warn')}</Alert>
+      {busy ? <Status>{t('setup_form_busy')}</Status> : null}
+      <Actions>
+        <button type="button" class="primary" disabled={busy} onClick={() => give(false)}>
+          {t('setup_takeBack_no')}
+        </button>
+        <button type="button" class="secondary" disabled={busy} onClick={() => give(true)}>
+          {t('setup_takeBack_yes')}
+        </button>
+      </Actions>
+    </Frame>
+  )
+}
+
+/** Klavidor Server, during a passkey sign-in: the Secret Key, for a browser that doesn't hold it. */
+export function SecretKeyScreen({ state, dispatch }: Props) {
+  const [secretKey, setSecretKey] = useState('')
+  const [busy, run] = useBusy(dispatch, stepFailed)
+  const give = (value: string) =>
+    void run(async () => {
+      await answer(dispatch, { step: 'secretKey', secretKey: value })
+    })
+  return (
+    <Frame title={t('setup_secretKey_title')} lead={t('setup_secretKey_lead')} error={state.error}>
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (!busy && secretKey.trim() !== '') give(secretKey.trim())
+        }}
+      >
+        <SecretKeyField value={secretKey} onInput={setSecretKey} disabled={busy} required />
+        {busy ? <Status>{t('setup_form_busy')}</Status> : null}
+        <Actions>
+          <button type="submit" class="primary" disabled={busy || secretKey.trim() === ''}>
+            {t('setup_continue')}
+          </button>
+          <button type="button" class="secondary" disabled={busy} onClick={() => give('')}>
+            {t('setup_secretKey_without')}
+          </button>
+        </Actions>
+      </form>
+    </Frame>
+  )
+}
+
+/** Klavidor Server: the sheet of the Secret Key an account without a password gets during a passkey sign-in. */
+export function SecretKeySheetScreen({ state, dispatch }: Props) {
+  const sheet = state.screen.name === 'secretKeySheet' ? state.screen.sheet : null
+  const [lastGroup, setLastGroup] = useState('')
+  // The sheet is out of sight while its last group is asked, so it is typed from what was saved
+  const [saved, setSaved] = useState(false)
+  const [busy, run] = useBusy(dispatch, stepFailed)
+  if (sheet === null) return null
+  const give = (skip: boolean) =>
+    void run(async () => {
+      await answer(dispatch, {
+        step: 'secretKeySheet',
+        lastGroup: lastGroup.trim(),
+        ...(skip ? { skip } : {}),
+      })
+    })
+  return (
+    <Frame title={t('setup_sheet_title')} lead={t('setup_sheet_lead')} error={state.error}>
+      {saved ? null : (
+        <>
+          <EmergencySheet sheet={sheet} />
+          <div class="inline-actions">
+            <button type="button" class="secondary small" onClick={() => window.print()}>
+              {word('secretkey_print')}
+            </button>
+          </div>
+        </>
+      )}
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (busy) return
+          if (!saved) setSaved(true)
+          else if (lastGroup.trim() !== '') give(false)
+        }}
+      >
+        {saved ? (
+          <>
+            <div class="inline-actions">
+              <button
+                type="button"
+                class="secondary small"
+                disabled={busy}
+                onClick={() => setSaved(false)}
+              >
+                {word('secretkey_showAgain')}
+              </button>
+            </div>
+            <Field
+              label={word('secretkey_lastGroup')}
+              value={lastGroup}
+              onInput={setLastGroup}
+              hint={word('secretkey_lastGroupHint')}
+              disabled={busy}
+              required
+              mono
+            />
+          </>
+        ) : null}
+        {busy ? <Status>{t('setup_form_busy')}</Status> : null}
+        <Actions>
+          <button
+            type="submit"
+            class="primary"
+            disabled={busy || (saved && lastGroup.trim() === '')}
+          >
+            {saved ? t('setup_continue') : word('secretkey_saved')}
+          </button>
+          <button type="button" class="secondary" disabled={busy} onClick={() => give(true)}>
+            {t('setup_sheet_skip')}
+          </button>
         </Actions>
       </form>
     </Frame>
@@ -348,12 +514,18 @@ export function CompareScreen({ state, dispatch }: Props) {
 /** Klavidor Server: the account's key opens with the master password (no trusted device). */
 export function MasterPasswordScreen({ state, dispatch }: Props) {
   const [password, setPassword] = useState('')
+  const [secretKey, setSecretKey] = useState('')
   const [busy, run] = useBusy(dispatch, stepFailed)
   const submit = (event: Event) => {
     event.preventDefault()
     if (busy || password === '') return
     void run(async () => {
-      await answer(dispatch, { step: 'masterPassword', password })
+      const key = secretKey.trim()
+      await answer(dispatch, {
+        step: 'masterPassword',
+        password,
+        ...(key === '' ? {} : { secretKey: key }),
+      })
       setPassword('')
     })
   }
@@ -367,6 +539,12 @@ export function MasterPasswordScreen({ state, dispatch }: Props) {
           autoComplete="current-password"
           disabled={busy}
           required
+        />
+        <SecretKeyField
+          value={secretKey}
+          onInput={setSecretKey}
+          hint={t('setup_secretKey_optional')}
+          disabled={busy}
         />
         {busy ? <Status>{t('setup_form_busy')}</Status> : null}
         <Actions>

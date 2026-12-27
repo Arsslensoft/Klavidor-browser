@@ -15,6 +15,7 @@ import {
   useLoad,
   useToast,
 } from '../shared/ui/components'
+import { FingerprintCheck } from '../shared/ui/fingerprint-check'
 import { t } from '../shared/ui/i18n'
 import { described } from './errors'
 import { dateOf } from './format'
@@ -40,6 +41,9 @@ interface Confirming {
   name: string
   fingerprint: string
 }
+
+/** An address as it is shown: an account of another server may have none here. */
+const addressOf = (address: string | null) => address || t('account_emergency_noAddress')
 
 const stateTone = (state: GrantView['grant']['state']): 'accent' | 'warn' | 'neutral' =>
   state === 'confirmed' || state === 'approved'
@@ -117,6 +121,8 @@ export function EmergencyPanel() {
   const [approving, setApproving] = useState<GrantView | null>(null)
   const [wait, setWait] = useState('7')
   const [confirming, setConfirming] = useState<Confirming | null>(null)
+  // The fingerprint whose asked groups were typed as they are
+  const [matched, setMatched] = useState<string | undefined>()
   const [removing, setRemoving] = useState<GrantView | null>(null)
   const [released, setReleased] = useState<{
     who: string
@@ -147,8 +153,13 @@ export function EmergencyPanel() {
 
   const startConfirm = (view: GrantView) =>
     void runner.run(async () => {
+      setMatched(undefined)
       const found = await account('emergencyContact', { id: view.grant.id })
-      setConfirming({ id: view.grant.id, name: found.name, fingerprint: found.fingerprint })
+      setConfirming({
+        id: view.grant.id,
+        name: addressOf(found.name),
+        fingerprint: found.fingerprint,
+      })
     })
 
   const confirm = (open: Confirming) =>
@@ -173,7 +184,7 @@ export function EmergencyPanel() {
     void runner.run(async () => {
       const key = await account('emergencyKey', { id: view.grant.id })
       setReleased({
-        who: view.grantorEmail ?? key.grantorId,
+        who: addressOf(view.grantorEmail),
         kind: key.kind,
         opens: key.opens,
         server: key.server,
@@ -193,9 +204,22 @@ export function EmergencyPanel() {
         <Group pad class="confirm-contact">
           <h3 class="subtitle">{t('account_emergency_confirmTitle', confirming.name)}</h3>
           <p>{t('account_emergency_confirmBody', confirming.name)}</p>
-          <Fingerprint text={confirming.fingerprint} />
+          <FingerprintCheck
+            key={confirming.id}
+            digits={confirming.fingerprint}
+            show={(masked) => <Fingerprint text={masked} />}
+            ask={(numbers) => t('account_emergency_typeGroups', numbers)}
+            groupLabel={(number) => t('account_emergency_group', number)}
+            wrong={t('account_emergency_groupsWrong')}
+            onMatch={setMatched}
+          />
           <div class="actions start">
-            <Button kind="primary" busy={runner.busy} onClick={() => confirm(confirming)}>
+            <Button
+              kind="primary"
+              busy={runner.busy}
+              disabled={matched !== confirming.fingerprint}
+              onClick={() => confirm(confirming)}
+            >
               {t('account_emergency_matches')}
             </Button>
             <Button disabled={runner.busy} onClick={() => setConfirming(null)}>
@@ -208,7 +232,7 @@ export function EmergencyPanel() {
       {approving !== null ? (
         <ApproveEarly
           key={approving.grant.id}
-          name={approving.grant.granteeEmail}
+          name={addressOf(approving.grant.granteeEmail)}
           busy={runner.busy}
           onApprove={(proof) => approve(approving, proof)}
           onCancel={() => setApproving(null)}
@@ -272,7 +296,7 @@ export function EmergencyPanel() {
               <div class="item" key={grant.id}>
                 <div class="grow">
                   <div class="row names">
-                    <span class="strong">{grant.granteeEmail}</span>
+                    <span class="strong">{addressOf(grant.granteeEmail)}</span>
                     <Badge kind={stateTone(grant.state)}>
                       {t(`account_emergency_state_${grant.state.replace('-', '_')}`)}
                     </Badge>
@@ -291,7 +315,7 @@ export function EmergencyPanel() {
                     <Button
                       kind="primary"
                       disabled={runner.busy}
-                      label={t('account_emergency_confirmFor', grant.granteeEmail)}
+                      label={t('account_emergency_confirmFor', addressOf(grant.granteeEmail))}
                       onClick={() => startConfirm(view)}
                     >
                       {t('account_emergency_confirmStart')}
@@ -300,7 +324,7 @@ export function EmergencyPanel() {
                   {actions.includes('reject') ? (
                     <Button
                       disabled={runner.busy}
-                      label={t('account_emergency_rejectFor', grant.granteeEmail)}
+                      label={t('account_emergency_rejectFor', addressOf(grant.granteeEmail))}
                       onClick={() => step(grant.id, 'reject', t('account_emergency_rejected'))}
                     >
                       {t('account_emergency_reject')}
@@ -310,7 +334,7 @@ export function EmergencyPanel() {
                     <Button
                       kind="primary"
                       disabled={runner.busy}
-                      label={t('account_emergency_approveFor', grant.granteeEmail)}
+                      label={t('account_emergency_approveFor', addressOf(grant.granteeEmail))}
                       onClick={() => setApproving(view)}
                     >
                       {t('account_emergency_approve')}
@@ -319,7 +343,7 @@ export function EmergencyPanel() {
                   <Button
                     kind="danger"
                     disabled={runner.busy}
-                    label={t('account_emergency_removeFor', grant.granteeEmail)}
+                    label={t('account_emergency_removeFor', addressOf(grant.granteeEmail))}
                     onClick={() => setRemoving(view)}
                   >
                     {t('account_emergency_remove')}
@@ -337,7 +361,7 @@ export function EmergencyPanel() {
           <Group>
             {grantors.map((view) => {
               const { grant } = view
-              const who = view.grantorEmail ?? grant.grantorId
+              const who = addressOf(view.grantorEmail)
               const action = contactAction(grant.state)
               return (
                 <div class="item" key={grant.id}>

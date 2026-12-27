@@ -203,6 +203,15 @@ describe('sign-in steps', () => {
     expect(state.error).toEqual({ problem: 'challengeExpired' })
   })
 
+  it('goes back to the form when what an approval gave was used up', () => {
+    const second = run(
+      [step({ step: 'second', methods: ['authenticator'], unsupported: [] })],
+      atForm,
+    )
+    const state = run([step({ step: 'error', problem: 'approvalExpired' })], second)
+    expect(state.screen).toEqual({ name: 'form' })
+  })
+
   it('keeps the approval screen while the poll repeats the step, and moves on when approved', () => {
     const approval: SignInStep = {
       step: 'approval',

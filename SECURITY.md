@@ -36,7 +36,7 @@ it here.
 
 ## Supported versions
 
-Fixes go into a new release; an older release is not patched. The extension is not in the browsers'
-stores yet, and a browser updates an extension only from its store, so for now an update is a new
-zip on the [Releases](https://github.com/Arsslensoft/Klavidor-browser/releases) page, installed by
-hand. Once the stores list it, they update it by themselves.
+Fixes go into a new release; an older release is not patched. A browser updates an extension only
+from its store: an extension installed from a store is updated by that store, once the store has
+reviewed the new version, and one installed by hand from a zip of the
+[Releases](https://github.com/Arsslensoft/Klavidor-browser/releases) page is updated by hand.

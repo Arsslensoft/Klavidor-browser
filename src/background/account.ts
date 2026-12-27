@@ -51,10 +51,25 @@ const accountPageOnly: ReadonlySet<AccountOp> = new Set([
   'passkeyAdd',
   'passkeyRemove',
   'changePassword',
+  // Their answers hold the new Recovery Kit and Secret Key
+  'vaultKeyPlan',
+  'vaultKeyStart',
+  'vaultKeyResume',
+  'vaultKeySpaces',
+  'vaultKeyAbandon',
+  'vaultKeyDeleteItem',
+  'vaultKeyState',
+  'vaultKeySaved',
+  'vaultKeyProof',
   'emailChange',
   'emailChangeCancel',
   'emailChangeConfirm',
   'deleteAccount',
+  'deviceRequests',
+  'secretKeySheet',
+  'secretKeyStart',
+  'secretKeyAdd',
+  'secretKeyUse',
 ])
 
 /** Ops that change what the first sync does, so the toolbar's icon is read again after them. */
@@ -64,6 +79,13 @@ const changesSync: ReadonlySet<AccountOp> = new Set(['register', 'moveCancel'])
 function message(name: string, ...subs: string[]): string {
   const text = chrome.i18n.getMessage(name, subs)
   return text === '' || text === undefined ? name : text
+}
+
+/** What a device kind is called, as the account page says it. */
+function kindOf(kind: string): string {
+  const name = `account_kind_${kind.replace(/^kemlock-/, '').replace(/[^a-z0-9]/gi, '')}`
+  const text = message(name)
+  return text === name ? message('account_kind_other') : text
 }
 
 export class AccountManager {
@@ -90,11 +112,22 @@ export class AccountManager {
     if (!allowed.includes(sender.page)) throw new BackgroundError('refused')
     if (accountPageOnly.has(request.op) && sender.page !== 'account')
       throw new BackgroundError('refused')
+    // The vault's own switch is on the account page; a space's also on its page in the popup
+    if (
+      request.op === 'requireSignedOnly' &&
+      (sender.page === 'setup' || (request.space === undefined && sender.page !== 'account'))
+    )
+      throw new BackgroundError('refused')
     const state = await this.d.core.state()
     if (!state.exists) throw new BackgroundError('noVault')
     if (!state.unlocked) throw new BackgroundError('locked')
     const { core } = this.d
     if (core.account === undefined) throw new BackgroundError('unsupported')
+    // The person at the account page is using Klavidor: what they press there, and, while it follows a replacement of the
+    // vault key, that they typed or clicked since it last asked
+    const used =
+      request.op === 'vaultKeyState' ? request.used === true : accountPageOnly.has(request.op)
+    if (used) await this.d.autoLock.used()
     const answer = await core.account(request)
     switch (request.op) {
       case 'register':
@@ -119,7 +152,7 @@ export class AccountManager {
     if (step.step !== 'done') return step
     const status = await this.d.sync.signedIn()
     await this.d.sync.showIcon()
-    return status === null ? step : { step: 'done', status }
+    return status === null ? step : { ...step, status }
   }
 
   /* ------------------------------------------------------------------------------------------- */
@@ -192,7 +225,8 @@ export class AccountManager {
         type: 'basic',
         iconUrl: chrome.runtime.getURL('icons/kemlock-128.png'),
         title: message('account_notice_title'),
-        message: message('account_notice_body', approval.deviceName),
+        // Never the name the asking device gave itself: only the kind of app
+        message: message('account_notice_body', kindOf(approval.deviceKind)),
         priority: 2,
       })
       .catch(() => undefined)

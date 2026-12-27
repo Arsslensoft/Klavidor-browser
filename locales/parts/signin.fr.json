@@ -1,7 +1,10 @@
 {
+  "sync_problem_serverStorage": "Le serveur n’a presque plus d’espace disque. Rien de nouveau ne peut être enregistré tant que son administrateur n’en a pas libéré.",
   "sync_problem_wrongPassword": "L'e-mail ou le mot de passe est incorrect.",
+  "sync_problem_keysWentBack": "Le serveur est revenu à d’anciennes clés. Rien n’a été lu ni modifié. Reconnectez-vous pour voir ce qu’il donne.",
   "sync_problem_wrongCode": "La deuxième étape n'a pas été acceptée. Réessayez, ou revenez en arrière et reconnectez-vous.",
   "sync_problem_rateLimited": "Trop d'essais. Patientez un instant, puis réessayez.",
+  "sync_problem_accountBusy": "Le serveur enregistre encore une modification de votre compte. Gardez tout et réessayez dans une minute.",
   "sync_problem_accountDisabled": "Ce compte est désactivé. Demandez à l'administrateur du serveur de le réactiver.",
   "sync_problem_accountBeingDeleted": "Ce compte a été supprimé. Le serveur l'efface bientôt ; son administrateur peut encore le garder.",
   "sync_problem_emailNotConfirmed": "Confirmez d'abord votre adresse e-mail : ouvrez le lien du message envoyé par le serveur. S'il a disparu, une nouvelle connexion après cinq minutes en envoie un autre.",
@@ -21,5 +24,17 @@
   "sync_problem_noWay": "Ce serveur ne propose aucun moyen de connexion que cette version sait utiliser.",
   "sync_problem_noDeviceKey": "Ce compte n'a pas encore de clés. Configurez-le d'abord dans le coffre web ou sur votre téléphone, puis connectez-vous ici.",
   "sync_problem_unreadable": "Les clés du compte ne se sont pas ouvertes, ou ne sont pas celles du compte. Rien n'a été enregistré.",
-  "sync_problem_secretKeyRequired": "Ce compte demande sa clé secrète, que l'extension ne sait pas encore demander. Connectez-vous plutôt avec l'approbation d'un autre appareil."
+  "sync_problem_secretKeyRequired": "Ce compte a une clé secrète. Saisissez-la dans le champ Clé secrète, ou collez votre fiche de secours.",
+  "sync_problem_wrongPasswordOrSecretKey": "L'e-mail ou le mot de passe est incorrect, ou ce compte a une clé secrète.",
+  "sync_problem_wrongPasswordOrReplacedKey": "L'e-mail ou le mot de passe est faux, ou votre clé secrète a été remplacée sur un autre appareil. Dans ce cas, saisissez celle de votre fiche de secours la plus récente.",
+  "sync_problem_secretKeyTypo": "Cette clé secrète contient une faute de frappe. Comparez-la à votre fiche de secours.",
+  "sync_problem_secretKeyInvalid": "Ce n'est pas une clé secrète. Elle commence par KL2- et figure sur votre fiche de secours.",
+  "sync_problem_secretKeyOtherAccount": "Cette fiche de secours est celle d'un autre serveur ou d'un autre compte.",
+  "sync_problem_secretKeyNotShown": "Recréez la fiche de secours, puis saisissez son dernier groupe.",
+  "sync_problem_secretKeyNotTyped": "Ce n'est pas le dernier groupe de votre clé secrète.",
+  "sync_problem_fingerprintMismatch": "Les groupes de l'empreinte ne correspondaient pas : rien n'a été enregistré et ce navigateur a été déconnecté. Ne réessayez pas avant de savoir pourquoi.",
+  "sync_problem_otherKeyVersion": "La clé du coffre a été remplacée sur le serveur depuis la création de ce moyen d'accès, rien n'a donc été ouvert. Utilisez un autre moyen.",
+  "sync_problem_serverKeyUnknown": "Ce navigateur ne détient pas la clé d'identité du serveur : il n'enverra pas votre mot de passe. Connectez-vous depuis un appareil qui utilise déjà ce serveur.",
+  "sync_problem_approvalDenied": "La demande de connexion a été refusée. Recommencez.",
+  "sync_problem_approvalExpired": "La demande de connexion a expiré. Recommencez."
 }

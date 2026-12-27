@@ -1,4 +1,5 @@
 // What the account page works out from what the background answers, with no page in it, so it is tested alone.
+import { minScore } from '../setup/strength'
 import type {
   ApprovalView,
   EmergencyGrant,
@@ -93,10 +94,19 @@ export function contactAction(state: EmergencyState): 'accept' | 'ask' | 'key' |
   }
 }
 
-/** Whether a request may be approved here: the core worked out its words and the server's agree. */
+/** Whether a request may be approved here: the core worked out its words, and the server's agree. */
 export function canApprove(approval: ApprovalView): boolean {
-  return approval.canApprove && approval.agrees && approval.phrase !== null
+  return approval.canApprove
 }
+
+/** How many wrong answers a request takes before it is denied. */
+export const approvalTries = 3
+
+/** How many words the new device shows, all of which are typed here. */
+export const approvalWords = 5
+
+/** How many letters of a word bring up its completions. */
+export const completionLetters = 3
 
 /** Whether a second step is on, so a change needs a fresh proof. */
 export function otherStepOn(view: TwoStepView, method: string): boolean {
@@ -125,7 +135,7 @@ export interface ProofPlan {
 export interface ProofAccount {
   /** The account has a master password. */
   hasPassword: boolean
-  /** The core can make the password proof (protocol 1 or 2, no Secret Key); any other account is asked a code or a key instead. */
+  /** The core can make the password proof (protocol 1 or 2, and the Secret Key here); any other account is asked a code or a key. */
   passwordProof: boolean
   /** The account holds a security key or a passkey, so it has something to prove with. */
   holdsKey?: boolean
@@ -135,8 +145,8 @@ export interface ProofAccount {
 
 /**
  * The plan for an account whose second steps are [view] (undefined while they load: asked, and not by password). The password is the
- * proof only while no second step is on and the core can make it for this account's protocol; a Secret Key account gets a code
- * (mailed or from a step) or a passkey/security key.
+ * proof only while no second step is on and the core can make it for this account; else a code (mailed or from a step) or a
+ * passkey/security key.
  */
 export function proofPlan(view: TwoStepView | undefined, account: ProofAccount): ProofPlan {
   if (view === undefined) return { needed: true, password: false, webauthn: false }
@@ -175,14 +185,17 @@ export function waitingOnMe(grants: { grant: EmergencyGrant }[]): number {
 export const masterPasswordMin = 12
 
 /** Why a new master password is refused before anything is sent. */
-export type PasswordProblem = 'short' | 'mismatch' | 'same'
+export type PasswordProblem = 'short' | 'weak' | 'mismatch' | 'same'
 
+/** [score] is the estimator's for [next], left out while it is not known (nothing is sent until it is). */
 export function passwordProblem(
   current: string,
   next: string,
   again: string,
+  score?: number,
 ): PasswordProblem | undefined {
   if ([...next].length < masterPasswordMin) return 'short'
+  if (score !== undefined && score < minScore) return 'weak'
   if (next !== again) return 'mismatch'
   if (next === current) return 'same'
   return undefined

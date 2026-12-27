@@ -522,6 +522,15 @@ void main() {
       expect((await object(again, 'reportSettings'))['listRefresh'], isTrue);
     });
 
+    test('keep the head of a space’s chain for the account’s other devices', () async {
+      const space = '3f1c2a9e-5b7d-4c1e-8a2b-9d4e6f708192';
+      const head = ChainHead(epoch: 1, seq: 4, link: 'bGluaw');
+      await core.vault.keepChainHead(space, head);
+      final again = await start(MemoryArea(area.values));
+      await again.call('unlock', [password]);
+      expect(again.vault.reportSettings.chainHeads[space], head);
+    });
+
     test('take the old local switches once, and confirm the password check on this device', () async {
       final session = core.vault.requireSession();
       await core.vault.vault.saveEncryptedValue(keyExtensionSettings, <String, Object?>{

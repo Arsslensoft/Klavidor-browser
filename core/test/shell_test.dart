@@ -52,8 +52,9 @@ void main() {
       expect(await object(core, 'unlock', [password]), containsPair('ok', true));
     });
 
-    test('is refused when it is too short, and when the vault is locked', () async {
+    test('is refused when it is too short or easy to guess, and when the vault is locked', () async {
       await expectLater(core.call('changePassword', [password, 'short one']), failure(CoreFailure.invalid));
+      await expectLater(core.call('changePassword', [password, 'aaaaaaaaaaaaaaaa']), failure(CoreFailure.invalid));
       await core.call('lock');
       await expectLater(core.call('changePassword', [password, next]), failure(CoreFailure.locked));
     });

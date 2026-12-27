@@ -171,6 +171,15 @@ describe('the passkeyAssertion hook', () => {
     )
   })
 
+  it('asks no PRF output, and passes none on, for a second step or a proof', async () => {
+    useFlow(answering((state) => ({ state, credential, prf: 'cHJmb3V0' })))
+    const proof = JSON.stringify({ ...(JSON.parse(asked) as object), prfInput: '' })
+    const json = await passkeyAssertion(proof, 'https://k.example')
+    expect(JSON.parse(json!)).not.toHaveProperty('prfOutput')
+    const params = new URLSearchParams(new URL(mock.authCalls[0]!.url).hash.slice(1))
+    expect(params.get('prf')).toBe('0')
+  })
+
   it('answers null when the window is closed or the prompt dismissed', async () => {
     mock.authReply = new Error('The user did not approve access.')
     expect(await passkeyAssertion(asked, 'https://k.example')).toBeNull()
@@ -273,6 +282,23 @@ describe('the passkeyCreation hook', () => {
     expect(mock.authCalls[0]).toMatchObject({ interactive: true })
   })
 
+  it('keeps of the PRF results only whether there are any', async () => {
+    const results = {
+      prf: { enabled: true, results: { first: 'c2VjcmV0' } },
+      credProps: { rk: true },
+    }
+    useFlow(
+      answering((state) => ({ state, credential: { ...made, clientExtensionResults: results } })),
+    )
+    const json = await passkeyCreation(JSON.stringify(creation), 'https://k.example')
+    expect(JSON.parse(json!)).toEqual({
+      credential: {
+        ...made,
+        clientExtensionResults: { prf: { enabled: true }, credProps: { rk: true } },
+      },
+    })
+  })
+
   it('keeps the PRF output out when the core did not ask for it', async () => {
     useFlow(answering((state) => ({ state, credential: made, prf: 'cHJmb3V0' })))
     const json = await passkeyCreation(
@@ -280,6 +306,18 @@ describe('the passkeyCreation hook', () => {
       'https://k.example',
     )
     expect(JSON.parse(json!)).toEqual({ credential: made })
+  })
+
+  it('gives the page the options the server signed, byte for byte, with the signature', async () => {
+    useFlow(answering((state) => ({ state, credential: made })))
+    const connector = {
+      options: 'eyJjaGFsbGVuZ2UiOiJZMmhoYkd4bGJtZGwifQ',
+      signature: 'c2lnbmF0dXJl',
+    }
+    await passkeyCreation(JSON.stringify({ ...creation, connector }), 'https://k.example')
+    const params = new URLSearchParams(new URL(mock.authCalls[0]!.url).hash.slice(1))
+    expect(params.get('options')).toBe(connector.options)
+    expect(params.get('sig')).toBe(connector.signature)
   })
 
   it('answers null for a dismissed prompt and connectorOld for a page that only asks', async () => {

@@ -93,7 +93,13 @@ const plan = (over: Partial<TransferPlan> = {}): TransferPlan => ({
 })
 
 beforeEach(() => {
-  handlers = { transferExportInfo: () => exportInfo }
+  handlers = {
+    transferExportInfo: () => exportInfo,
+    passwordStrength: ({ password }) => ({
+      score: /^(.+?)\1+$/.test(String(password)) ? 1 : 4,
+      guessesLog10: 9,
+    }),
+  }
   vi.mocked(ask).mockReset()
   vi.mocked(ask).mockImplementation(((kind: string, args?: Record<string, unknown>) => {
     const handler = handlers[kind]
@@ -219,6 +225,8 @@ const type = async (label: string, value: string) => {
     input.value = value
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
+  // A new password's score is asked of the background
+  await settle()
 }
 
 /** Chooses [file] in the page's file input. */
@@ -844,10 +852,10 @@ describe('export', () => {
     await open('#export')
     expect(button('Export and save').disabled).toBe(true)
 
-    await type('Password of the file', 'transfer pw')
-    await type('Type it again', 'transfer pX')
+    await type('Password of the file', 'transfer password')
+    await type('Type it again', 'transfer passworX')
     expect(text()).toContain('The passwords do not match.')
-    await type('Type it again', 'transfer pw')
+    await type('Type it again', 'transfer password')
     await type('Your Klavidor password', 'my vault')
     expect(button('Export and save').disabled).toBe(false)
     await click(button('Export and save'))
@@ -855,7 +863,7 @@ describe('export', () => {
     expect(calls('transferExport')[0]![1]).toEqual({
       format: 'encrypted',
       password: 'my vault',
-      exportPassword: 'transfer pw',
+      exportPassword: 'transfer password',
     })
     expect(downloads).toEqual([
       { name: 'klavidor-export-2026-11-24T09-00-00.json', href: 'blob:kemlock/1' },
@@ -956,8 +964,8 @@ describe('export', () => {
       throw new AskError('badPassword')
     }
     await open('#export')
-    await type('Password of the file', 'transfer pw')
-    await type('Type it again', 'transfer pw')
+    await type('Password of the file', 'transfer password')
+    await type('Type it again', 'transfer password')
     await type('Your Klavidor password', 'wrong')
 
     await click(button('Export and save'))
@@ -965,7 +973,7 @@ describe('export', () => {
     expect(text()).toContain('That is not your Klavidor password.')
     expect(downloads).toHaveLength(0)
     expect(field('Your Klavidor password').value).toBe('')
-    expect(field('Password of the file').value).toBe('transfer pw')
+    expect(field('Password of the file').value).toBe('transfer password')
   })
 
   it('tells what stays out: the items of shared spaces and the attached files', async () => {
@@ -1002,15 +1010,15 @@ describe('export', () => {
     await click([...container.querySelectorAll<HTMLInputElement>('input[name="format"]')][0]!)
 
     await click(switchLabelled('Include attached files')!)
-    await type('Password of the file', 'transfer pw')
-    await type('Type it again', 'transfer pw')
+    await type('Password of the file', 'transfer password')
+    await type('Type it again', 'transfer password')
     await type('Your Klavidor password', 'my vault')
     await click(button('Export and save'))
 
     expect(calls('transferExport')[0]![1]).toEqual({
       format: 'encrypted',
       password: 'my vault',
-      exportPassword: 'transfer pw',
+      exportPassword: 'transfer password',
       includeFiles: true,
     })
     expect(downloads[0]!.name).toBe('klavidor-export-x.zip')
@@ -1030,14 +1038,14 @@ describe('export', () => {
       spaceItems: 0,
     })
     await open('#export')
-    await type('Password of the file', 'transfer pw')
-    await type('Type it again', 'transfer pw')
+    await type('Password of the file', 'transfer password')
+    await type('Type it again', 'transfer password')
     await type('Your Klavidor password', 'my vault')
     await click(button('Export and save'))
     expect(calls('transferExport')[0]![1]).toEqual({
       format: 'encrypted',
       password: 'my vault',
-      exportPassword: 'transfer pw',
+      exportPassword: 'transfer password',
     })
   })
 
@@ -1053,8 +1061,8 @@ describe('export', () => {
       fileBytes: 39 * 1024 * 1024,
     })
     await open('#export')
-    await type('Password of the file', 'transfer pw')
-    await type('Type it again', 'transfer pw')
+    await type('Password of the file', 'transfer password')
+    await type('Type it again', 'transfer password')
     await type('Your Klavidor password', 'my vault')
     expect(button('Export and save').disabled).toBe(false)
     await click(switchLabelled('Include attached files')!)
@@ -1208,8 +1216,8 @@ describe('when the vault locks', () => {
       attachedFiles: 0,
     })
     await open('#export')
-    await type('Password of the file', 'transfer pw')
-    await type('Type it again', 'transfer pw')
+    await type('Password of the file', 'transfer password')
+    await type('Type it again', 'transfer password')
     await type('Your Klavidor password', 'my vault')
     await click(button('Export and save'))
     expect(created).toHaveLength(1)

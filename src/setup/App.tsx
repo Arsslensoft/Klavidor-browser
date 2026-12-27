@@ -10,10 +10,13 @@ import { ask } from './send'
 import {
   ApprovalScreen,
   CompareScreen,
+  TakeBackScreen,
   FirstSyncScreen,
   MasterPasswordScreen,
   PassphraseScreen,
   SecondScreen,
+  SecretKeyScreen,
+  SecretKeySheetScreen,
   UnsentScreen,
 } from './stepScreens'
 import { Actions, FlowContext, Frame, Status, type Dispatch } from './ui'
@@ -30,7 +33,10 @@ const waiting = new Set<FlowState['screen']['name']>([
   'second',
   'approval',
   'compare',
+  'takeBack',
   'masterPassword',
+  'secretKey',
+  'secretKeySheet',
   'passphrase',
   'firstSync',
   'unsent',
@@ -107,8 +113,14 @@ function Step({ state, dispatch }: { state: FlowState; dispatch: Dispatch }) {
       return <ApprovalScreen {...props} />
     case 'compare':
       return <CompareScreen {...props} />
+    case 'takeBack':
+      return <TakeBackScreen {...props} />
     case 'masterPassword':
       return <MasterPasswordScreen {...props} />
+    case 'secretKey':
+      return <SecretKeyScreen {...props} />
+    case 'secretKeySheet':
+      return <SecretKeySheetScreen {...props} />
     case 'passphrase':
       return <PassphraseScreen {...props} />
     case 'firstSync':

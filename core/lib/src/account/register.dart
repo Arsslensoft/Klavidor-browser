@@ -1,6 +1,7 @@
 // Making an account (docs/crypto.md, "Master key", "The root key" and the web vault's `registerAccount`): the master key from the
-// password, OPAQUE's registration in two requests, a new root key wrapped under the password, and the account's key pairs, bundle and
-// sealed private keys, all sent by `POST /kem/v1/accounts/register/finish`. The password goes nowhere but into the key derivation.
+// password, OPAQUE's registration in two requests, a new root key wrapped under the password and a Secret Key made on this device,
+// and the account's key pairs, bundle and sealed private keys, all sent by `POST /kem/v1/accounts/register/finish`. The password
+// and the Secret Key go nowhere but into the key derivation; the server is given of the key only a copy sealed under the root key.
 import 'dart:typed_data';
 
 import 'package:kemlock_core/core/ids.dart';
@@ -11,6 +12,8 @@ import 'package:kemlock_core/crypto/account/keys.dart';
 import 'package:kemlock_core/crypto/account/kx1.dart';
 import 'package:kemlock_core/crypto/account/password_wrap.dart';
 import 'package:kemlock_core/crypto/account/private_keys.dart';
+import 'package:kemlock_core/crypto/account/secret_key.dart';
+import 'package:kemlock_core/crypto/account/secret_key_copy.dart';
 import 'package:kemlock_core/crypto/account/sig1.dart';
 import 'package:kemlock_core/crypto/bytes.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_api.dart';
@@ -59,14 +62,19 @@ Future<bool> signupsOpen(KmApi api, Uri server) async {
 }
 
 /// Registers an account on [server]. [inviteToken] is the token of an invitation link, which lets an invited address register while
-/// sign-ups are closed. Throws the server's [KmError]: 403 for closed sign-ups, 409 for an address that has an account.
+/// sign-ups are closed. [secretKey] is the account's new Secret Key; its sealed copy for the person's other devices goes along with
+/// [sealCopy], for a server that lists `secret-key`. [stillWanted] is asked before the account is made, and throws when it
+/// mustn't be any more. Throws the server's [KmError]: 403 for closed sign-ups, 409 for an address that has an account.
 Future<Registered> registerAccount({
   required KmApi api,
   required Uri server,
   required String email,
   required String name,
   required String password,
+  required KmSecretKeyV2 secretKey,
+  bool sealCopy = false,
   String? inviteToken,
+  void Function()? stillWanted,
   KmOpaque? opaque,
   Argon2idRunner argon2 = isolateArgon2id,
   String Function()? newId,
@@ -78,8 +86,10 @@ Future<Registered> registerAccount({
   final masterKey = await deriveMasterKey(password, salt, settings: settings, runner: argon2);
   Uint8List? exportKey;
   Uint8List? root;
+  Uint8List? authSecret;
   try {
-    final first = protocol.registerStart(masterKey);
+    authSecret = derive2skdAuthSecretV3(passwordKey: masterKey, secretKey: secretKey.bytes, salt: salt);
+    final first = protocol.registerStart(authSecret);
     final started = await api.call(
       'POST',
       server,
@@ -95,13 +105,16 @@ Future<Registered> registerAccount({
     final second = protocol.registerFinish(first.state, b64urlDecode(response));
     exportKey = second.exportKey;
     root = newRootKey();
-    final wrapped = await wrapRootWithPassword(
-      masterKey: masterKey,
+    final wrapped = await wrapRootWithPasswordV3(
+      passwordKey: masterKey,
+      secretKey: secretKey.bytes,
       exportKey: exportKey,
       accountId: uuidBytes(userId),
       keyVersion: 1,
       rootKey: root,
     );
+    final copy = sealCopy ? await sealSecretKey(rootKey: root, accountId: uuidBytes(userId), keyVersion: 1, secretKey: secretKey) : null;
+    stillWanted?.call();
     final done = await api.call(
       'POST',
       server,
@@ -120,6 +133,8 @@ Future<Registered> registerAccount({
         },
         ...await newAccountKeys(userId, root, 1),
         'wrappedRootKey': b64urlEncode(wrapped),
+        'secretKeyVersion': 2,
+        if (copy != null) 'sealedSecretKey': b64urlEncode(copy),
         'inviteToken': ?inviteToken,
       },
       proof: false,
@@ -127,6 +142,7 @@ Future<Registered> registerAccount({
     return (userId: (done?['userId'] as String?) ?? userId, admin: done?['admin'] == true);
   } finally {
     wipe(masterKey);
+    if (authSecret != null) wipe(authSecret);
     if (exportKey != null) wipe(exportKey);
     if (root != null) wipe(root);
   }

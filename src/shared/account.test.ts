@@ -5,10 +5,10 @@ import { parsePageMessage } from './messages'
 describe('parseAccountRequest', () => {
   it('reads each op with its own fields and nothing else', () => {
     expect(parseAccountRequest({ op: 'devices', extra: 1 })).toEqual({ op: 'devices' })
-    expect(parseAccountRequest({ op: 'approve', id: 'abc', origin: 'https://evil' })).toEqual({
-      op: 'approve',
-      id: 'abc',
-    })
+    const words = ['badge', 'fresh', 'jolly', 'moss', 'quartz']
+    expect(
+      parseAccountRequest({ op: 'approve', id: 'abc', words, origin: 'https://evil' }),
+    ).toEqual({ op: 'approve', id: 'abc', words })
     expect(parseAccountRequest({ op: 'kitKeep', piece: 'BMCKIT1-X', proof: undefined })).toEqual({
       op: 'kitKeep',
       piece: 'BMCKIT1-X',
@@ -35,8 +35,10 @@ describe('parseAccountRequest', () => {
   })
 
   it('refuses a field of the wrong kind or size', () => {
-    expect(parseAccountRequest({ op: 'approve', id: '' })).toBeNull()
-    expect(parseAccountRequest({ op: 'approve', id: 'x'.repeat(65) })).toBeNull()
+    const words = ['badge', 'fresh', 'jolly', 'moss', 'quartz']
+    expect(parseAccountRequest({ op: 'approve', id: '', words })).toBeNull()
+    expect(parseAccountRequest({ op: 'approve', id: 'x'.repeat(65), words })).toBeNull()
+    expect(parseAccountRequest({ op: 'approve', id: 'abc', words: words.slice(0, 4) })).toBeNull()
     expect(parseAccountRequest({ op: 'moveStart', choice: 'maybe' })).toBeNull()
     expect(
       parseAccountRequest({ op: 'emergencyInvite', email: 'a@b.c', kind: 'view', waitDays: 0 }),
@@ -52,7 +54,13 @@ describe('parseAccountRequest', () => {
   })
 
   it('takes an https or http address for a registration, and nothing else', () => {
-    const base = { op: 'register', email: 'sam@example.com', name: '', password: 'p' }
+    const base = {
+      op: 'register',
+      email: 'sam@example.com',
+      name: '',
+      password: 'p',
+      lastGroup: 'A',
+    }
     expect(parseAccountRequest({ ...base, server: 'https://km.example' })).not.toBeNull()
     // The core refuses http before anything is sent; the parser only keeps out what is no address
     expect(parseAccountRequest({ ...base, server: 'http://km.example' })).not.toBeNull()

@@ -6,6 +6,7 @@ import appEn from '../../locales/app/en.json'
 import baseEn from '../../locales/en.json'
 import popupEn from '../../locales/parts/popup.en.json'
 import popupFr from '../../locales/parts/popup.fr.json'
+import type { HeldWhy } from '../shared/spaces-api'
 
 const src = fileURLToPath(new URL('..', import.meta.url))
 
@@ -24,13 +25,33 @@ const used = new Set(
 )
 
 // Asked for by their base name, with _one or _other added by tCount
-const counted = ['popup_held', 'popup_unsentItems', 'popup_unsentHidden']
+const counted = [
+  'popup_held',
+  'popup_heldUnchecked',
+  'popup_heldWaiting',
+  'popup_notKept',
+  'popup_notKeptElsewhere',
+  'popup_unsentItems',
+  'popup_unsentHidden',
+]
 
-// Names built in code: popup_lockAfter<minutes>, popup_strength<0 to 4> and the counted ones.
+// A reason added to the type and not here fails the type check
+const heldWhy: Record<HeldWhy, true> = {
+  noSignature: true,
+  badSignature: true,
+  notEditor: true,
+  olderRevision: true,
+  notListed: true,
+}
+
+// Names built in code: popup_lockAfter<minutes>, popup_strength<0 to 4>, popup_heldWhy_<reason> and the counted ones.
 const dynamic = [1, 5, 15, 60]
   .map((minutes) => `popup_lockAfter${minutes}`)
   .concat([0, 1, 2, 3, 4].map((level) => `popup_strength${level}`))
   .concat(counted.flatMap((name) => [`${name}_one`, `${name}_other`]))
+  .concat(Object.keys(heldWhy).map((why) => `popup_heldWhy_${why}`))
+  // Technical rows that have a label only: their value comes from the vault
+  .concat(['popup_technical_keyMark', 'popup_technical_fingerprint'])
   // The rows of the technical details, a label and a value each
   .concat(
     [

@@ -699,6 +699,48 @@ describe('the in-page menu', () => {
     expect(await ask()).toEqual({ ok: false, error: 'refused' })
   })
 
+  it('fills a confirmed pick only on the address the menu showed', async () => {
+    const [login] = await logins()
+    await open(orbit, loginFields)
+    const pick = { kind: 'fill' as const, tabId: 7, frameId: 0, fieldId: 'u', loginId: login.id }
+    await report(h, 'http://accounts.orbit-cloud.com/sign-in', loginFields)
+    expect(
+      await h.send({ ...pick, token, picked: true, shownOrigin: new URL(orbit).origin }, menuFrame),
+    ).toEqual({ ok: false, error: 'moved' })
+    expect(fills(h)).toEqual([])
+  })
+
+  it('puts a generated password on an http page only after a confirmation', async () => {
+    await open('http://harbornotes.app/sign-up', [{ id: 'n1', kind: 'newPassword' }])
+    const fill = {
+      kind: 'fill' as const,
+      tabId: 7,
+      frameId: 0,
+      fieldId: 'n1',
+      newPassword: 'Suggested-Pass-42',
+      token,
+    }
+    expect(await h.send(fill, menuFrame)).toEqual({ ok: false, error: 'insecure' })
+    expect(fills(h)).toEqual([])
+    await h.ok({ ...fill, picked: true, tracked: true }, menuFrame)
+    expect(fills(h)).toHaveLength(1)
+  })
+
+  it('draws no button in a sandboxed frame', async () => {
+    expect(
+      await h.ok(
+        { kind: 'fields', fields: loginFields },
+        { ...content(orbit, 7, 3), origin: 'null' },
+      ),
+    ).toEqual({ buttons: false, listOnFocus: false })
+  })
+
+  it('drops the menu grant when the frame holds another document', async () => {
+    await open(orbit, loginFields)
+    await h.ok({ kind: 'fields', fields: loginFields }, content(orbit, 7, 0, 'another-document'))
+    expect(await ask()).toEqual({ ok: false, error: 'refused' })
+  })
+
   it('does not reset idle auto-lock when a content script opens a menu (KB-2)', async () => {
     const used = vi.spyOn(h.bg['d'].autoLock, 'used')
     await vi.advanceTimersByTimeAsync(10_000)
@@ -785,12 +827,17 @@ describe('the in-page menu', () => {
         field: { kind: 'username' },
       },
     })
+    // The menu, framed by the page, can't open the vault, with its grant or without it
     expect(
       await h.send<UnlockResult>({ kind: 'unlock', password: 'correct horse' }, menuFrame),
     ).toEqual({ ok: false, error: 'refused' })
-    expect(
-      await h.ok<UnlockResult>({ kind: 'unlock', password: 'correct horse', token }, menuFrame),
-    ).toMatchObject({ ok: true })
+    expect(await h.send({ kind: 'unlock', password: 'correct horse', token }, menuFrame)).toEqual({
+      ok: false,
+      error: expect.stringMatching(/refused|badRequest/),
+    })
+    expect(await h.ok<UnlockResult>({ kind: 'unlock', password: 'correct horse' })).toMatchObject({
+      ok: true,
+    })
     expect(((await ask()) as { value: MenuView }).value.logins).toHaveLength(1)
   })
 
@@ -1409,6 +1456,17 @@ describe('saving logins', () => {
     )
     // The password is alone, and a password alone is no new login
     expect(await pending()).toBeNull()
+  })
+
+  it('has the web vault check an address when it changes, loaded or not', async () => {
+    const checked = vi
+      .spyOn(h.bg as unknown as { checkWebVault(tab: number): Promise<void> }, 'checkWebVault')
+      .mockResolvedValue()
+    await h.bg.onTabUpdated(7, { status: 'loading', url: 'https://harbornotes.app/?v=2' })
+    await h.bg.onTabUpdated(7, { url: 'https://harbornotes.app/?v=3' })
+    expect(checked).toHaveBeenCalledTimes(2)
+    await h.bg.onTabUpdated(7, { status: 'complete', url: 'https://harbornotes.app/?v=3' })
+    expect(checked).toHaveBeenCalledTimes(3)
   })
 
   it('asks once, when the next page has loaded', async () => {

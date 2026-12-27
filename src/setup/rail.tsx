@@ -32,7 +32,10 @@ export function stageOf(screen: ScreenName): number {
     case 'second':
     case 'approval':
     case 'compare':
+    case 'takeBack':
     case 'masterPassword':
+    case 'secretKey':
+    case 'secretKeySheet':
     case 'unsent':
       return 2
     case 'passphrase':
@@ -49,7 +52,7 @@ export function railOf(state: FlowState): RailStage[] {
   // A vault that locked meanwhile asks for its password over the step it goes on with
   const at = state.screen.name === 'unlock' ? (state.screen.then ?? state.screen) : state.screen
   // The fingerprint's comparison is the end of the approval
-  const screen = at.name === 'compare' ? 'approval' : at.name
+  const screen = at.name === 'compare' || at.name === 'takeBack' ? 'approval' : at.name
   const stage = stageOf(screen)
   const finished = screen === 'done'
   const parsed = parseAddress(state.address)

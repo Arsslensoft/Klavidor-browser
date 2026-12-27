@@ -295,7 +295,12 @@ export interface ReportsCoreApi {
   /** Asks Pwned Passwords again for every password (while the check is on here) and the lists for newer ones (while on). */
   checkNow(): Promise<CheckNowResult>
   /** The estimator's score; needs no open vault. */
-  passwordStrength(password: string, userInputs: string[]): Promise<PasswordStrength>
+  /** [isNew] for a password being set: scored by the rule that decides whether it is taken. */
+  passwordStrength(
+    password: string,
+    userInputs: string[],
+    isNew?: boolean,
+  ): Promise<PasswordStrength>
   /** The spaces whose report this person may run (none for one who manages nothing), as of the last sync. */
   spaceReportSpaces(): Promise<SpaceReportSpace[]>
   /** One space's report; `space_notManager` when the person manages none of it. */
@@ -324,7 +329,11 @@ export interface ReportsPageApi {
   }): Promise<ReportSettingsView>
   decideLeakCheck(args: { confirmed: boolean }): Promise<ReportSettingsView>
   checkNow(): Promise<CheckNowResult>
-  passwordStrength(args: { password: string; userInputs?: string[] }): Promise<PasswordStrength>
+  passwordStrength(args: {
+    password: string
+    userInputs?: string[]
+    isNew?: boolean
+  }): Promise<PasswordStrength>
   spaceReportSpaces(): Promise<SpaceReportSpace[]>
   spaceReport(args: { spaceId: string }): Promise<SpaceReport>
   setCriticalSite(args: {

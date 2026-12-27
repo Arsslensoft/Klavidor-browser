@@ -43,6 +43,7 @@ void main() {
         final account = await newAccount();
         final server = FakeKemlockServer(userId: account.accountId)
           ..checkTokens = false
+          ..publicBundle = account.publicBundle.bytes
           ..namesTaken = named;
         final core = await CoreService.start(
           fakePlatform(MemoryArea(), clientFor: (_) => server.client),

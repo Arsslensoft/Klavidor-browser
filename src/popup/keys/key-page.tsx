@@ -26,6 +26,8 @@ import { download } from './files'
 import { kindNames, parseTags, standingNames } from './format'
 import { CopyBox, CryptoWarnings, Passphrase } from './parts'
 import type { KeysRoute } from './route'
+import { canChange, useScore } from '../password-rules'
+import { StrengthMeter } from '../shell-settings'
 
 /** What to do with the private half once the person has read the warning. */
 type Private = 'show' | 'copy' | 'file'
@@ -96,7 +98,9 @@ function FileExport(props: { item: KeyView; onDone: () => void; onCancel: () => 
   const [error, setError] = useState<string | undefined>()
   // A PGP key with a passphrase of its own goes out as it came
   const own = item.protected
-  const ready = own || none || (first !== '' && first === again)
+  // A passphrase that is set here is held to the rule of every password that is set
+  const score = useScore(first, [item.name])
+  const ready = own || none || canChange(first, again, score)
   const save = async () => {
     setBusy(true)
     setError(undefined)
@@ -134,6 +138,8 @@ function FileExport(props: { item: KeyView; onDone: () => void; onCancel: () => 
             onInput={setFirst}
             autofocus
           />
+          <StrengthMeter password={first} score={score} />
+          <p class="muted small">{t('keys_exportRule')}</p>
           <Passphrase
             label={t('keys_exportAgain')}
             value={again}

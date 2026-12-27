@@ -492,8 +492,16 @@ const stepAnswer: Parser<StepAnswer> = (value) => {
       return spec('compare', { groups: req(list(text(16), 12)) })
     case 'rejectCompare':
       return spec('rejectCompare', {})
+    case 'compareNothing':
+      return spec('compareNothing', {})
+    case 'takeBack':
+      return spec('takeBack', { yes: req(bool) })
     case 'masterPassword':
-      return spec('masterPassword', { password: req(password) })
+      return spec('masterPassword', { password: req(password), secretKey: opt(text(4096)) })
+    case 'secretKey':
+      return spec('secretKey', { secretKey: req(text(4096)) })
+    case 'secretKeySheet':
+      return spec('secretKeySheet', { lastGroup: req(text(64)), skip: opt(bool) })
     case 'passphrase':
       return spec('passphrase', { passphrase: req(password) })
     case 'firstSync':
@@ -548,6 +556,7 @@ const sendInput = obj({
   expiresAt: opt(sendTime),
   maxAccess: opt(sendLimit),
   password: opt(password),
+  acceptDownloadOnlyPassword: opt(bool),
   hideEmail: req(bool),
 })
 const sendPatch = obj({
@@ -561,6 +570,8 @@ const sendPatch = obj({
   disabled: opt(bool),
   newPassword: opt(password),
   removePassword: opt(bool),
+  currentPassword: opt(password),
+  acceptDownloadOnlyPassword: opt(bool),
 })
 // A piece of a file crosses as base64: 1 MiB is 1,398,104 characters
 const sendChunk = text(1_500_000)
@@ -607,7 +618,7 @@ const pageSpecs: PageSpecs = {
   },
   pageState: {},
   createVault: { password: req(password) },
-  unlock: { password: req(password), token: opt(menuToken) },
+  unlock: { password: req(password) },
   lock: {},
   removeVault: {},
   codes: { token: opt(menuToken) },
@@ -723,19 +734,50 @@ const pageSpecs: PageSpecs = {
   closeOpened: { handle: req(itemFileHandle) },
   // Added by item format (end)
   syncStatus: {},
-  signInKemlock: { server: req(address), email: req(text(320, 1)), password: req(password) },
+  signInKemlock: {
+    server: req(address),
+    email: req(text(320, 1)),
+    password: req(password),
+    secretKey: opt(text(4096)),
+  },
   forgetServerIdentity: { server: req(address) },
-  signInKemlockSso: { server: req(address), email: opt(text(320)) },
-  signInKemlockPasskey: { server: req(address), email: opt(text(320)) },
+  signInKemlockSso: { server: req(address), email: opt(text(320)), secretKey: opt(text(4096)) },
+  signInKemlockPasskey: {
+    server: req(address),
+    email: opt(text(320)),
+    secretKey: opt(text(4096)),
+  },
   signInWebdav: { folder: req(address), username: req(text(1024)), password: req(password) },
   answerStep: { answer: req(stepAnswer) },
   cancelSignIn: {},
   checkServer: { server: req(address) },
+  webCheck: {},
+  webAccept: {},
   syncNow: {},
   confirmRemovals: {},
   acceptRestored: {},
+  acceptServedKeys: { account: req(text(64, 1)), fingerprint: req(text(200)) },
+  ownKeys: {},
+  answerHomeChange: { key: req(text(2048, 1)), agree: req(bool) },
   heldItems: {},
-  keepHeld: { item: req(text(128, 1)) },
+  keepHeld: { item: req(text(128, 1)), seen: opt(text(200, 1)) },
+  heldContent: { item: req(text(128, 1)) },
+  keepAllHeld: {
+    shown: req(list(obj({ item: req(text(128, 1)), seen: opt(text(200, 1)) }), 10000)),
+  },
+  heldUnsignedUnexpected: {},
+  keptBack: { space: opt(text(128, 1)) },
+  saveAgain: {
+    item: req(text(128, 1)),
+    from: req(oneOf('lost', 'kept')),
+    space: opt(text(128, 1)),
+  },
+  forgetLost: { item: req(text(128, 1)), space: opt(text(128, 1)) },
+  forgetNotKept: {
+    server: req(text(200)),
+    count: req(int(0, Number.MAX_SAFE_INTEGER)),
+    latest: opt(text(64)),
+  },
   deleteHeld: { item: req(text(128, 1)) },
   keepRemovals: {},
   restartSyncFile: { space: opt(text(128, 1)) },
@@ -799,6 +841,7 @@ const pageSpecs: PageSpecs = {
   sendStageFile: { data: req(sendChunk), handle: opt(sendHandle) },
   sendMake: { input: req(sendInput) },
   sendUpdate: { id: req(id), patch: req(sendPatch) },
+  sendPasswordProtects: {},
   sendDelete: { id: req(id) },
   sendOpen: { link: req(text(8192, 1)), password: opt(password) },
   sendDownload: { handle: req(sendHandle) },

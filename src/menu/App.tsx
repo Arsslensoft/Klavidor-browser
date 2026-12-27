@@ -92,15 +92,17 @@ export function useGuarded(channel: Channel) {
         const word = error instanceof Error ? error.message : ''
         setNotice(
           t(
-            word === 'refused'
+            word === 'refused' || word === 'moved'
               ? 'menu_reopen'
               : word === 'elsewhere'
                 ? 'menu_elsewhere'
-                : word === 'unverified'
-                  ? 'items_errorUnverified'
-                  : word === 'notStored'
-                    ? 'menu_not_stored'
-                    : 'menu_fill_failed',
+                : word === 'insecure'
+                  ? 'menu_confirm_insecure'
+                  : word === 'unverified'
+                    ? 'items_errorUnverified'
+                    : word === 'notStored'
+                      ? 'menu_not_stored'
+                      : 'menu_fill_failed',
           ),
         )
       }
@@ -203,16 +205,9 @@ function MenuScreen({ channel, init }: AppProps) {
   if (loaded.status === 'failed') return shell(<p class="muted">{t('menu_failed')}</p>)
   const { view } = loaded
   if (!view.state.exists) return shell(<p class="muted">{t('menu_no_vault')}</p>)
-  if (!view.state.unlocked)
-    // A menu the page's focus opened by itself never asks for the master password inside the page: the person unlocks in Klavidor's
-    // own window. The one they asked for (the button, the down arrow) keeps the inline form.
-    return shell(
-      init.auto === true ? (
-        <LockedHere channel={channel} init={init} />
-      ) : (
-        <Unlock wrong={view.state.wrongPasswords} token={init.token} onUnlocked={load} />
-      ),
-    )
+  // No menu asks for the vault password inside a page, however it was opened: a page can draw the same box. The person unlocks
+  // in Klavidor's own window.
+  if (!view.state.unlocked) return shell(<LockedHere channel={channel} init={init} />)
   if (view.field.kind === 'card' || view.field.kind === 'identity')
     return shell(<FormMenu channel={channel} init={init} view={view} />)
   if (view.field.kind === 'newPassword')
@@ -347,7 +342,17 @@ function List({ channel, init, view }: AppProps & { view: MenuView }) {
   const code = wantsCode(view)
   const logins = matchedLogins(view)
   const codes = matchedCodes(view)
-  useFirstFocus(true)
+  const [chosen, setChosen] = useState<Chosen | null>(null)
+  useFirstFocus(chosen === null)
+
+  // An http page is filled only after the person saw its address, on the Confirm screen
+  const pick = (press: Press, item: Chosen) => {
+    if (view.page?.secure === false) return void setChosen(item)
+    void fill(press, {
+      ...(item.login !== undefined ? { loginId: item.login.id } : {}),
+      ...(item.code !== undefined ? { codeId: item.code.id } : {}),
+    })
+  }
 
   const fill = (press: Press, ids: { loginId?: string; codeId?: string }) =>
     guarded(press, async () => {
@@ -388,6 +393,18 @@ function List({ channel, init, view }: AppProps & { view: MenuView }) {
       channel.close(false)
     })
 
+  if (chosen !== null)
+    return (
+      <Confirm
+        channel={channel}
+        init={init}
+        view={view}
+        chosen={chosen}
+        fromGuard={false}
+        onBack={() => setChosen(null)}
+      />
+    )
+
   return (
     <>
       {passkeys.length > 0 ? (
@@ -416,7 +433,7 @@ function List({ channel, init, view }: AppProps & { view: MenuView }) {
                 detail={c.onSecurityKey ? t('menu_kept_on_key') : codeDetail(c)}
                 space={spaceOf(c)}
                 disabled={c.onSecurityKey}
-                onClick={(event) => void fill(pressOf(event), { codeId: c.id })}
+                onClick={(event) => pick(pressOf(event), { code: c })}
               />
             ))}
           </Rows>
@@ -433,7 +450,7 @@ function List({ channel, init, view }: AppProps & { view: MenuView }) {
               title={loginTitle(l)}
               detail={loginDetail(l)}
               space={spaceOf(l)}
-              onClick={(event) => void fill(pressOf(event), { loginId: l.id })}
+              onClick={(event) => pick(pressOf(event), { login: l })}
             />
           ))}
         </Rows>
@@ -590,7 +607,7 @@ function Picker({
 }: AppProps & { view: MenuView; fromGuard: boolean }) {
   const code = wantsCode(view)
   const [query, setQuery] = useState('')
-  const [chosen, setChosen] = useState<{ login?: LoginView; code?: CodeView } | null>(null)
+  const [chosen, setChosen] = useState<Chosen | null>(null)
   useFirstFocus(chosen === null)
 
   if (chosen !== null)
@@ -649,6 +666,9 @@ function Picker({
   )
 }
 
+/** The login or the code the person picked, waiting for their confirmation. */
+type Chosen = { login?: LoginView; code?: CodeView }
+
 function Confirm({
   channel,
   init,
@@ -658,7 +678,7 @@ function Confirm({
   onBack,
 }: AppProps & {
   view: MenuView
-  chosen: { login?: LoginView; code?: CodeView }
+  chosen: Chosen
   fromGuard: boolean
   onBack: () => void
 }) {
@@ -673,20 +693,27 @@ function Confirm({
     chosen.login !== undefined
       ? view.match.logins.includes(chosen.login.id)
       : view.match.codes.includes(chosen.code!.id)
-  if (!channel.tracked && !offered)
+  const insecure = view.page?.secure === false
+  if (!channel.tracked && (!offered || insecure))
     return <Elsewhere channel={channel} init={init} onBack={onBack} />
   return (
     <>
       <p class="lead">{t('menu_confirm_title', name)}</p>
       <p class="address">
-        <span class="muted">{t('menu_confirm_address')}</span> <strong>{view.match.site}</strong>
+        <span class="muted">{t('menu_confirm_address')}</span>{' '}
+        <strong class="mono">{view.page?.host ?? view.match.site}</strong>
       </p>
+      {insecure ? (
+        <p class="notice" role="alert">
+          {t('menu_confirm_insecure')}
+        </p>
+      ) : null}
       {warn ? (
         <p class="notice" role="alert">
           {t('menu_confirm_lookalike', view.match.lookAlikeOf ?? '')}
         </p>
       ) : null}
-      {!warn ? (
+      {!warn && !offered ? (
         <label class="check">
           <input
             type="checkbox"
@@ -724,6 +751,8 @@ function Confirm({
                 ...(init.token !== undefined ? { token: init.token } : {}),
                 picked: true,
                 ...(channel.tracked ? { tracked: true } : {}),
+                // What was confirmed is this address: a frame that went elsewhere since is not filled
+                ...(view.page?.origin !== undefined ? { shownOrigin: view.page.origin } : {}),
               })
               channel.close(true)
             })
@@ -792,7 +821,7 @@ function Guard({
   )
 }
 
-/* Locked, in a menu that opened by itself: the way to unlock is Klavidor's own window */
+/* Locked: the way to unlock is Klavidor's own window */
 
 function LockedHere({ channel, init }: AppProps) {
   const { notice, guarded } = useGuarded(channel)
@@ -829,83 +858,6 @@ function LockedHere({ channel, init }: AppProps) {
   )
 }
 
-/* Unlock, inline */
-
-function Unlock({
-  wrong,
-  token,
-  onUnlocked,
-}: {
-  wrong: number
-  token?: string
-  onUnlocked: () => void
-}) {
-  const [password, setPassword] = useState('')
-  const [tries, setTries] = useState(wrong)
-  const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
-  // A call the background did not take says nothing of the password
-  const [problem, setProblem] = useState<string | null>(null)
-  const input = useRef<HTMLInputElement>(null)
-  useEffect(() => {
-    if (mayFocus()) input.current?.focus()
-  }, [])
-  return (
-    <form
-      class="unlock"
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (busy || password === '') return
-        setBusy(true)
-        setProblem(null)
-        ask('unlock', { password, ...(token !== undefined ? { token } : {}) }).then(
-          (result) => {
-            setBusy(false)
-            if (result.ok) {
-              setPassword('')
-              onUnlocked()
-            } else {
-              setTries(result.wrongPasswords)
-              setFailed(true)
-              setPassword('')
-            }
-          },
-          (error: unknown) => {
-            setBusy(false)
-            setFailed(false)
-            const refused = error instanceof Error && error.message === 'refused'
-            setProblem(t(refused ? 'menu_reopen' : 'menu_failed'))
-          },
-        )
-      }}
-    >
-      <p class="lead">{t('menu_locked_title')}</p>
-      <div class="field">
-        <input
-          ref={input}
-          type="password"
-          class="search"
-          aria-label={t('menu_password')}
-          placeholder={t('menu_password')}
-          value={password}
-          autoComplete="off"
-          onInput={(event) => setPassword((event.target as HTMLInputElement).value)}
-        />
-      </div>
-      {failed || problem !== null ? (
-        <p class="notice" role="alert">
-          {problem ?? (tries > 1 ? t('menu_wrong_count', tries) : t('menu_wrong'))}
-        </p>
-      ) : null}
-      <div class="buttons">
-        <button type="submit" class="primary" disabled={busy || password === ''}>
-          {t('menu_unlock')}
-        </button>
-      </div>
-    </form>
-  )
-}
-
 /* New-password suggestions (decision 11) */
 
 function Suggestions({ channel, init, view }: AppProps & { view: MenuView }) {
@@ -917,7 +869,10 @@ function Suggestions({ channel, init, view }: AppProps & { view: MenuView }) {
       : null,
   )
   const [round, setRound] = useState(0)
-  useFirstFocus(values !== null)
+  // On an http page a suggestion is filled only after the address was shown and confirmed
+  const [asked, setAsked] = useState<string | null>(null)
+  const insecure = view.page?.secure === false
+  useFirstFocus(values !== null && asked === null)
 
   // The first pair comes with the view; "Suggest others" asks the generator again, with the site's rules
   useEffect(() => {
@@ -934,18 +889,56 @@ function Suggestions({ channel, init, view }: AppProps & { view: MenuView }) {
     )
   }, [round])
 
-  const use = (press: Press, value: string) =>
+  const use = (press: Press, value: string, confirmed = false) =>
     guarded(press, async () => {
       if (value === '') throw new Error('nothing to use')
+      if (insecure && !confirmed) return setAsked(value)
       await fillWith({
         tabId: init.tabId,
         frameId: init.frameId,
         fieldId: init.fieldId,
         ...(init.token !== undefined ? { token: init.token } : {}),
         newPassword: value,
+        ...(confirmed ? { picked: true } : {}),
+        ...(confirmed && channel.tracked ? { tracked: true } : {}),
+        ...(confirmed && view.page?.origin !== undefined ? { shownOrigin: view.page.origin } : {}),
       })
       channel.close(true)
     })
+
+  if (asked !== null) {
+    if (!channel.tracked)
+      return <Elsewhere channel={channel} init={init} onBack={() => setAsked(null)} />
+    return (
+      <>
+        <p class="lead">{t('menu_suggest_confirm')}</p>
+        <p class="address">
+          <span class="muted">{t('menu_confirm_address')}</span>{' '}
+          <strong class="mono">{view.page?.host}</strong>
+        </p>
+        <p class="notice" role="alert">
+          {t('menu_confirm_insecure')}
+        </p>
+        {notice !== null ? (
+          <p class="notice" role="alert">
+            {notice}
+          </p>
+        ) : null}
+        <div class="buttons">
+          <button type="button" class="secondary" onClick={() => setAsked(null)}>
+            {t('menu_back')}
+          </button>
+          <button
+            type="button"
+            class="primary"
+            onClick={(event) => void use(pressOf(event), asked, true)}
+          >
+            {t('menu_fill')}
+          </button>
+        </div>
+      </>
+    )
+  }
 
   return (
     <>

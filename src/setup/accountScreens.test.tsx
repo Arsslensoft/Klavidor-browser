@@ -27,7 +27,28 @@ const read = (file: string): Record<string, string> =>
 const messages = {
   ...read('locales/parts/setup.en.json'),
   ...read('locales/parts/account.en.json'),
+  ...read('locales/parts/signin.en.json'),
+  ...read('locales/parts/secretkey.en.json'),
   ...read('locales/app/en.json'),
+}
+
+const sheet = {
+  server: 'https://km.example',
+  email: 'sam@example.com',
+  secretKey: 'KL2-AAAAA-BBBBB',
+  qr: { size: 1, modules: '1' },
+}
+
+/** The sheet for a new key, and [answer] for making the account with it. */
+const registering = (answer: unknown) => (request: { op: string }) =>
+  request.op === 'secretKeyNew' ? sheet : answer
+
+/** Types the sheet's last group and makes the account. */
+const finish = async () => {
+  await click('I saved it')
+  expect(container.textContent).not.toContain('KL2-AAAAA-BBBBB')
+  await type('Last group of your Secret Key', 'BBBBB')
+  await click('Create the account')
 }
 
 let container: HTMLElement
@@ -143,24 +164,34 @@ describe('making an account', () => {
       step: 'done',
       status: { place: 'kemlock', server: 'https://km.example', running: false },
     }
-    accountReply = () => step as AccountResult
+    accountReply = registering(step as AccountResult)
     await show(<RegisterScreen state={state()} dispatch={dispatch} />)
     await type('Email', ' sam@example.com ')
     await type('Name (optional)', 'Sam')
     await type('Master password', password)
     await type('Type it again', password)
     await click('Create the account')
+    // The Emergency Sheet first: nothing is made yet
+    expect(account).toHaveBeenCalledWith('secretKeyNew', {
+      server: 'https://km.example',
+      email: 'sam@example.com',
+    })
+    expect(account).toHaveBeenCalledTimes(1)
+    expect(text()).toContain(sheet.secretKey)
+    expect(text()).not.toContain('Last group of your Secret Key')
+    await finish()
     expect(account).toHaveBeenCalledWith('register', {
       server: 'https://km.example',
       email: 'sam@example.com',
       name: 'Sam',
       password,
+      lastGroup: 'BBBBB',
     })
     expect(dispatched).toEqual([{ type: 'step', step }])
   })
 
   it('carries the invite code when one was typed', async () => {
-    accountReply = () => ({ step: 'done', status: {} }) as AccountResult
+    accountReply = registering({ step: 'done', status: {} })
     await show(<RegisterScreen state={state()} dispatch={dispatch} />)
     await click('I have an invite code')
     await type('Email', 'sam@example.com')
@@ -168,6 +199,7 @@ describe('making an account', () => {
     await type('Master password', password)
     await type('Type it again', password)
     await click('Create the account')
+    await finish()
     expect(account).toHaveBeenCalledWith(
       'register',
       expect.objectContaining({ inviteToken: 'tok-1' }),
@@ -180,16 +212,33 @@ describe('making an account', () => {
       ['accountExists', 'has an account already'],
     ] as const) {
       dispatched = []
-      accountReply = () => ({ step: 'error', problem }) as AccountResult
+      accountReply = registering({ step: 'error', problem })
       await show(<RegisterScreen state={state()} dispatch={dispatch} />)
       await type('Email', 'sam@example.com')
       await type('Master password', password)
       await type('Type it again', password)
       await click('Create the account')
+      await finish()
       expect(dispatched).toHaveLength(1)
       expect(dispatched[0]).toMatchObject({ type: 'failed', problem: 'setup' })
       expect((dispatched[0] as { message: string }).message).toContain(said)
     }
+  })
+
+  it('offers to sign in when the address has an account already', async () => {
+    accountReply = registering({ step: 'error', problem: 'accountExists' })
+    await show(<RegisterScreen state={state()} dispatch={dispatch} />)
+    await type('Email', 'sam@example.com')
+    await type('Master password', password)
+    await type('Type it again', password)
+    await click('Create the account')
+    await finish()
+    await click('Sign in with this address')
+    expect(ask).toHaveBeenCalledWith('signInKemlock', {
+      server: 'https://km.example',
+      email: 'sam@example.com',
+      password,
+    })
   })
 })
 

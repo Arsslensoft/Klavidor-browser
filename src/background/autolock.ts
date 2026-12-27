@@ -54,7 +54,7 @@ export const beatAlarm = 'kemlock-beat'
 const stateKey = 'kemlock_autolock'
 const minute = 60_000
 /** A beat this late means the computer slept: it is due each minute. */
-const sleepGap = 2.5 * minute
+export const sleepGap = 2.5 * minute
 
 interface Times {
   lastUse: number

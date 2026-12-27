@@ -1,8 +1,11 @@
 // The account's devices and the approvals of new ones (add-kemlock-server-sync, design 11): the list with each device's last use,
 // signing one out, and the requests another device made to sign in, which this open browser approves by sealing the root key to the
-// request's one-time key, or denies. The five words are worked out here from the request's key, never taken from the server.
+// request's one-time key, or denies. The new device shows five words worked out from its key; this one never shows them, and
+// takes all five typed, which it compares with the words it works out itself. A server that lists `approval-proof` also wants a
+// fresh proof with the approval.
 import 'package:kemlock_core/features/sync/kemlock/km_approvals.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_auth_api.dart';
+import 'package:kemlock_core/features/sync/kemlock/km_fresh_proof.dart';
 
 import '../failure.dart';
 import 'account_context.dart';
@@ -21,6 +24,7 @@ Future<Object?> listDevices(AccountContext c) async {
           'trusted': device.trusted,
           'createdAt': millis(device.createdAt),
           'lastSeen': millis(device.lastSeen),
+          'approvedBy': device.approvedBy,
         },
     ],
   };
@@ -43,6 +47,7 @@ KmApprovals _approvals(AccountContext c) {
     connection: c.connection,
     words: words,
     account: c.account,
+    memory: c.approvalMemory,
     // The phone asks its owner to show it is them. A browser has no screen lock to ask: the call comes from an extension page
     // only (the background checks the sender), with the vault open, from the person's own click on Approve.
     ownerCheck: (_) async => true,
@@ -52,22 +57,28 @@ KmApprovals _approvals(AccountContext c) {
 
 /// The requests to show: open ones under 15 minutes old, newest first.
 Future<Object?> listApprovals(AccountContext c) async {
-  final pending = await _approvals(c).pending();
+  final approvals = _approvals(c);
+  final pending = await approvals.pending();
   return {
+    // An account with nothing to prove with sends none: its sign-in has to be a recent one, which the server checks
+    'needsProof': pending.isNotEmpty && await approvals.needsProof() == KmProofNeed.proof,
+    // Ages are by the server's time either way; a clock far off is said
+    'clockWrong': approvals.deviceClockWrong,
     'approvals': [
       for (final item in pending)
         {
-          'id': item.request.id,
-          'deviceName': item.request.deviceName,
-          'deviceKind': item.request.deviceKind,
-          'ip': item.request.ip,
-          // Computed here from the request's key; null when the server gave none
-          'phrase': item.phrase?.split(' '),
-          'agrees': item.serverPhraseAgrees,
+          'id': item.id,
+          // What the asking device calls itself, which it picks: left out when it says one of its words
+          'deviceName': item.deviceName,
+          'deviceKind': item.deviceKind,
+          'ip': item.ip,
+          // How often the words may still be wrong, and whether the request came back with another key
+          'triesLeft': item.triesLeft,
+          'keyChanged': item.keyChanged,
           'canApprove': item.canApprove,
           'ageSeconds': item.age.inSeconds,
-          'createdAt': item.request.createdAt.millisecondsSinceEpoch,
-          'expiresAt': item.request.expiresAt.millisecondsSinceEpoch,
+          'createdAt': item.createdAt.millisecondsSinceEpoch,
+          'expiresAt': item.expiresAt.millisecondsSinceEpoch,
         },
     ],
   };
@@ -75,16 +86,34 @@ Future<Object?> listApprovals(AccountContext c) async {
 
 Future<KmPendingApproval> _find(KmApprovals approvals, String id) async {
   for (final item in await approvals.pending()) {
-    if (item.request.id == id) return item;
+    if (item.id == id) return item;
   }
   throw const CoreFailure(CoreFailure.notFound, 'the request is over or answered');
 }
 
-/// Approves the request [id]: the root key sealed to its key, and nothing else sent. Refused before anything is sealed when the
-/// server's words aren't the ones computed here.
-Future<Object?> approveDevice(AccountContext c, String id) async {
-  final approvals = _approvals(c);
-  await approvals.approve(await _find(approvals, id), reason: 'browser');
+/// Approvals take turns, so two pages answering one request can't share a try.
+Future<void> _approving = Future<void>.value();
+
+/// Approves the request [id]: the root key sealed to its key. Refused before anything is sealed when [words] aren't the five
+/// computed here. [proof] makes the fresh proof, for a server that wants one: only once the words are right, so a wrong word
+/// opens no window and spends no proof.
+Future<Object?> approveDevice(AccountContext c, String id, List<String> words, {Future<KmFreshProof?> Function()? proof}) {
+  final next = _approving.then((_) async {
+    final approvals = _approvals(c);
+    final pending = await _find(approvals, id);
+    await approvals.approve(pending, reason: 'browser', words: words, proof: proof == null ? null : KmFreshProof.later(proof));
+    return const <String, Object?>{};
+  });
+  _approving = next.then<void>((_) {}, onError: (Object _) {});
+  return next;
+}
+
+/// Lets new devices ask to be approved, or stops them. Stopping is free. Letting them again takes a fresh proof where the account
+/// has something to prove with: the server refuses the change without one it wants.
+Future<Object?> setDeviceRequests(AccountContext c, bool allow, {Future<KmFreshProof?> Function()? proof}) async {
+  final fresh = allow ? await proof?.call() : null;
+  final wire = await fresh?.resolve();
+  await c.call('PATCH', '/account/profile', body: {'allowDeviceRequests': allow, 'proof': ?wire});
   return const <String, Object?>{};
 }
 

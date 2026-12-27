@@ -37,14 +37,32 @@ function Row(props: { label: string; children: string }) {
 }
 
 /** The form that changes a Send's options. Only what differs is sent: the core keeps the rest as the Send has it. */
-function EditSend(props: { send: SendDetail; onCancel: () => void; onSaved: () => void }) {
+function EditSend(props: {
+  send: SendDetail
+  onCancel: () => void
+  onSaved: (linkChanged: boolean) => void
+}) {
   const { send } = props
   const [name, setName] = useState(send.name ?? '')
   const [text, setText] = useState(send.text ?? '')
   const [draft, setDraft] = useState<OptionsDraft>(() => draftOf(send))
   const [error, setError] = useState<string | undefined>()
   const [busy, setBusy] = useState(false)
+  const [current, setCurrent] = useState('')
+  const [protects, setProtects] = useState<boolean | undefined>()
   const isText = send.kind === 'text'
+  const typed = draft.password !== ''
+
+  // Asked once a password is typed: what the form says of it depends on the server
+  useEffect(() => {
+    if (!typed || protects !== undefined) return
+    ask('sendPasswordProtects').then(
+      (result) => {
+        if (result.ok) setProtects(result.value)
+      },
+      () => undefined,
+    )
+  }, [typed])
 
   const save = async () => {
     const patch = sendPatch(send, { name, text: isText ? text : undefined }, draft, Date.now())
@@ -52,16 +70,21 @@ function EditSend(props: { send: SendDetail; onCancel: () => void; onSaved: () =
       setError(t('sends_errorMaxAccessFrom', Math.max(1, send.accessCount)))
       return
     }
+    if (send.sealed === true && current !== '') patch.currentPassword = current
+    if (patch.newPassword !== undefined && protects === false)
+      patch.acceptDownloadOnlyPassword = true
     setBusy(true)
     setError(undefined)
     try {
       const result = await ask('sendUpdate', { id: send.id, patch })
       if (!result.ok) {
+        // The refusal is the warning: the next press takes it
+        if (result.reason === 'downloadOnlyPassword') setProtects(false)
         setError(sendProblemText(result))
         setBusy(false)
         return
       }
-      props.onSaved()
+      props.onSaved(result.value.linkChanged)
     } catch (failure) {
       setError(errorMessage(failure))
       setBusy(false)
@@ -92,12 +115,28 @@ function EditSend(props: { send: SendDetail; onCancel: () => void; onSaved: () =
                 value={name}
                 onInput={setName}
               />
-              <TextField label={t('sends_text')} value={text} multiline onInput={setText} />
+              <TextField
+                label={t('sends_text')}
+                hint={send.sealed === true ? t('sends_textKept') : undefined}
+                value={text}
+                multiline
+                onInput={setText}
+              />
             </>
           ) : (
             <Notice>{t('sends_editFileNote')}</Notice>
           )}
-          <SendOptionsFields draft={draft} onChange={setDraft} was={send} />
+          {send.sealed === true && (
+            <TextField
+              label={t('sends_passwordCurrent')}
+              hint={t('sends_passwordCurrentHint')}
+              type="password"
+              autocomplete="off"
+              value={current}
+              onInput={setCurrent}
+            />
+          )}
+          <SendOptionsFields draft={draft} onChange={setDraft} was={send} protects={protects} />
         </div>
         <div class="foot-bar">
           <Button tall onClick={props.onCancel}>
@@ -157,10 +196,10 @@ export function SendPage(props: { id: string; vault: Vault; onBack: () => void }
       <EditSend
         send={send}
         onCancel={() => setEditing(false)}
-        onSaved={() =>
+        onSaved={(linkChanged) =>
           void (async () => {
             setEditing(false)
-            say(t('sends_saved'))
+            say(t(linkChanged ? 'sends_linkChanged' : 'sends_saved'))
             await loaded.reload()
           })()
         }
@@ -275,6 +314,7 @@ export function SendPage(props: { id: string; vault: Vault; onBack: () => void }
                 <Row label={t('sends_password')}>{t('sends_detailPassword')}</Row>
               )}
             </Group>
+            {send.sealed === true && <p class="muted">{t('sends_sealedNote')}</p>}
             {send.status === 'waitingForFile' && (
               <Notice kind="warn">{t('sends_waitingNote')}</Notice>
             )}

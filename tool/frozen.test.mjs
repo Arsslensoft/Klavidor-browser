@@ -41,7 +41,11 @@ const stored = {
   'core/lib/src/js/device_keys.dart': [`${old}-device-keys`],
   'core/lib/src/js/file_blobs.dart': [`${old}-item-files`],
   'core/lib/src/kemlock_pins.dart': [`backmycodes_${old}_pins`],
-  'core/lib/src/spaces_service.dart': [`${old}_spaces_older`, `${old}_space_drops`],
+  // These two gained the prefix: without it no new worker read them back, so nothing kept under the old names could be lost
+  'core/lib/src/spaces_service.dart': [
+    `backmycodes_${old}_spaces_older`,
+    `backmycodes_${old}_space_drops`,
+  ],
 }
 
 describe('the frozen names', () => {

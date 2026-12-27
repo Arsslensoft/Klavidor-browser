@@ -281,7 +281,7 @@ describe('importing', () => {
       kind: 'transferExport',
       format: 'encrypted',
       password: 'correct horse',
-      exportPassword: 'transfer pw',
+      exportPassword: 'transfer password',
     })
     await h.ok({ kind: 'removeVault' })
     h.done()
@@ -300,7 +300,7 @@ describe('importing', () => {
     const preview = await ask<TransferPreview>({
       kind: 'transferPreview',
       token: first.token,
-      password: 'transfer pw',
+      password: 'transfer password',
     })
 
     expect(preview.held.logins).toBeGreaterThan(0)

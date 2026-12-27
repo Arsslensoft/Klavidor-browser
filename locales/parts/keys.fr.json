@@ -86,6 +86,8 @@
   "keys_onCard": "La moitié privée de cette clé est sur une clé de sécurité, pas dans le coffre. Elle ne peut être ni affichée, ni copiée, ni enregistrée ici.",
   "keys_inSpace": "Cette clé appartient à un espace partagé : elle n’est donc pas enregistrée dans un fichier ici.",
   "keys_exportBody": "Choisissez une phrase secrète pour protéger le fichier. Elle sera demandée à chaque ouverture de la clé.",
+  "keys_exportRule": "Au moins 12 caractères, et difficile à deviner.",
+  "keys_error_weakPassphrase": "Cette phrase secrète est trop facile à deviner.",
   "keys_exportPassphrase": "Phrase secrète",
   "keys_exportAgain": "La phrase secrète, encore une fois",
   "keys_exportMismatch": "Les deux phrases secrètes diffèrent.",

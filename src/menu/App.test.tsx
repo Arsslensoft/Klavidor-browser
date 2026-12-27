@@ -376,29 +376,11 @@ describe('the look-alike guard', () => {
   })
 })
 
-describe('a locked vault', () => {
-  it('does not call a password wrong that the background never looked at', async () => {
-    handlers.menu = () =>
-      view({ state: { exists: true, unlocked: false, wrongPasswords: 0, fileSync: 'readOnly' } })
-    const answer = sendMessage.getMockImplementation() as (request: {
-      kind: string
-    }) => Promise<unknown>
-    sendMessage.mockImplementation(async (request: { kind: string }) =>
-      request.kind === 'unlock' ? { ok: false, error: 'refused' } : answer(request),
-    )
-    mount()
-    await vi.waitFor(() => expect(shown()).toContain(en.menu_locked_title))
-    const field = document.querySelector<HTMLInputElement>('input[type=password]')!
-    field.value = 'correct horse'
-    field.dispatchEvent(new Event('input', { bubbles: true }))
-    await vi.waitFor(() => expect(button(en.menu_unlock).disabled).toBe(false))
-    document
-      .querySelector('form')!
-      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
-    await vi.waitFor(() => expect(shown()).toContain(en.menu_reopen))
-    expect(shown()).not.toContain(en.menu_wrong)
-  })
+/** A vault that is locked, as the menu reads it. */
+const locked = () =>
+  view({ state: { exists: true, unlocked: false, wrongPasswords: 0, fileSync: 'readOnly' } })
 
+describe('a locked vault', () => {
   it('closes a save prompt once its offer is no longer kept', async () => {
     handlers.pendingSave = (): PendingSave => ({
       site: 'a.example',
@@ -409,47 +391,22 @@ describe('a locked vault', () => {
     await vi.waitFor(() => expect(channel.close).toHaveBeenCalledWith(false))
   })
 
-  it('asks for the password in the menu, then lists', async () => {
-    let unlocked = false
-    handlers.menu = () =>
-      unlocked
-        ? view({
-            match: { site: 'orbit-cloud.com', logins: ['l1'], codes: [] },
-            logins: [login('l1', 'Orbit Cloud', 'alice')],
-          })
-        : view({
-            state: { exists: true, unlocked: false, wrongPasswords: 0, fileSync: 'readOnly' },
-          })
-    handlers.unlock = (args) => {
-      unlocked = args.password === 'correct horse'
-      return { ok: unlocked, wrongPasswords: unlocked ? 0 : 1 }
-    }
-    mount()
-    await vi.waitFor(() => expect(shown()).toContain(en.menu_locked_title))
-    const field = document.querySelector<HTMLInputElement>('input[type=password]')!
-    const submit = async (password: string) => {
-      field.value = password
-      field.dispatchEvent(new Event('input', { bubbles: true }))
-      await vi.waitFor(() => expect(button(en.menu_unlock).disabled).toBe(false))
-      document
-        .querySelector('form')!
-        .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
-    }
-    await submit('wrong')
-    await vi.waitFor(() => expect(shown()).toContain(en.menu_wrong))
-    await submit('correct horse')
-    await vi.waitFor(() => expect(rows()).toHaveLength(1))
-    expect(sent('unlock').map((m) => (m as unknown as { password: string }).password)).toEqual([
-      'wrong',
-      'correct horse',
-    ])
-  })
-
   it('points to setup when there is no vault', async () => {
     handlers.menu = () =>
       view({ state: { exists: false, unlocked: false, wrongPasswords: 0, fileSync: 'readOnly' } })
     mount()
     await vi.waitFor(() => expect(shown()).toContain(en.menu_no_vault))
+  })
+
+  it('asks for no password in the page in a menu the person opened either', async () => {
+    handlers.menu = locked
+    handlers.openUnlock = () => undefined
+    mount()
+    await vi.waitFor(() => expect(shown()).toContain(en.menu_unlock_open))
+    expect(document.querySelector('input')).toBeNull()
+    button(en.menu_unlock_open).click()
+    await vi.waitFor(() => expect(sent('openUnlock')).toHaveLength(1))
+    expect(sent('unlock')).toEqual([])
   })
 })
 
@@ -642,9 +599,6 @@ describe('a menu that opened by itself', () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(rows()[0]))
   })
 
-  const locked = () =>
-    view({ state: { exists: true, unlocked: false, wrongPasswords: 0, fileSync: 'readOnly' } })
-
   it('asks for no password in the page while the vault is locked, and keeps the look-alike guard unfocused (KB-5)', async () => {
     handlers.menu = locked
     beginPassive()
@@ -687,14 +641,6 @@ describe('a menu that opened by itself', () => {
     await vi.waitFor(() => expect(channel.close).toHaveBeenCalledWith(false))
     expect(sent('unlock')).toEqual([])
   })
-
-  it('focuses the password field of a locked vault once the person has clicked in', async () => {
-    handlers.menu = () =>
-      view({ state: { exists: true, unlocked: false, wrongPasswords: 0, fileSync: 'readOnly' } })
-    mount()
-    await vi.waitFor(() => expect(document.querySelector('input')).not.toBeNull())
-    await vi.waitFor(() => expect(document.activeElement).toBe(document.querySelector('input')))
-  })
 })
 
 describe('choosing a passkey', () => {
@@ -731,5 +677,44 @@ describe('in a browser that can’t tell whether the menu is covered', () => {
     button(en.menu_elsewhere_open).click()
     await vi.waitFor(() => expect(sent('openUnlock')).toHaveLength(1))
     expect(sent('fill')).toEqual([])
+  })
+})
+
+describe('a fill the person confirms', () => {
+  const tenant = (secure: boolean) =>
+    view({
+      match: { site: 'okta.com', logins: ['l1'], codes: [] },
+      page: { host: 'evil.okta.com', secure },
+      logins: [login('l1', 'Orbit Cloud', 'alice')],
+    })
+
+  it('shows the frame’s own host, and that an http page is not secure, before anything is filled', async () => {
+    handlers.menu = () => tenant(false)
+    handlers.fill = () => undefined
+    mount()
+    await vi.waitFor(() => expect(rows()).toHaveLength(1))
+    rows()[0].click()
+    await vi.waitFor(() => expect(shown()).toContain('evil.okta.com'))
+    expect(shown()).toContain(en.menu_confirm_insecure)
+    expect(sent('fill')).toEqual([])
+    button(en.menu_fill).click()
+    await vi.waitFor(() => expect(sent('fill')).toHaveLength(1))
+    expect(sent('fill')[0]).toMatchObject({ loginId: 'l1', picked: true })
+  })
+
+  // An http page is what makes a matching login wait for the person: on https it is filled at once
+  it('sends the address it showed with the confirmed fill', async () => {
+    handlers.menu = () => ({
+      ...tenant(false),
+      page: { host: 'evil.okta.com', origin: 'http://evil.okta.com', secure: false },
+    })
+    handlers.fill = () => undefined
+    mount()
+    await vi.waitFor(() => expect(rows()).toHaveLength(1))
+    rows()[0].click()
+    await vi.waitFor(() => expect(shown()).toContain('evil.okta.com'))
+    button(en.menu_fill).click()
+    await vi.waitFor(() => expect(sent('fill')).toHaveLength(1))
+    expect(sent('fill')[0]).toMatchObject({ shownOrigin: 'http://evil.okta.com' })
   })
 })

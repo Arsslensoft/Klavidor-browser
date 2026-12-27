@@ -751,3 +751,44 @@ describe('the top bar’s New item menu', () => {
     expect(menu(root)).toBeNull()
   })
 })
+
+describe('a new address the server names', () => {
+  const change = {
+    key: 'k1',
+    oldHome: 'https://old.example',
+    newHome: 'https://new.example',
+    added: ['https://new.example'],
+  }
+
+  it('is said on Home, and taken only after the person agreed on the sync card', async () => {
+    background.reset({
+      ...unlockedHandlers({}),
+      syncStatus: () => syncStatus({ place: 'kemlock', homeChange: change }),
+      answerHomeChange: () => syncStatus({ place: 'kemlock' }),
+    })
+    const root = await openPopup()
+    expect(root.textContent).toContain('Nothing is sent there until you agree.')
+    expect(background.of('answerHomeChange')).toEqual([])
+    await click(button(root, message('en', 'popup_removalsReview')))
+    expect(root.textContent).toContain('https://new.example')
+    await click(button(root, message('en', 'popup_homeChangeAgree')))
+    expect(background.of('answerHomeChange')[0]?.args).toEqual({ key: 'k1', agree: true })
+  })
+
+  it('does not hide another problem, and says when an earlier change was missed', async () => {
+    background.reset({
+      ...unlockedHandlers({}),
+      syncStatus: () =>
+        syncStatus({
+          place: 'kemlock',
+          problem: 'sessionEnded',
+          homeChange: { ...change, unbrokenChain: false },
+        }),
+    })
+    const root = await openPopup()
+    expect(root.textContent).toContain('Nothing is sent there until you agree.')
+    expect(root.textContent).toContain(message('en', 'popup_signInAgain'))
+    await click(button(root, message('en', 'popup_removalsReview')))
+    expect(root.textContent).toContain(message('en', 'popup_homeChangeMissed'))
+  })
+})

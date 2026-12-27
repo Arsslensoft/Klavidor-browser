@@ -54,6 +54,7 @@ import 'package:kemlock_core/vault/vault_export.dart';
 
 import 'account/kit_pieces.dart';
 import 'failure.dart';
+import 'new_password.dart';
 import 'qr.dart';
 import 'vault_service.dart';
 
@@ -69,9 +70,6 @@ const maxMappedColumn = 4096;
 
 /// The most skipped items a preview lists by name.
 const _skipListSize = 50;
-
-/// An export password's least length, as the app asks.
-const minExportPassword = 8;
 
 /// The most plain bytes of files an export that includes them holds: its archive goes to the page as base64 in one message, and
 /// what a page may read back as an import is `maxImportFile`, so an export made here opens here.
@@ -1031,7 +1029,7 @@ class TransferService {
     switch (format) {
       case 'encrypted':
         final password = options['exportPassword'];
-        if (password is! String || password.length < minExportPassword) throw const CoreFailure('exportTooShort');
+        if (password is! String || !strongEnough(vault, password)) throw const CoreFailure('exportTooShort');
         final json = await exportVault(
           lists.accounts,
           lists.backupServices,
@@ -1175,10 +1173,9 @@ class TransferService {
     final zip = await buildExportArchive(
       exportJson: json,
       files: sealedArchiveFiles(unique, (id) async {
-        final held = await _files.readSealed(vaultId, id);
-        if (held != null) return held;
         final file = unique.firstWhere((candidate) => candidate.id == id);
-        return sealedFile?.call(owners[id]!, file);
+        // Read as the item's files are read, which knows a space's file from another of the same id
+        return sealedFile == null ? _files.readSealed(vaultId, id) : sealedFile!(owners[id]!, file);
       }),
       missing: missing,
     );
@@ -1206,7 +1203,7 @@ class TransferService {
         ];
       case 'kemlock':
         final password = options['transferPassword'];
-        if (password is! String || password.length < minExportPassword) throw const CoreFailure('exportTooShort');
+        if (password is! String || !strongEnough(vault, password)) throw const CoreFailure('exportTooShort');
         contents = await exportVaultQr(lists.accounts, lists.backupServices, password);
       case 'kemlockPlain':
         contents = exportVaultQrPlaintext(lists.accounts, lists.backupServices);

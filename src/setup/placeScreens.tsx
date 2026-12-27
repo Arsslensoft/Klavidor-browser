@@ -1,11 +1,12 @@
 // Where the browser syncs: the place, its address, the access to that address, and the sign-in.
 import { useState } from 'preact/hooks'
-import type { SignInStep, SyncPlace } from '../shared/api'
+import type { KeyMark, SignInStep, SyncPlace } from '../shared/api'
 import { detect } from '../shared/capabilities'
 import { parseAddress } from './address'
 import type { FlowState } from './flow'
 import { t } from './i18n'
 import { Glyph, type GlyphName } from './icons'
+import { SecretKeyField } from './secretKeyField'
 import { ask } from './send'
 import {
   Actions,
@@ -148,14 +149,16 @@ export function AccessScreen({ state, dispatch }: Props) {
         dispatch({ type: 'accessRefused' })
         return
       }
+      let unsettled = false
       if (place !== 'webdav') {
         const checked = await ask('checkServer', { server: state.address })
         if (!checked.ok) {
           dispatch({ type: 'failed', problem: checked.problem })
           return
         }
+        unsettled = checked.unsettled === true
       }
-      dispatch({ type: 'accessGranted' })
+      dispatch({ type: 'accessGranted', ...(unsettled ? { unsettled } : {}) })
     })
   }
 
@@ -235,12 +238,88 @@ function wayFailure(way: Way, step: Extract<SignInStep, { step: 'error' }>): str
   }
 }
 
+interface ServedKeys {
+  account: string
+  known: KeyMark
+  served: KeyMark
+}
+
+/** What a sign-in stopped by older keys says of them: what this browser has seen, and what the server answered. */
+function servedKeys(message: string | undefined): ServedKeys | null {
+  try {
+    const said = JSON.parse(message ?? '') as ServedKeys
+    return typeof said.account === 'string' &&
+      typeof said.known.keyVersion === 'number' &&
+      typeof said.served.keyVersion === 'number' &&
+      typeof said.served.fingerprint === 'string'
+      ? said
+      : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The server went back to older keys: nothing was read or changed, and only the person can go on with them, asked twice.
+ */
+function WentBack(props: {
+  keys: ServedKeys | null
+  busy: boolean
+  onGoOn: (keys: ServedKeys) => void
+}) {
+  const [sure, setSure] = useState(false)
+  const keys = props.keys
+  return (
+    <Alert>
+      <p>
+        <strong>{t('setup_keys_back_title')}</strong>
+      </p>
+      {keys === null ? null : (
+        <p>
+          {keys.served.keyVersion === 0
+            ? t('setup_keys_back_none')
+            : keys.served.keyVersion === keys.known.keyVersion
+              ? t('setup_keys_back_other')
+              : t('setup_keys_back', keys.served.keyVersion, keys.known.keyVersion)}
+        </p>
+      )}
+      <p>{t(sure ? 'setup_keys_back_sure' : 'setup_keys_back_advice')}</p>
+      {keys === null ? null : (
+        <details>
+          <summary>{t('setup_keys_back_details')}</summary>
+          <p>{t('setup_keys_back_seen', keys.known.keyVersion)}</p>
+          <p class="mono">{keys.known.fingerprint}</p>
+          {keys.served.keyVersion === 0 ? null : (
+            <>
+              <p>{t('setup_keys_back_now', keys.served.keyVersion)}</p>
+              <p class="mono">{keys.served.fingerprint}</p>
+            </>
+          )}
+        </details>
+      )}
+      {keys === null ? null : (
+        <div class="inline-actions">
+          <button
+            type="button"
+            class="secondary small"
+            disabled={props.busy}
+            onClick={() => (sure ? props.onGoOn(keys) : setSure(true))}
+          >
+            {t(sure ? 'setup_keys_back_yes' : 'setup_keys_back_go')}
+          </button>
+        </div>
+      )}
+    </Alert>
+  )
+}
+
 /** The sign-in: email and master password, or a WebDAV folder's username, password and passphrase. */
 export function FormScreen({ state, dispatch }: Props) {
   const place = state.place ?? 'kemlock'
   const [email, setEmail] = useState(state.current?.account ?? '')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [secretKey, setSecretKey] = useState('')
   const [passphrase, setPassphrase] = useState('')
   const [busy, run] = useBusy(dispatch)
   const [way, setWay] = useState<Way | null>(null)
@@ -249,6 +328,18 @@ export function FormScreen({ state, dispatch }: Props) {
   const changed = state.error?.problem === 'serverIdentity'
   const [accepting, setAccepting] = useState(false)
   const [accepted, setAccepted] = useState(false)
+  // The server answered with older keys than this browser has seen
+  const wentBack = state.error?.problem === 'keysWentBack'
+  const [wentOn, setWentOn] = useState(false)
+  const goOn = (keys: ServedKeys) =>
+    void run(async () => {
+      await ask('acceptServedKeys', {
+        account: keys.account,
+        fingerprint: keys.served.fingerprint,
+      })
+      setWentOn(true)
+      dispatch({ type: 'cleared' })
+    })
   const accept = () =>
     void run(async () => {
       await ask('forgetServerIdentity', { server: state.address })
@@ -265,10 +356,11 @@ export function FormScreen({ state, dispatch }: Props) {
     if (busy || !ready) return
     setWay(null)
     setAccepted(false)
+    setWentOn(false)
     void run(async () => {
       let step: SignInStep
       if (place === 'kemlock')
-        step = await ask('signInKemlock', { server: state.address, email, password })
+        step = await ask('signInKemlock', { server: state.address, email, password, ...keyArg() })
       else {
         step = await ask('signInWebdav', { folder: state.address, username, password })
         // The folder's sync passphrase was typed with the rest: answer its step with it
@@ -280,6 +372,9 @@ export function FormScreen({ state, dispatch }: Props) {
       dispatch({ type: 'step', step })
     })
   }
+
+  // Sent only when one was typed
+  const keyArg = () => (secretKey.trim() === '' ? {} : { secretKey: secretKey.trim() })
 
   // The browser's sign-in window is what SSO and a passkey go through; Safari has none (docs/plans/add-safari.md)
   const windowWays = detect().identity
@@ -294,6 +389,7 @@ export function FormScreen({ state, dispatch }: Props) {
       const step = await ask(ways[kind].request, {
         server: state.address,
         ...(address === '' ? {} : { email: address }),
+        ...keyArg(),
       })
       setPassword('')
       const said = step.step === 'error' ? wayFailure(kind, step) : null
@@ -306,7 +402,7 @@ export function FormScreen({ state, dispatch }: Props) {
     <Frame
       title={t(`setup_form_title_${place}`)}
       lead={t(`setup_form_lead_${place}`)}
-      error={changed ? null : state.error}
+      error={changed || wentBack ? null : state.error}
       hint={
         state.error?.problem === 'network' && place === 'kemlock'
           ? t('setup_certificate_hint')
@@ -330,6 +426,11 @@ export function FormScreen({ state, dispatch }: Props) {
         </Alert>
       ) : null}
       {accepted ? <Status>{t('setup_identity_accepted')}</Status> : null}
+      {state.unsettled === true ? <Alert tone="warn">{t('setup_form_unsettled')}</Alert> : null}
+      {wentBack ? (
+        <WentBack keys={servedKeys(state.error?.message)} busy={busy} onGoOn={goOn} />
+      ) : null}
+      {wentOn ? <Status>{t('setup_keys_back_done')}</Status> : null}
       <form onSubmit={submit} noValidate>
         {webdav ? (
           <Field
@@ -361,6 +462,14 @@ export function FormScreen({ state, dispatch }: Props) {
           disabled={busy}
           required
         />
+        {webdav ? null : (
+          <SecretKeyField
+            value={secretKey}
+            onInput={setSecretKey}
+            hint={t('setup_secretKey_optional')}
+            disabled={busy}
+          />
+        )}
         {webdav ? (
           <PasswordField
             label={t('setup_form_passphrase')}

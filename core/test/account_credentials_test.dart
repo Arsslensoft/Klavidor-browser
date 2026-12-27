@@ -10,6 +10,9 @@ import 'package:kemlock_core/crypto/account/argon2id.dart';
 import 'package:kemlock_core/crypto/account/encoding.dart';
 import 'package:kemlock_core/crypto/account/keys.dart';
 import 'package:kemlock_core/crypto/account/kx1.dart';
+import 'package:kemlock_core/crypto/account/prf_wrap.dart';
+import 'package:kemlock_core/crypto/account/secret_key.dart';
+import 'package:kemlock_core/crypto/account/secret_key_copy.dart';
 import 'package:kemlock_core/crypto/account/sig1.dart';
 import 'package:kemlock_core/crypto/account/sig2.dart';
 import 'package:kemlock_core/crypto/opaque/opaque2_client.dart' show opaque2ServerKeySigningInput;
@@ -23,11 +26,14 @@ import 'package:kemlock_core/features/sync/kemlock/km_signin.dart' show KmOpaque
 import 'package:kemlock_extension_core/src/account/account_context.dart';
 import 'package:kemlock_extension_core/src/account/breach.dart';
 import 'package:kemlock_extension_core/src/account/credentials.dart';
+import 'package:kemlock_extension_core/src/account/kit_service.dart';
 import 'package:kemlock_extension_core/src/account/two_step.dart';
 import 'package:kemlock_extension_core/src/account/webauthn.dart';
 import 'package:kemlock_extension_core/src/failure.dart';
 import 'package:kemlock_extension_core/src/platform.dart' show NewCredential, PasskeyCreator;
 import 'package:test/test.dart';
+
+import 'rotation_server_kit.dart' show RotationOpaque;
 
 final _server = Uri.parse('https://km.example');
 
@@ -36,7 +42,14 @@ http.Response _json(Object? body, [int status = 200]) =>
 
 Matcher _failure(String code) => throwsA(isA<CoreFailure>().having((e) => e.code, 'code', code));
 
-Future<AccountContext> _context(http.Client client, {KmPasskeyAsserter? passkeys}) async {
+Future<AccountContext> _context(
+  http.Client client, {
+  KmPasskeyAsserter? passkeys,
+  Uint8List? identity,
+  KmSecretKeyV2? secretKey,
+  Future<void> Function(String email)? noteAddress,
+  Future<void> Function(String email)? dropAwaitedAddress,
+}) async {
   final kx1 = await Kx1.generate();
   final sig1 = await Sig1.generate();
   final account = KmAccount(
@@ -55,7 +68,15 @@ Future<AccountContext> _context(http.Client client, {KmPasskeyAsserter? passkeys
     tokens: KmTokens(access: 'access', refresh: 'refresh', accessExpiresAt: later, refreshExpiresAt: later),
   );
   final connection = KmConnection(api: KmApi(client), server: _server, session: session, save: (_) async {});
-  return AccountContext(connection: connection, account: account, passkeys: passkeys);
+  return AccountContext(
+    connection: connection,
+    account: account,
+    passkeys: passkeys,
+    pinnedOpaque2ServerKey: identity,
+    secretKey: secretKey,
+    noteAddress: noteAddress,
+    dropAwaitedAddress: dropAwaitedAddress,
+  );
 }
 
 /// A client that answers by `METHOD path` and remembers the bodies it was sent.
@@ -73,24 +94,280 @@ class _Routes {
 
 /// A creator that makes an attestation (and no PRF output), and counts the times it is asked.
 class _MakingCreator implements PasskeyCreator {
+  _MakingCreator({this.output});
+
+  /// The PRF output the authenticator gives, when it has one.
+  final Uint8List? output;
   int asked = 0;
+  bool? askedPrf;
 
   @override
-  Future<NewCredential?> create(Map<String, Object?> options, Uri server, {required bool prf}) async {
+  Future<NewCredential?> create(Map<String, Object?> options, Uri server, {required bool prf, Map<String, Object?>? connector}) async {
     asked += 1;
+    askedPrf = prf;
+    final given = output;
     return (
       credential: <String, Object?>{
         'id': 'cred-1',
         'rawId': 'AAEC',
         'type': 'public-key',
         'response': {'attestationObject': 'YXR0', 'clientDataJSON': 'Y2xp'},
+        if (given != null)
+          'clientExtensionResults': {
+            'prf': {
+              'enabled': true,
+              'results': {'first': b64urlEncode(given)},
+            },
+          },
       },
-      prfOutput: null,
+      prfOutput: given == null ? null : Uint8List.fromList(given),
     );
   }
 }
 
 void main() {
+  test('a confirmed change of address is noted for the Secret Key, another account’s link is not', () async {
+    final server = _Routes();
+    final noted = <String>[];
+    final c = await _context(server.client, noteAddress: (email) async => noted.add(email));
+    server.routes['GET /kem/v1/account/profile'] = (_) =>
+        _json({'email': 'ada@example.com', 'pendingEmail': 'ada@new.example.com', 'secretKeyVersion': 2});
+    var answered = 'bob@example.com';
+    server.routes['POST /kem/v1/account/email/confirm'] = (_) => _json({'email': answered});
+
+    await confirmEmailChange(c, 'a-token-of-theirs');
+    expect(noted, isEmpty);
+    answered = 'ada@new.example.com';
+    await confirmEmailChange(c, 'a-token-of-mine');
+    expect(noted, ['ada@new.example.com']);
+  });
+
+  test('a change of address that is given up drops what was noted for it', () async {
+    final server = _Routes();
+    final dropped = <String>[];
+    final c = await _context(server.client, dropAwaitedAddress: (email) async => dropped.add(email));
+    server.routes['GET /kem/v1/account/profile'] = (_) => _json({'email': 'ada@example.com', 'pendingEmail': 'ada@new.example.com'});
+    server.routes['DELETE /kem/v1/account/email'] = (_) => _json({});
+
+    await cancelEmailChange(c);
+    expect(dropped, ['ada@new.example.com']);
+  });
+
+  test('a Secret Key is never written over another one, only over a copy that doesn’t open', () async {
+    final server = _Routes();
+    final c = await _context(server.client);
+    final key = KmSecretKeyV2.generate();
+    Future<String> sealed(KmSecretKeyV2 of) async => b64urlEncode(
+      await sealSecretKey(
+        rootKey: c.account.rootKey,
+        accountId: uuidBytes(c.account.accountId),
+        keyVersion: c.account.keyVersion,
+        secretKey: of,
+      ),
+    );
+    var copy = await sealed(KmSecretKeyV2.generate());
+    server.routes['GET /kem/v1/config'] = (_) => _json({
+      'server': 'kemlock-server',
+      'apiVersions': ['v1'],
+      'serverId': newUuid(),
+      'domain': 'km.example',
+      'version': '1.0.0',
+      'features': ['secret-key'],
+      'setup': 'complete',
+    });
+    server.routes['GET /kem/v1/account/keys'] = (_) => _json({'sealedSecretKey': copy});
+    server.routes['PUT /kem/v1/account/secret-key'] = (_) => _json({});
+    server.routes['GET /kem/v1/account/profile'] = (_) =>
+        _json({'email': 'ada@example.com', 'authProtocolVersion': 1, 'secretKeyVersion': 2});
+
+    await expectLater(saveSecretKeyCopy(c, key), _failure('otherSecretKey'));
+    await expectLater(addSecretKey(c, password: 'a long enough password', secretKey: key), _failure('otherSecretKey'));
+    copy = await sealed(key);
+    await saveSecretKeyCopy(c, key);
+    expect(server.bodies['PUT /kem/v1/account/secret-key'], isNull);
+    copy = b64urlEncode(Uint8List(sealedSecretKeyLength));
+    expect(await secretKeyCopy(c), isNull);
+    await saveSecretKeyCopy(c, key, proof: '123456');
+    expect((server.bodies['PUT /kem/v1/account/secret-key']! as Map<String, Object?>)['proof'], '123456');
+  });
+
+  test('a write counts as refused only where the server refused the request itself', () {
+    Object of(KmProblem problem, int status, {String? slug, bool password = false}) => accountWriteFailure(
+      KmError(problem, status: status, slug: slug),
+      'passwordUnconfirmed',
+      password: password,
+    );
+    String? code(Object failure) => failure is CoreFailure ? failure.code : null;
+
+    // No answer, a server error, and a session or proof a second sending of the request no longer has
+    expect(code(of(KmProblem.network, 0)), 'passwordUnconfirmed');
+    expect(code(of(KmProblem.server, 504)), 'passwordUnconfirmed');
+    expect(code(of(KmProblem.auth, 401, slug: 'invalid-dpop-proof', password: true)), 'passwordUnconfirmed');
+    expect(code(of(KmProblem.sessionEnded, 401, password: true)), 'passwordUnconfirmed');
+    expect(code(accountWriteFailure(const CoreFailure(CoreFailure.failed, 'an answer'), 'emailUnconfirmed')), 'emailUnconfirmed');
+
+    expect(code(of(KmProblem.auth, 401, password: true)), 'wrongPassword');
+    expect(code(of(KmProblem.server, 409)), 'conflict');
+  });
+
+  test('a kit whose keeping got no answer is looked up, and no kit is called void until the server names one', () async {
+    final server = _Routes();
+    final c = await _context(server.client);
+    final kit = await makeKitFor(c);
+    String? held;
+    var lands = false;
+    server.routes['GET /kem/v1/account/recovery-kit'] = (_) => held == null
+        ? http.Response('{}', 404, headers: {'content-type': 'application/json'})
+        : _json({'kitId': held, 'threshold': 2, 'shares': 3, 'keyVersion': 1, 'current': true});
+    server.routes['POST /kem/v1/account/recovery-kit'] = (_) {
+      if (lands) held = kit.kitId;
+      throw http.ClientException('the answer was lost');
+    };
+
+    await expectLater(keepKit(c, kit, typed: kit.pieces.first), _failure('kitUnconfirmed'));
+    lands = true;
+    expect(((await keepKit(c, kit, typed: kit.pieces.first))! as Map<String, Object?>)['kitId'], kit.kitId);
+  });
+
+  test('a copy of the Secret Key whose writing got no answer is read back', () async {
+    final server = _Routes();
+    final c = await _context(server.client);
+    final key = KmSecretKeyV2.generate();
+    server.routes['GET /kem/v1/config'] = (_) => _json({
+      'server': 'kemlock-server',
+      'apiVersions': ['v1'],
+      'serverId': newUuid(),
+      'domain': 'km.example',
+      'version': '1.0.0',
+      'features': ['secret-key'],
+      'setup': 'complete',
+    });
+    String? copy;
+    var lands = false;
+    var sent = 0;
+    server.routes['GET /kem/v1/account/keys'] = (_) => _json({'sealedSecretKey': ?copy});
+    server.routes['PUT /kem/v1/account/secret-key'] = (request) {
+      sent += 1;
+      if (lands) copy = (jsonDecode(request.body) as Map<String, Object?>)['sealedSecretKey']! as String;
+      return http.Response('{"type":"urn:kemlock:problem:invalid-dpop-proof"}', 401, headers: {'content-type': 'application/json'});
+    };
+
+    await expectLater(saveSecretKeyCopy(c, key), _failure('secretKeyUnconfirmed'));
+    expect(sent, 1, reason: 'not sent again');
+    lands = true;
+    await saveSecretKeyCopy(c, key);
+    expect(sent, 2);
+  });
+
+  http.Response movedOn() =>
+      http.Response('{"type":"urn:kemlock:problem:account-changed"}', 409, headers: {'content-type': 'application/json'});
+
+  test('a conflict answering a write of the Secret Key copy is settled by reading the copy', () async {
+    final server = _Routes();
+    final c = await _context(server.client);
+    final key = KmSecretKeyV2.generate();
+    server.routes['GET /kem/v1/config'] = (_) => _json({
+      'server': 'kemlock-server',
+      'apiVersions': ['v1'],
+      'serverId': newUuid(),
+      'domain': 'km.example',
+      'version': '1.0.0',
+      'features': ['secret-key'],
+      'setup': 'complete',
+    });
+    String? copy;
+    var lands = false;
+    var readable = true;
+    var written = false;
+    server.routes['GET /kem/v1/account/keys'] = (_) => written && !readable ? http.Response('{}', 500) : _json({'sealedSecretKey': ?copy});
+    server.routes['PUT /kem/v1/account/secret-key'] = (request) {
+      written = true;
+      if (lands) copy = (jsonDecode(request.body) as Map<String, Object?>)['sealedSecretKey']! as String;
+      return movedOn();
+    };
+
+    await expectLater(saveSecretKeyCopy(c, key), _failure('accountChanged'));
+    // The copy reads before the write, and no longer after it
+    written = false;
+    readable = false;
+    await expectLater(saveSecretKeyCopy(c, key), _failure('secretKeyUnconfirmed'));
+    written = false;
+    readable = true;
+    lands = true;
+    await saveSecretKeyCopy(c, key);
+  });
+
+  test('a conflict answering a password change is settled by reading the account’s keys', () async {
+    final server = _Routes();
+    final c = await _context(server.client);
+    server.routes['GET /kem/v1/account/profile'] = (_) =>
+        _json({'email': 'ada@example.com', 'authProtocolVersion': 1, 'secretKeyVersion': 0, 'hasPassword': true});
+    server.routes['POST /kem/v1/auth/prelogin'] = (_) => _json({
+      'authProtocolVersion': 1,
+      'kdf': {'memoryKib': 65536, 'iterations': 3, 'parallelism': 4, 'salt': b64urlEncode(Uint8List(16))},
+    });
+    server.routes['POST /kem/v1/auth/opaque/start'] = (request) {
+      final sent = b64urlDecode((jsonDecode(request.body) as Map<String, Object?>)['request']! as String);
+      return _json({'response': b64urlEncode(RotationOpaque.response(sent)), 'loginState': 'LS'});
+    };
+    server.routes['POST /kem/v1/account/credentials/start'] = (_) => _json({'response': b64urlEncode(Uint8List(32)), 'ticket': 'T'});
+    String? wrapped;
+    var lands = false;
+    var readable = true;
+    server.routes['GET /kem/v1/account/keys'] = (_) => readable ? _json({'wrappedRootKey': ?wrapped}) : http.Response('{}', 500);
+    server.routes['PUT /kem/v1/account/password'] = (request) {
+      if (lands) wrapped = (jsonDecode(request.body) as Map<String, Object?>)['wrappedRootKey']! as String;
+      return movedOn();
+    };
+    Future<Object?> change() => changePassword(c, current: 'the old password 12', next: 'the next password 12', opaque: RotationOpaque());
+
+    await expectLater(change(), _failure('accountChanged'));
+    readable = false;
+    await expectLater(change(), _failure('passwordUnconfirmed'));
+    readable = true;
+    lands = true;
+    expect(await change(), {'signedOutOthers': true});
+  });
+
+  test('a conflict answering the keeping of a kit is settled by its record', () async {
+    final server = _Routes();
+    final c = await _context(server.client);
+    final kit = await makeKitFor(c);
+    String? held;
+    var lands = false;
+    server.routes['GET /kem/v1/account/recovery-kit'] = (_) => held == null
+        ? http.Response('{}', 404, headers: {'content-type': 'application/json'})
+        : _json({'kitId': held, 'threshold': 2, 'shares': 3, 'keyVersion': 1, 'current': true});
+    server.routes['POST /kem/v1/account/recovery-kit'] = (_) {
+      if (lands) held = kit.kitId;
+      return movedOn();
+    };
+
+    await expectLater(keepKit(c, kit, typed: kit.pieces.first), throwsA(isA<KmError>()));
+    lands = true;
+    expect(((await keepKit(c, kit, typed: kit.pieces.first))! as Map<String, Object?>)['kitId'], kit.kitId);
+  });
+
+  test('a held Secret Key that the server’s copy disagrees with makes nothing', () async {
+    final held = KmSecretKeyV2.generate();
+    final server = _Routes();
+    final c = await _context(server.client, secretKey: held);
+    Future<void> copyOf(KmSecretKeyV2 key) async {
+      final sealed = await sealSecretKey(
+        rootKey: c.account.rootKey,
+        accountId: uuidBytes(c.account.accountId),
+        keyVersion: c.account.keyVersion,
+        secretKey: key,
+      );
+      server.routes['GET /kem/v1/account/keys'] = (_) => _json({'sealedSecretKey': b64urlEncode(sealed)});
+    }
+
+    await copyOf(held);
+    expect((await agreedSecretKey(c))?.format(), held.format());
+    await copyOf(KmSecretKeyV2.generate());
+    await expectLater(agreedSecretKey(c), _failure('secretKeyDiffers'));
+  });
+
   group('the addresses of a vault', () {
     test('are the usernames that look like email addresses, lower case, once each, sorted', () {
       expect(emailsOf(['Zed@Example.com', 'plain-name', ' amy@example.org ', 'zed@example.com', null, 'a b@example.com', 'x@y']), [
@@ -212,7 +489,6 @@ void main() {
   group('the profile', () {
     test('says whether the master password can be the fresh proof from here: protocol 1 or 2 and no Secret Key', () async {
       final server = _Routes();
-      server.routes['GET /kem/v1/account/profile'] = (_) => _json({'email': 'me@example.com', 'hasPassword': true});
       final c = await _context(server.client);
       const cases = {
         <String, Object?>{'authProtocolVersion': 1, 'secretKeyVersion': 0}: true,
@@ -223,10 +499,13 @@ void main() {
         <String, Object?>{'authProtocolVersion': 2, 'secretKeyVersion': 1}: false,
         <String, Object?>{'authProtocolVersion': 1, 'secretKeyVersion': 2}: false,
       };
-      for (final MapEntry(key: prelogin, value: proves) in cases.entries) {
-        server.routes['POST /kem/v1/auth/prelogin'] = (_) => _json(prelogin);
+      for (final MapEntry(key: account, value: proves) in cases.entries) {
+        server.routes['GET /kem/v1/account/profile'] = (_) => _json({'email': 'me@example.com', 'hasPassword': true, ...account});
+        // What prelogin says of a Secret Key is not believed
+        server.routes['POST /kem/v1/auth/prelogin'] = (_) =>
+            _json({'authProtocolVersion': account['authProtocolVersion'] ?? 1, 'secretKeyVersion': 0});
         final view = await profileView(c) as Map<String, Object?>;
-        expect(view['passwordProof'], proves, reason: '$prelogin');
+        expect(view['passwordProof'], proves, reason: '$account');
         expect(view['hasPassword'], isTrue);
         expect(view['webauthnProof'], isFalse);
       }
@@ -332,6 +611,48 @@ void main() {
       expect(passkey.containsKey('prf'), isFalse);
     });
 
+    test('take the Secret Key into a passkey\'s copy of the root key, and ask no PRF output without one', () async {
+      final server = _Routes();
+      server.routes['GET /kem/v1/config'] = (_) => _json({
+        'server': 'kemlock-server',
+        'apiVersions': ['v1'],
+        'serverId': newUuid(),
+        'domain': 'km.example',
+        'version': '1.0.0',
+        'features': ['prf-wrap-2'],
+        'setup': 'complete',
+      });
+      server.routes['POST /kem/v1/account/passkeys/options'] = (_) => _json({'options': <String, Object?>{}});
+      server.routes['POST /kem/v1/account/passkeys'] = (_) => _json({'id': 'p1', 'name': 'Laptop', 'prf': true}, 201);
+      // The key held is checked against the server's copy before it goes into another copy
+      server.routes['GET /kem/v1/account/keys'] = (_) => _json({'sealedSecretKey': null});
+      final secretKey = KmSecretKeyV2.generate();
+      final output = Uint8List.fromList(List.filled(32, 7));
+      final c = await _context(server.client, secretKey: secretKey);
+
+      await passkeyAdd(c, _MakingCreator(output: output), 'Laptop', code: '654321');
+      final sent = server.bodies['POST /kem/v1/account/passkeys']! as Map<String, Object?>;
+      final copy = sent['prf']! as Map<String, Object?>;
+      expect(copy['wrapVersion'], 2);
+      expect((sent['credential']! as Map<String, Object?>)['clientExtensionResults'], {
+        'prf': {'enabled': true},
+      });
+      final root = await unwrapRootWithPrfV2(
+        prfOutput: output,
+        secretKey: secretKey.bytes,
+        credentialId: b64urlDecode('AAEC'),
+        accountId: uuidBytes(c.account.accountId),
+        keyVersion: c.account.keyVersion,
+        wrapped: b64urlDecode(copy['wrappedKey']! as String),
+      );
+      expect(root, c.account.rootKey);
+
+      final without = _MakingCreator();
+      await passkeyAdd(await _context(server.client), without, 'Phone', code: '654321');
+      expect(without.askedPrf, isFalse);
+      expect((server.bodies['POST /kem/v1/account/passkeys']! as Map<String, Object?>).containsKey('prf'), isFalse);
+    });
+
     test('are sent with no proof when none was given, which the server answers in its own words', () async {
       final server = _Routes();
       server.routes['POST /kem/v1/account/passkeys/options'] = (_) => _json({'options': <String, Object?>{}});
@@ -343,6 +664,18 @@ void main() {
         throwsA(isA<CoreFailure>().having((e) => e.toString(), 'text', contains('a fresh proof is needed'))),
       );
       expect((server.bodies['POST /kem/v1/account/passkeys']! as Map<String, Object?>).containsKey('proof'), isFalse);
+    });
+
+    test('a refused proof reads as a code that was not accepted', () async {
+      final server = _Routes();
+      // A server names a refused proof only to a client that says it reads that answer
+      server.routes['POST /kem/v1/account/passkeys/options'] = (_) => _json({'options': <String, Object?>{}});
+      server.routes['POST /kem/v1/account/passkeys'] = (request) => request.headers['x-kemlock-answers'] == 'proof-refused'
+          ? _json({'type': 'urn:kemlock:problem:proof-refused'}, 403)
+          : _json({'detail': 'no such answer for this client'}, 500);
+      final c = await _context(server.client);
+
+      await expectLater(passkeyAdd(c, _MakingCreator(), 'Laptop', code: '000000'), _failure('proofWrong'));
     });
 
     test('a passkey is removed with its fresh proof in the body, and not without one', () async {
@@ -421,7 +754,7 @@ void main() {
           'authProtocolVersion': 2,
           'secretKeyVersion': 0,
           'opaqueEpoch': 3,
-          'kdf': {'memoryKib': 65536, 'iterations': 3, 'parallelism': 1, 'salt': b64urlEncode(Uint8List(Argon2idSettings.saltLength))},
+          'kdf': {'memoryKib': 65536, 'iterations': 3, 'parallelism': 4, 'salt': b64urlEncode(Uint8List(Argon2idSettings.saltLength))},
           'serverKx1Public': b64urlEncode(kx1.publicKey),
           'serverKx1Sig': b64urlEncode(sig),
         },
@@ -439,7 +772,7 @@ void main() {
         'response': b64urlEncode(Uint8List.fromList([4, 5, 6])),
       });
       final fakeOpaque2 = _FakeOpaque2(finalization: Uint8List.fromList([7, 8, 9]));
-      final c = await _context(server.client);
+      final c = await _context(server.client, identity: data.identityPublic);
 
       final proof = await freshProof(c, password: 'my password', argon2: cheapArgon2, opaque2: fakeOpaque2);
       expect(proof, {
@@ -461,7 +794,7 @@ void main() {
       server.routes['GET /kem/v1/config'] = (_) => _json(data.config);
       server.routes['POST /kem/v1/auth/prelogin'] = (_) => _json(data.prelogin);
       var kdfRan = false;
-      final c = await _context(server.client);
+      final c = await _context(server.client, identity: data.identityPublic);
 
       await expectLater(
         passwordProof(
@@ -480,6 +813,20 @@ void main() {
       expect(server.bodies.containsKey('POST /kem/v2/auth/login/start'), isFalse);
     });
 
+    test('never takes the identity key from the server it is to verify', () async {
+      final server = _Routes();
+      final data = await signedPrelogin();
+      server.routes['GET /kem/v1/config'] = (_) => _json(data.config);
+      server.routes['POST /kem/v1/auth/prelogin'] = (_) => _json(data.prelogin);
+      final c = await _context(server.client);
+
+      await expectLater(
+        passwordProof(c, 'me@example.com', 'my password', argon2: cheapArgon2, opaque2: _FakeOpaque2()),
+        _failure('serverKeyUnknown'),
+      );
+      expect(server.bodies.containsKey('POST /kem/v2/auth/login/start'), isFalse);
+    });
+
     test('maps opaque2 authentication failure to wrongPassword', () async {
       final server = _Routes();
       final data = await signedPrelogin();
@@ -489,7 +836,7 @@ void main() {
         'loginState': 'state-v2',
         'response': b64urlEncode(Uint8List.fromList([4, 5, 6])),
       });
-      final c = await _context(server.client);
+      final c = await _context(server.client, identity: data.identityPublic);
 
       await expectLater(
         passwordProof(c, 'me@example.com', 'wrong', argon2: cheapArgon2, opaque2: _FakeOpaque2(failAuth: true)),
@@ -511,7 +858,7 @@ void main() {
       server.routes['POST /kem/v1/auth/prelogin'] = (_) => _json({
         'authProtocolVersion': 1,
         'secretKeyVersion': 0,
-        'kdf': {'memoryKib': 65536, 'iterations': 3, 'parallelism': 1, 'salt': b64urlEncode(Uint8List(Argon2idSettings.saltLength))},
+        'kdf': {'memoryKib': 65536, 'iterations': 3, 'parallelism': 4, 'salt': b64urlEncode(Uint8List(Argon2idSettings.saltLength))},
       });
       final c = await _context(server.client);
 
@@ -565,6 +912,7 @@ void main() {
       final c = await _context(server.client, passkeys: asserter);
 
       await totpOff(c, webauthn: true);
+      expect(asserter.lastPrfInput, isEmpty, reason: 'a proof asks no PRF output');
       expect(prfBytes.every((b) => b == 0), isTrue, reason: 'any PRF output must be wiped');
       final sentTotp = server.bodies['DELETE /kem/v1/account/two-factor/totp']! as Map<String, Object?>;
       expect(sentTotp['proof'], {
@@ -659,10 +1007,12 @@ class _FakeAsserter implements KmPasskeyAsserter {
   final Uint8List? prfOutput;
   final bool cancel;
   KmPasskeyOptions? lastOptions;
+  Uint8List? lastPrfInput;
 
   @override
   Future<KmPasskeyAssertion> assertion(KmPasskeyOptions options, Uint8List prfInput, Uri server) async {
     lastOptions = options;
+    lastPrfInput = prfInput;
     if (cancel) throw const KmSignInError(KmSignInIssue.cancelled);
     return KmPasskeyAssertion(
       credentialId: Uint8List.fromList([9, 8, 7]),

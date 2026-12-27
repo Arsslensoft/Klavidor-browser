@@ -9,10 +9,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   FakeAccount,
   fakeFingerprint,
+  fakeLastGroup,
   fakePassword,
+  fakePhrase,
   fakeProof,
 } from '../background/core/fake-account'
-import type { AccountRequest } from '../shared/account'
+import type { AccountRequest, VaultKeyResult } from '../shared/account'
 import { ToastProvider } from '../shared/ui/components'
 import { lockChannel, type LockChannel } from '../shared/vault-lock-testing'
 import { flushFrames, frameStubs, makeGetMessage } from '../setup/testkit'
@@ -27,7 +29,11 @@ vi.mock('./send', async (original) => ({
 const root = join(import.meta.dirname, '..', '..')
 const read = (file: string): Record<string, string> =>
   JSON.parse(readFileSync(join(root, file), 'utf8')) as Record<string, string>
-const messages = { ...read('locales/parts/account.en.json'), ...read('locales/app/en.json') }
+const messages = {
+  ...read('locales/parts/account.en.json'),
+  ...read('locales/parts/secretkey.en.json'),
+  ...read('locales/app/en.json'),
+}
 
 let fake: FakeAccount
 let container: HTMLElement
@@ -55,7 +61,15 @@ beforeEach(() => {
   vi.stubGlobal('chrome', {
     i18n: { getMessage: makeGetMessage(messages), getUILanguage: () => 'en' },
     tabs: { create: vi.fn() },
-    runtime: channel.runtime,
+    // The password meter asks the background itself: a password of one repeated word is weak here
+    runtime: {
+      ...channel.runtime,
+      sendMessage: vi.fn(async (message: { kind: string; password?: string }) => {
+        if (message.kind !== 'passwordStrength') throw new Error(`unexpected ${message.kind}`)
+        const score = /^(.+?)\1+$/.test(message.password ?? '') ? 1 : 4
+        return { ok: true, value: { score, guessesLog10: 9 } }
+      }),
+    },
   })
   vi.stubGlobal('print', vi.fn())
   for (const [name, value] of Object.entries(frameStubs())) vi.stubGlobal(name, value)
@@ -119,6 +133,8 @@ const type = async (label: string, value: string) => {
     ;(input as HTMLInputElement).value = value
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
+  // A new password's score is asked of the background
+  await settle()
 }
 
 /** Types into the last field whose label starts with [label]: the proof's, when the panel's own field has the same word. */
@@ -164,29 +180,102 @@ describe('the approvals', () => {
     expect(text()).toContain('No device is waiting')
   })
 
-  it('show the five words and approve or deny the request', async () => {
+  it('say when this device’s clock is wrong', async () => {
+    fake.state.clockWrong = true
+    await open('approvals')
+    expect(text()).toContain('clock is wrong')
+  })
+
+  /** The five words of the new device, typed. */
+  const typeWords = async (words: string[] = fakePhrase) => {
+    for (const [at, word] of words.entries()) await type(`Word ${at + 1}`, word)
+  }
+
+  it('ask for all five words of the new device, never show them, and approve when they match', async () => {
     fake.addApproval({ id: 'r1', deviceName: 'Klavidor · Firefox' })
     await open('approvals')
     expect(text()).toContain('Klavidor · Firefox')
-    for (const word of ['badge', 'fresh', 'jolly', 'moss', 'quartz']) expect(text()).toContain(word)
+    for (const word of fakePhrase) expect(text()).not.toContain(word)
+    await typeWords(['badge', 'fresh', 'jolly', 'moss'])
+    expect(button('Approve').disabled).toBe(true)
+    await type('Word 5', ' Quartz ')
     await click('Approve')
-    expect(asked.at(-2)).toEqual({ op: 'approve', id: 'r1' })
+    expect(asked.find((request) => request.op === 'approve')).toEqual({
+      op: 'approve',
+      id: 'r1',
+      words: ['badge', 'fresh', 'jolly', 'moss', 'Quartz'],
+    })
     expect(fake.state.approvals).toEqual([])
   })
 
-  it('cannot approve a request whose words differ from the ones worked out here', async () => {
-    fake.addApproval({ id: 'r1', agrees: false })
+  it('offer the words of the public list once three letters are typed', async () => {
+    fake.addApproval({ id: 'r1' })
     await open('approvals')
-    expect(text()).toContain("The server's words don't match")
+    await type('Word 1', 'ba')
+    expect(sentOps()).not.toContain('approvalCompletions')
+    await type('Word 1', 'bad')
+    expect(button('badger').disabled).toBe(false)
+    // Read out as they come, and choosing one goes on to the next field
+    expect(button('badger').closest('[aria-live="polite"]')).not.toBeNull()
+    await click('badge')
+    expect(text()).not.toContain('badger')
+    const fields = [...container.querySelectorAll<HTMLInputElement>('.request input')]
+    expect(document.activeElement).toBe(fields[1])
+  })
+
+  it('head a request with its kind of app, its own name beneath, and do without one', async () => {
+    fake.addApproval({ id: 'r1', deviceName: 'fresh quartz', deviceKind: 'kemlock-android' })
+    fake.addApproval({ id: 'r2', deviceName: null })
+    await open('approvals')
+    const heads = [...container.querySelectorAll('.request-head .strong')].map((e) => e.textContent)
+    expect(heads).toEqual(['Klavidor for Android', 'Klavidor for browsers'])
+    expect(text()).toContain('It calls itself “fresh quartz”.')
+    expect(text().match(/It calls itself/g)).toHaveLength(1)
+  })
+
+  it('count the wrong words down and deny the request at the third try', async () => {
+    fake.addApproval({ id: 'r1' })
+    await open('approvals')
+    await typeWords(['moss', 'moss', 'moss', 'moss', 'moss'])
+    await click('Approve')
+    expect(text()).toContain("Those aren't the words")
+    expect(text()).toContain('Wrong tries left: 2')
+    await click('Approve')
+    await click('Approve')
+    expect(fake.state.approvals).toEqual([])
+    expect(text()).toContain('the request was denied')
+  })
+
+  it('send the fresh proof a server asks with an approval', async () => {
+    fake.state.approvalProof = true
+    fake.addApproval({ id: 'r1' })
+    await open('approvals')
+    await typeWords()
+    expect(button('Approve').disabled).toBe(true)
+    await typeLast('Master password', fakePassword)
+    await click('Approve')
+    expect(asked.find((request) => request.op === 'approve')).toEqual({
+      op: 'approve',
+      id: 'r1',
+      words: fakePhrase,
+      password: fakePassword,
+    })
+    expect(fake.state.approvals).toEqual([])
+  })
+
+  it('cannot approve a request that has no key, and can still deny it', async () => {
+    fake.addApproval({ id: 'r1', canApprove: false })
+    await open('approvals')
+    expect(text()).toContain("can't be approved from here")
     expect(button('Approve').disabled).toBe(true)
     await click('Deny')
     expect(asked.some((request) => request.op === 'deny')).toBe(true)
   })
 
-  it('cannot approve a request that has no key', async () => {
-    fake.addApproval({ id: 'r1', phrase: null, canApprove: false })
+  it('say that a request which changed was denied', async () => {
+    fake.addApproval({ id: 'r1', canApprove: false, keyChanged: true, triesLeft: 0 })
     await open('approvals')
-    expect(text()).toContain('carries no key')
+    expect(text()).toContain('changed after you first saw it')
     expect(button('Approve').disabled).toBe(true)
   })
 })
@@ -199,6 +288,27 @@ describe('the devices', () => {
     await open('devices')
     expect(text()).toContain('Klavidor · Chrome')
     expect(text()).toContain('Kemlock · Firefox')
+  })
+
+  it('name the device that approved another, and sign out both', async () => {
+    fake.state.devices = [
+      ...fake.state.devices,
+      {
+        id: 'device-new',
+        name: 'Klavidor · Firefox',
+        kind: 'kemlock-browser',
+        current: false,
+        trusted: false,
+        createdAt: Date.now(),
+        lastSeen: Date.now(),
+        approvedBy: 'device-phone',
+      },
+    ]
+    await open('devices')
+    expect(text()).toContain('Approved by Klavidor on Pixel 9')
+    await click('Sign out both')
+    await clickLast('Sign out both')
+    expect(fake.state.devices.map((d) => d.id)).toEqual(['device-this'])
   })
 
   it('are listed, and another one is signed out after a question', async () => {
@@ -244,8 +354,15 @@ describe('emergency access', () => {
     await reopen('emergency')
     expect(text()).toContain('Needs confirming')
     await click('Confirm')
-    expect(text()).toContain(fakeFingerprint('ada@example.com'))
+    const groups = fakeFingerprint('ada@example.com').split(' ')
+    // Four of the twelve groups are left out, to be read out by the contact and typed
+    expect(text().split('.....')).toHaveLength(5)
     expect(sentOps()).not.toContain('emergencyConfirm')
+    expect(button('The numbers match').disabled).toBe(true)
+    for (const label of [...container.querySelectorAll('label')]) {
+      const number = /^Group (\d+)$/.exec(label.textContent?.trim() ?? '')?.[1]
+      if (number !== undefined) await type(`Group ${number}`, groups[Number(number) - 1]!)
+    }
     await click('The numbers match')
     expect(asked).toContainEqual({
       op: 'emergencyConfirm',
@@ -253,6 +370,34 @@ describe('emergency access', () => {
       fingerprint: fakeFingerprint('ada@example.com'),
     })
     expect(fake.state.trusted[0]!.grant.state).toBe('confirmed')
+  })
+
+  it('says that an address is not known, and never shows an empty line for it', async () => {
+    const grant = {
+      grantorId: 'me',
+      granteeId: 'ada',
+      kind: 'view' as const,
+      waitDays: 7,
+      state: 'confirmed' as const,
+      recoveryInitiatedAt: null,
+      dueAt: null,
+      createdAt: '2026-12-26T00:00:00Z',
+    }
+    fake.state.trusted = [
+      { grant: { ...grant, id: 'g1', granteeEmail: '' }, grantorEmail: null, hasKeys: true },
+    ]
+    fake.state.grantors = [
+      {
+        grant: { ...grant, id: 'g2', grantorId: 'their-id', granteeEmail: '' },
+        grantorEmail: null,
+        hasKeys: true,
+      },
+    ]
+    await open('emergency')
+    expect(
+      [...container.querySelectorAll('.names .strong')].map((name) => name.textContent),
+    ).toEqual(['Address not known', 'Address not known'])
+    expect(text()).not.toContain('their-id')
   })
 
   it('approves before the wait ends only after saying what it gives, with a fresh proof', async () => {
@@ -409,6 +554,18 @@ describe('the Recovery Kit', () => {
     await type('Code', fakeProof)
     await click('Keep this kit')
     expect(fake.state.kit?.kitId).not.toBe('OLDKIT22')
+  })
+
+  it('asks the fresh proof a server wants with the first kit', async () => {
+    fake.state.firstKitProof = true
+    await open('recovery')
+    await click('Make a Recovery Kit')
+    const piece = (container.querySelector('.piece')?.textContent ?? '').trim()
+    await type('Type one piece back', piece)
+    expect(button('Keep this kit').disabled).toBe(true)
+    await typeLast('Master password', fakePassword)
+    await click('Keep this kit')
+    expect(fake.state.kit?.current).toBe(true)
   })
 
   it('is printed from the tab', async () => {
@@ -752,6 +909,10 @@ describe('the sign-in panel', () => {
     await type('New master password', newPassword)
     expect(text()).toContain('The two new passwords differ')
     expect(button('Change the password').disabled).toBe(true)
+    await type('New master password', 'passwordpassword')
+    await type('New master password again', 'passwordpassword')
+    expect(text()).toContain('too easy to guess')
+    expect(button('Change the password').disabled).toBe(true)
     expect(sentOps()).not.toContain('changePassword')
   })
 
@@ -851,6 +1012,134 @@ describe('the sign-in panel', () => {
   })
 })
 
+describe('the Secret Key', () => {
+  it('is added after the warning, once the sheet’s last group is typed back', async () => {
+    await open('signin')
+    await click('Add a Secret Key')
+    expect(text()).toContain('older version')
+    expect(sentOps()).not.toContain('secretKeyStart')
+    await click('Make the Emergency Sheet')
+    expect(text()).toContain('KL2-')
+    await click('I saved it')
+    expect(text()).not.toContain('KL2-')
+    await click('Show the sheet again')
+    expect(text()).toContain('KL2-')
+    await click('I saved it')
+    await type('Last group of your Secret Key', fakeLastGroup)
+    await type('Your master password', fakePassword)
+    await clickLast('Add a Secret Key')
+    expect(asked).toContainEqual({
+      op: 'secretKeyAdd',
+      lastGroup: fakeLastGroup,
+      password: fakePassword,
+    })
+    expect(text()).not.toContain('KL2-')
+    expect(text()).toContain('Show Emergency Sheet')
+  })
+
+  it('takes the account’s key on a second yes, and shows no sheet while the two differ', async () => {
+    fake.state.secretKeyVersion = 2
+    fake.state.secretKeyDiffers = true
+    await open('signin')
+    expect(text()).toContain('holds another Secret Key')
+    expect(text()).not.toContain('Show Emergency Sheet')
+    await click('Use the account’s key')
+    expect(sentOps()).not.toContain('secretKeyUse')
+    await click('Use the account’s key')
+    expect(sentOps()).toContain('secretKeyUse')
+    expect(text()).toContain('Show Emergency Sheet')
+  })
+
+  it('of an account that has one already is shown only with this browser’s password', async () => {
+    fake.state.secretKeyCopy = true
+    await open('signin')
+    await click('Add a Secret Key')
+    await click('Make the Emergency Sheet')
+    expect(text()).not.toContain('KL2-')
+    await type('This browser', fakePassword)
+    await clickLast('Show Emergency Sheet')
+    expect(text()).toContain('KL2-')
+  })
+
+  it('offers replacing the vault key once one was added', async () => {
+    fake.state.secretKeyVersion = 2
+    fake.state.replaceVaultKey = 'secretKeyAdded'
+    await open('signin')
+    expect(text()).toContain('still work without it')
+    await click('Replace the vault key')
+    expect(window.location.hash).toBe('#vaultkey')
+  })
+
+  it('says to update the server first where it can’t replace the vault key safely', async () => {
+    fake.state.secretKeyVersion = 2
+    fake.state.replaceVaultKey = 'oldCopy'
+    fake.state.replaceAfterUpdate = true
+    await open('signin')
+    expect(text()).toContain('Update your server, then replace your vault key.')
+    expect(text()).not.toContain('Replace the vault key')
+  })
+
+  it('has its sheet shown again only after this browser’s password', async () => {
+    fake.state.secretKeyVersion = 2
+    await open('signin')
+    await click('Show Emergency Sheet')
+    await type('This browser', 'not it')
+    await clickLast('Show Emergency Sheet')
+    expect(text()).toContain("That isn't this browser's password")
+    expect(text()).not.toContain('KL2-')
+    await type('This browser', fakePassword)
+    await clickLast('Show Emergency Sheet')
+    expect(text()).toContain('KL2-')
+  })
+})
+
+describe('signed changes only', () => {
+  it('is offered for the vault while the server still takes others, and turned on', async () => {
+    fake.state.signedOnly[''] = false
+    await open('signin')
+    // The card asks the server once the profile it sits under is shown
+    await vi.waitFor(() => expect(text()).toContain("A device that doesn't sign yet is refused"))
+    await click('Take signed changes only')
+    expect(asked).toContainEqual({ op: 'requireSignedOnly' })
+    await vi.waitFor(() => expect(text()).not.toContain('Take signed changes only'))
+  })
+
+  it('is not offered when the server doesn’t say', async () => {
+    await open('signin')
+    expect(text()).not.toContain('Take signed changes only')
+  })
+})
+
+describe('the sign-in requests switch', () => {
+  const flip = async () => {
+    const label = [...container.querySelectorAll('label')].find((l) =>
+      (l.textContent ?? '').startsWith('Let new devices'),
+    )
+    await act(() => {
+      label!.querySelector('input')!.click()
+    })
+    await settle()
+  }
+
+  it('turns off freely, and on again only with a fresh proof', async () => {
+    await open('signin')
+    await flip()
+    expect(asked).toContainEqual({ op: 'deviceRequests', allow: false })
+    await flip()
+    expect(fake.state.allowDeviceRequests).toBe(false)
+    await typeLast('Master password', fakePassword)
+    await click('Turn on')
+    expect(asked).toContainEqual({ op: 'deviceRequests', allow: true, password: fakePassword })
+    expect(fake.state.allowDeviceRequests).toBe(true)
+  })
+
+  it('is not offered by a server without it', async () => {
+    fake.state.allowDeviceRequests = null
+    await open('signin')
+    expect(text()).not.toContain('Let new devices')
+  })
+})
+
 describe('the move', () => {
   it('says a sign-in is held and points to setup, which shows what moves', async () => {
     fake.state.move = {
@@ -935,5 +1224,352 @@ describe('the page', () => {
     await open('devices')
     expect(container.querySelector('#tab-devices')?.getAttribute('aria-selected')).toBe('true')
     expect(container.querySelector('#tab-approvals')?.textContent).toContain('1')
+  })
+})
+
+describe('replacing the vault key', () => {
+  const contactDigits = (first: number) =>
+    Array.from({ length: 12 }, (_, at) => String(first + at).padStart(5, '0')).join(' ')
+
+  /** Types the groups the page asks for, as they are in [digits]. */
+  const compare = async (digits: string) => {
+    const groups = digits.split(' ')
+    const labels = [...container.querySelectorAll('label')]
+      .map((label) => /^Group (\d+)$/.exec((label.textContent ?? '').trim()))
+      .filter((found) => found !== null)
+    expect(labels).toHaveLength(4)
+    for (const [label, number] of labels) await type(label, groups[Number(number) - 1]!)
+  }
+
+  it('makes a new Secret Key and kit, and changes nothing until both are typed back', async () => {
+    await open('vaultkey')
+    expect(button('Replace the vault key').disabled).toBe(true)
+    await type('Your master password', fakePassword)
+    await click('Replace the vault key')
+    expect(asked.find((request) => request.op === 'vaultKeyStart')).toMatchObject({
+      newSecretKey: true,
+      copied: false,
+      makeKit: true,
+      keep: [],
+    })
+    expect(text()).toContain('KL2-AAAAA-BBBBB')
+    // Nothing of it is on screen while a part is asked
+    await click('I saved them')
+    expect(text()).not.toContain('KL2-AAAAA-BBBBB')
+
+    await type('Type one piece back', 'FAKEPIECEONE')
+    await type('Last group of the new Secret Key', 'AAAAA')
+    await click('I kept them')
+    expect(text()).toContain('That isn’t the last group')
+    await type('Last group of the new Secret Key', 'BBBBB')
+    await click('I kept them')
+    expect(text()).toContain('Your vault key is replaced.')
+    expect(text()).toContain('Your new Recovery Kit is the one that works now.')
+    expect(text()).toContain('Your new Secret Key is the one to use now.')
+  })
+
+  it('warns that leaving the kit out leaves none, before and after', async () => {
+    fake.vaultKey = { hasKit: true }
+    await open('vaultkey')
+    const makeKit = [...container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')][2]!
+    await act(() => makeKit.click())
+    expect(text()).toContain('Your old kit stops working and you will have none.')
+    await type('Your master password', fakePassword)
+    await click('Replace the vault key')
+    await click('I saved them')
+    await type('Last group of the new Secret Key', 'BBBBB')
+    await click('I kept them')
+    expect(text()).toContain('You have no Recovery Kit now.')
+  })
+
+  it('says nothing of the kit after only the shared spaces were finished', async () => {
+    fake.rotating = {
+      running: false,
+      result: {
+        stage: 'done',
+        issue: null,
+        issueItems: [],
+        keyVersion: 2,
+        fingerprint: null,
+        kitPieces: null,
+        sheet: null,
+        droppedPasskeys: 0,
+        droppedContacts: 0,
+        droppedRecovery: 0,
+        replicasPending: [],
+        replicasKeepingOldCopies: [],
+        pendingSpaces: 0,
+        leftBehind: [],
+        reconfirmSpaces: [],
+        spacesToAsk: [],
+        spacesLosingKeys: [],
+        spaceIssues: [],
+        finishOnThisDevice: false,
+        mayHaveBeenInstalled: false,
+      },
+    }
+    await open('vaultkey')
+    expect(text()).toContain('This changes neither your Recovery Kit nor your Secret Key.')
+    expect(text()).not.toContain('Destroy')
+  })
+
+  it('deletes an item that doesn’t open only after asking', async () => {
+    fake.vaultKey = { broken: [{ id: 'i1', kind: 'login', name: 'Bank', revision: 3 }] }
+    await open('vaultkey')
+    await click('Delete')
+    expect(asked.map((request) => request.op)).not.toContain('vaultKeyDeleteItem')
+    expect(text()).toContain('This can’t be undone.')
+    await click('Delete')
+    expect(asked.find((request) => request.op === 'vaultKeyDeleteItem')).toEqual({
+      op: 'vaultKeyDeleteItem',
+      id: 'i1',
+      revision: 3,
+    })
+    expect(text()).not.toContain('Bank')
+  })
+
+  const after = (more: Partial<VaultKeyResult>): VaultKeyResult => ({
+    stage: 'spacesPending',
+    issue: 'spacesPending',
+    issueItems: [],
+    keyVersion: 2,
+    fingerprint: null,
+    kitPieces: null,
+    sheet: null,
+    droppedPasskeys: 0,
+    droppedContacts: 0,
+    droppedRecovery: 0,
+    replicasPending: [],
+    replicasKeepingOldCopies: [],
+    pendingSpaces: 1,
+    leftBehind: [],
+    reconfirmSpaces: [],
+    spacesToAsk: [],
+    spacesLosingKeys: [],
+    spaceIssues: [],
+    finishOnThisDevice: false,
+    mayHaveBeenInstalled: false,
+    ...more,
+  })
+
+  it('says why each shared space waits, and deletes what doesn’t open in it after asking', async () => {
+    fake.rotating = {
+      running: false,
+      result: after({
+        spaceIssues: [
+          {
+            space: 's1',
+            name: 'Family',
+            reason: 'unreadableItems',
+            items: [{ id: 'i1', kind: 'login', name: 'Bank', revision: 3, hash: 'h1' }],
+          },
+          { space: 's2', name: 'Work', reason: 'membersReturned', items: [] },
+        ],
+        finishOnThisDevice: true,
+        spacesLosingKeys: ['Travel'],
+      }),
+    }
+    await open('vaultkey')
+    expect(text()).toContain('Family: some items don’t open.')
+    expect(text()).toContain('Work: people who had been removed are back')
+    expect(text()).toContain('Finish on this device')
+    expect(text()).toContain('until an owner or admin replaces their key: Travel')
+    await click('Delete')
+    await click('Delete')
+    expect(fake.deleted).toEqual([
+      { op: 'vaultKeyDeleteItem', id: 'i1', revision: 3, hash: 'h1', space: 's1' },
+    ])
+    expect(text()).not.toContain('Bank')
+  })
+
+  it('doesn’t say a replacement was finished when other keys took its place', async () => {
+    fake.vaultKey = { pending: true }
+    fake.abandoned = 'superseded'
+    await open('vaultkey')
+    await click('Drop the new key')
+    await click('Drop the new key')
+    expect(sentOps()).toContain('vaultKeyAbandon')
+    expect(text()).not.toContain('finished instead')
+  })
+
+  it('doesn’t say to add a passkey again where the server takes no copy', async () => {
+    fake.vaultKey = { takesPasskeyCopies: false }
+    fake.rotating = {
+      running: false,
+      result: after({ stage: 'done', issue: null, droppedPasskeys: 1 }),
+    }
+    await open('vaultkey')
+    expect(text()).toContain('can’t set them up for that again until it is updated')
+    expect(text()).not.toContain('Add them again')
+  })
+
+  it('keeps every kit of a try the server may have taken before other keys', async () => {
+    fake.rotating = {
+      running: false,
+      result: after({ stage: 'superseded', issue: null, mayHaveBeenInstalled: true }),
+    }
+    await open('vaultkey')
+    expect(text()).toContain('destroy nothing until a sign-in shows which work')
+    expect(text()).not.toContain('doesn’t open your vault')
+  })
+
+  it('doesn’t say nothing changed once the new keys are in', async () => {
+    fake.rotating = { running: false, result: after({ issue: 'unreachable' }) }
+    await open('vaultkey')
+    expect(text()).toContain('Your new keys are in use.')
+    expect(text()).not.toContain('Nothing was lost')
+  })
+
+  it('asks no code before the server asks for one', async () => {
+    fake.vaultKey = { needsProof: true }
+    await open('vaultkey')
+    const labels = [...container.querySelectorAll('label')].map((label) => label.textContent ?? '')
+    expect(labels.some((label) => label.startsWith('Code'))).toBe(false)
+  })
+
+  it('says to destroy what was shown for a replacement that was cancelled', async () => {
+    await open('vaultkey')
+    await type('Your master password', fakePassword)
+    await click('Replace the vault key')
+    await click('Cancel')
+    expect(text()).toContain('they were never put in use')
+  })
+
+  it('keeps only a contact compared as the plan shows them now', async () => {
+    const contact = { grantId: 'g1', email: 'friend@vault.example' }
+    fake.vaultKey = { contacts: [{ ...contact, fingerprint: contactDigits(11111) }] }
+    await open('vaultkey')
+    await compare(contactDigits(11111))
+    // A run that ends reads the plan again, and the contact's keys are other ones now
+    fake.vaultKey = { contacts: [{ ...contact, fingerprint: contactDigits(22222) }] }
+    await type('Your master password', 'not the password')
+    await click('Replace the vault key')
+    expect(asked.filter((request) => request.op === 'vaultKeyStart').at(-1)).toMatchObject({
+      keep: [`g1 ${contactDigits(11111)}`],
+    })
+    await type('Your master password', fakePassword)
+    await click('Replace the vault key')
+    expect(asked.filter((request) => request.op === 'vaultKeyStart').at(-1)).toMatchObject({
+      keep: [],
+    })
+  })
+
+  it('drops an unfinished replacement only after asking', async () => {
+    fake.vaultKey = { pending: true }
+    await open('vaultkey')
+    await click('Drop the new key')
+    expect(asked.map((request) => request.op)).not.toContain('vaultKeyAbandon')
+    expect(text()).toContain('Drop the new key?')
+    await click('Drop the new key')
+    expect(asked.map((request) => request.op)).toContain('vaultKeyAbandon')
+    expect(text()).toContain('they were never put in use')
+  })
+
+  it('can only drop one it can’t take up again', async () => {
+    fake.vaultKey = { pending: true, otherAccount: true }
+    await open('vaultkey')
+    expect(text()).toContain('of another account')
+    expect(text()).not.toContain('Finish replacing')
+  })
+
+  it.each(['otherAccount', 'unreadable'] as const)(
+    'never says to destroy what was saved when it forgets one (%s)',
+    async (why) => {
+      fake.vaultKey = { pending: true, [why]: true }
+      fake.abandoned = 'unknown'
+      await open('vaultkey')
+      await click('Drop the new key')
+      expect(text()).toContain('may be what opens that account')
+      await click('Drop the new key')
+      expect(asked.map((request) => request.op)).toContain('vaultKeyAbandon')
+      expect(text()).toContain('they may be what opens that account')
+      expect(text()).not.toContain('Destroy')
+    },
+  )
+
+  it('leaves the new Secret Key out only when nobody may have a copy', async () => {
+    await open('vaultkey')
+    const boxes = () => [...container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
+    const [copied, newKey] = boxes()
+    await act(() => newKey!.click())
+    expect(text()).toContain('whoever opened your old vault may have it too')
+    await act(() => copied!.click())
+    expect(boxes()[1]!.checked).toBe(true)
+    expect(boxes()[1]!.disabled).toBe(true)
+  })
+
+  it('takes an old passkey copy as one someone may have', async () => {
+    fake.vaultKey = { oldPasskeyCopy: true }
+    await open('vaultkey')
+    await type('Your master password', fakePassword)
+    await click('Replace the vault key')
+    expect(asked.find((request) => request.op === 'vaultKeyStart')).toMatchObject({
+      copied: true,
+      newSecretKey: true,
+    })
+  })
+
+  it('starts nothing after an old passkey copy while the server has to be updated', async () => {
+    fake.vaultKey = { oldPasskeyCopy: true, replacesSafely: false }
+    await open('vaultkey')
+    expect(text()).toContain('Update your server, then replace your vault key.')
+    expect(text()).not.toContain('Secret Key is made')
+    expect(container.querySelector('button[type="submit"]')).toBeNull()
+  })
+
+  it('says before the password that a server with passkeys is updated to replace a copied key', async () => {
+    fake.vaultKey = { replacesSafely: false, takesPasskeyCopies: false, passkeys: 1 }
+    await open('vaultkey')
+    const copied = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!
+    expect(copied.disabled).toBe(true)
+    expect(text()).toContain('update your server first: your passkeys depend on it')
+    // The person's own replacement still goes ahead, with no such claim
+    await type('Your master password', fakePassword)
+    await click('Replace the vault key')
+    expect(asked.find((request) => request.op === 'vaultKeyStart')).toMatchObject({ copied: false })
+  })
+
+  it('takes the word that someone has a copy where there is no passkey to lose', async () => {
+    fake.vaultKey = { replacesSafely: false, passkeys: 0 }
+    await open('vaultkey')
+    expect(container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.disabled).toBe(
+      false,
+    )
+    expect(text()).not.toContain('update your server first')
+  })
+
+  it('promises no new Secret Key and no passkeys back from a server that can give neither', async () => {
+    fake.vaultKey = {
+      replacesSafely: false,
+      takesPasskeyCopies: false,
+      keepsPasskeys: false,
+      passkeys: 1,
+      canNewSecretKey: false,
+    }
+    await open('vaultkey')
+    expect(text()).toContain('Also replaces the keys of the shared spaces you manage.')
+    expect(text()).not.toContain('and your Secret Key')
+    expect(text()).not.toContain('Add them again')
+  })
+
+  it('says a proof was refused, and sends the one given next', async () => {
+    fake.rotating = { running: true, ask: 'proof', proofRefused: true }
+    await open('vaultkey')
+    expect(text()).toContain('That wasn’t accepted. Try again.')
+    await type('Code', fakeProof)
+    await click('Continue')
+    expect(asked.at(-1)).toMatchObject({ op: 'vaultKeyProof', proof: fakeProof })
+  })
+
+  it('finishes an unfinished replacement with the password alone', async () => {
+    fake.vaultKey = { pending: true }
+    await open('vaultkey')
+    await type('Your master password', fakePassword)
+    await click('Finish replacing')
+    expect(asked.find((request) => request.op === 'vaultKeyResume')).toEqual({
+      op: 'vaultKeyResume',
+      password: fakePassword,
+      page: expect.any(String),
+    })
   })
 })

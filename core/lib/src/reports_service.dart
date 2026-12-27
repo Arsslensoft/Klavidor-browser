@@ -2,6 +2,7 @@
 // `CoreService.call` has it. The work is in vault_reports.dart; this reads the arguments and checks the vault is open, except for the
 // strength estimator, which a master password's meter asks before a vault exists.
 import 'failure.dart';
+import 'new_password.dart';
 import 'spaces_service.dart';
 import 'vault_service.dart';
 
@@ -60,7 +61,14 @@ class ReportsService {
 
   /// Answers [method] with [args], the JSON values `ReportsCoreApi`'s method takes in order; the result is JSON.
   Future<Object?> call(String method, List<Object?> args) async {
-    if (method == 'passwordStrength') return vault.passwordStrength(_string(args, 0), _strings(args, 1));
+    if (method == 'passwordStrength') {
+      final password = _string(args, 0);
+      final inputs = _strings(args, 1);
+      final estimate = vault.passwordStrength(password, inputs);
+      // For a password being set, the score the new-password rule goes by
+      if (args.length < 3 || args[2] != true) return estimate;
+      return {...estimate, 'score': newPasswordScore(vault, password, userInputs: inputs)};
+    }
     vault.requireSession();
     switch (method) {
       case 'securityReport':

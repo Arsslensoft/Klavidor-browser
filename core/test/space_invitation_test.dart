@@ -1,4 +1,5 @@
 // An invitation says who sent it: the space's own name opens only once this account is confirmed.
+import 'package:kemlock_extension_core/src/failure.dart';
 import 'package:test/test.dart';
 
 import 'space_server_kit.dart';
@@ -32,6 +33,14 @@ void main() {
     expect(contact['personName'], world.bob.id.substring(0, 8));
   });
 
+  test('gives no address for an inviter of another server, known by a made-up one', () async {
+    final rig = await world.newRig(invited: true);
+    final over = await world.over(rig, invitedBy: world.bob.id, inviterEmail: 'bob@shared-space-copy.invalid');
+    final row = ((await over.spaces.list())['server']! as List<Object?>).single! as Map<String, Object?>;
+    expect(row.containsKey('inviter'), isFalse);
+    expect((await over.spaces.contact(SpaceWorld.space))['personName'], world.bob.id.substring(0, 8));
+  });
+
   test('a member on a new device is told whose digits to ask for, by the member list', () async {
     final rig = await world.newRig(invited: true);
     rig.chain.confirm(world.bob, world.alice);
@@ -45,6 +54,21 @@ void main() {
 
     final unknown = await world.over(rig);
     expect((await unknown.spaces.contact(SpaceWorld.space))['personName'], world.bob.id.substring(0, 8));
+  });
+
+  test('first contact keeps what was shown, and nothing that was not', () async {
+    final rig = await world.newRig(invited: true);
+    final over = await world.over(rig, invitedBy: world.bob.id);
+    await over.spaces.list();
+    final digits = world.bob.bundle.fingerprintDigits;
+    await expectLater(
+      over.spaces.trust(SpaceWorld.space, digits: digits),
+      throwsA(isA<CoreFailure>().having((e) => e.code, 'code', 'space_mismatch')),
+    );
+
+    final contact = await over.spaces.contact(SpaceWorld.space);
+    expect(contact['digits'], digits);
+    await over.spaces.trust(SpaceWorld.space, digits: digits);
   });
 
   test('the last listing is asked of the server when there is none yet', () async {

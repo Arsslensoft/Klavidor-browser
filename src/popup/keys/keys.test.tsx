@@ -305,6 +305,11 @@ describe('a key', () => {
   it('saves the private half as a file under a passphrase typed twice', async () => {
     vault({ keys: [sshKey()] })
     background.set({
+      // The estimator's answer, by length alone
+      passwordStrength: ((args: { password: string }) => ({
+        score: args.password.length < 12 ? 1 : 4,
+        guessesLog10: 3,
+      })) as never,
       exportKey: (() => ({
         text: 'PRIVATE',
         fileName: 'laptop',
@@ -320,11 +325,16 @@ describe('a key', () => {
     await click(button(under(root, 'Private key'), 'Save as a file…'))
     await click(button(root, 'Continue'))
     expect(button(root, 'Save the file')?.disabled).toBe(true)
+    await change(input(root, 'Passphrase'), 'blue heron')
+    await change(input(root, 'The passphrase again'), 'blue heron')
+    expect(button(root, 'Save the file')?.disabled).toBe(true)
     await change(input(root, 'Passphrase'), 'blue heron lantern')
     await change(input(root, 'The passphrase again'), 'blue heron')
     expect(text(root)).toContain(say('keys_exportMismatch'))
     expect(button(root, 'Save the file')?.disabled).toBe(true)
     await change(input(root, 'The passphrase again'), 'blue heron lantern')
+    // A passphrase being set is scored as the rule that takes it scores
+    expect(background.of('passwordStrength').at(-1)?.args).toMatchObject({ isNew: true })
     await submit(root.querySelector('form'))
     expect(background.of('exportKey').map((call) => call.args)).toEqual([
       { id: 'k1', purpose: 'file', passphrase: 'blue heron lantern' },

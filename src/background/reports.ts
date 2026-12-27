@@ -24,6 +24,7 @@ export type ReportsImpl = {
 }
 
 const pages: readonly ExtensionPage[] = ['popup', 'setup']
+const strengthPages: readonly ExtensionPage[] = ['popup', 'setup', 'account', 'transfer']
 
 /** The id of the notification about logins a refreshed list put on breached sites: one at a time, a new one replaces the last. */
 export const hitsNotification = 'kemlock-report-hits'
@@ -124,10 +125,11 @@ export function reportsHandlers(c: ReportsContext): ReportsImpl {
       await gate(sender)
       return core.requestPasswordChange(spaceId, loginId)
     },
-    // The master password's meter runs before a vault exists, so no open vault is needed
-    passwordStrength: async ({ password, userInputs }, sender) => {
-      c.check(sender, pages)
-      return core.passwordStrength(password, userInputs ?? [])
+    // The master password's meter runs before a vault exists, so no open vault is needed. The account and transfer pages set
+    // passwords too
+    passwordStrength: async ({ password, userInputs, isNew }, sender) => {
+      c.check(sender, strengthPages)
+      return core.passwordStrength(password, userInputs ?? [], isNew)
     },
   }
 }

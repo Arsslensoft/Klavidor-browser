@@ -97,7 +97,8 @@ List<ListedSpace> parseSpaceList(Object? raw) {
     }
     final state = member['state'];
     final invitedBy = member['invitedBy'];
-    final email = item['inviterEmail'];
+    final given = item['inviterEmail'];
+    final email = given is String ? kmKnownEmail(given) : null;
     final head = item['chainHead'];
     spaces.add(
       ListedSpace(
@@ -106,7 +107,7 @@ List<ListedSpace> parseSpaceList(Object? raw) {
         keyVersion: asInt(space['keyVersion']) ?? 0,
         state: state is String ? state : '',
         hasAcceptedAt: member['acceptedAt'] != null,
-        inviter: invitedBy is String && email is String && email.isNotEmpty && email.length <= _emailLimit
+        inviter: invitedBy is String && email != null && email.isNotEmpty && email.length <= _emailLimit
             ? (account: invitedBy, email: email)
             : null,
         head: head is Map<String, Object?> ? '${head['seq']} ${head['link']} ${item['manifestCounter']}' : null,

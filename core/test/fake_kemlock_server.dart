@@ -136,6 +136,9 @@ class FakeKemlockServer {
   /// Whether proofs and tokens are checked. Tests of sync leave it on.
   bool checkTokens = true;
 
+  /// The account's public bundle, as `/account/keys` gives it; null answers 404, an account with no keys.
+  Uint8List? publicBundle;
+
   /// The wrapped key copy, as `{wrappedKey, protection}`, or null.
   Map<String, String>? keyCopy;
 
@@ -327,6 +330,10 @@ class FakeKemlockServer {
     final more = await tokenRoute(request, route);
     if (more != null) return more;
 
+    if (route == '/account/keys' && method == 'GET') {
+      final bundle = publicBundle;
+      return bundle == null ? problem(404, 'not-found') : _ok({'publicBundle': b64urlEncode(bundle)});
+    }
     if (route == '/sync' && method == 'GET') return _sync(request);
     if (route == '/items:batch' && method == 'POST') return _batch(request);
     if (route == '/manifests/$owner') return _manifest(request);

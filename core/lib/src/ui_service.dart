@@ -16,12 +16,10 @@ import 'package:kemlock_core/models/json.dart' show unset;
 import 'package:kemlock_core/vault/vault_store.dart' show PasswordInUseError, ProofIncompleteError, deriveVaultKey;
 
 import 'failure.dart';
+import 'new_password.dart';
 import 'passkey_service.dart';
 import 'session_seal.dart';
 import 'vault_service.dart';
-
-/// The password a vault may be given: the app's own rule of twelve characters.
-const minPasswordLength = 12;
 
 /// The shortest and longest PIN.
 const minPinLength = 6;
@@ -76,7 +74,7 @@ class UiService {
   /// for a security key, which the extension's own vault never does.
   Future<void> changePassword(String current, String next) async {
     final session = vault.requireSession();
-    if (next.runes.length < minPasswordLength) throw const CoreFailure(CoreFailure.invalid, 'the new password is too short');
+    if (!strongEnough(vault, next)) throw const CoreFailure(CoreFailure.invalid, 'the new password is too weak');
     await vault.verifyPassword(current);
     final copy = vault.keysOf(session);
     try {

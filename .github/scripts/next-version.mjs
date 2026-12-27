@@ -7,12 +7,17 @@
 // Prints `release`, `version`, `tag`, `previous` (the tag before, or nothing) and `existing` (the
 // commit already carries the tag) to $GITHUB_OUTPUT, or to the terminal when that is not set. A `!`
 // after the type, or a BREAKING CHANGE footer, makes a major release (a minor one while the major
-// is 0), a feat a minor, and a fix, perf or revert a patch. Docs, chore, test, ci, style, refactor
-// and build commits alone make no release. A Revert "..." subject, as git writes it, is a revert.
-// GitHub Actions' commits are passed over, Dependabot's are not. With no tag yet, the
-// first release is the version package.json holds. A commit that carries a v* tag already is that
-// release again (a run that is started over). --notes FILE gets the release's changes, grouped by
-// type, as Markdown, for the GitHub release.
+// is 0), a feat a minor, and a fix, perf or revert a patch. Of Dependabot's and Renovate's commits
+// only the subject is read: their body is the release notes of other projects. Docs, chore, test,
+// ci, style, refactor and build commits alone make no release. A Revert "..." subject, as git writes
+// it, is a revert. GitHub Actions' commits are passed over, Dependabot's are not. With no tag yet,
+// the first release is the version package.json holds. A commit that carries a v* tag already is
+// that release again (a run that is started over). --notes FILE gets the release's changes, grouped
+// by type, as Markdown, for the GitHub release.
+//
+// Dependency updates alone (fix(deps) commits and nothing else that releases) wait 7 days from the
+// oldest of them, or for the next feature or fix, before they go to the stores. `due` says that such
+// a wait is over and no release holds them yet, which release-due.yml acts on, no push coming then.
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -22,7 +27,10 @@ const root = dirname(dirname(dirname(fileURLToPath(import.meta.url))))
 const args = process.argv.slice(2)
 const notesFile = args.includes('--notes') ? args[args.indexOf('--notes') + 1] : undefined
 
-const git = (...gitArgs) => execFileSync('git', gitArgs, { cwd: root, encoding: 'utf8' }).trim()
+// Room for the release notes that update commits quote, up to 65,000 characters each
+const maxBuffer = 64 * 1024 * 1024
+const git = (...gitArgs) =>
+  execFileSync('git', gitArgs, { cwd: root, encoding: 'utf8', maxBuffer }).trim()
 const isVersionTag = (tag) => /^v\d+\.\d+\.\d+$/.test(tag)
 
 // The release this commit is already, and the one before it
@@ -31,27 +39,32 @@ const atHead = tagsAt.split('\n').filter(isVersionTag)
 const merged = git('tag', '--merged', 'HEAD', '--list', 'v[0-9]*', '--sort=-v:refname')
 const previous = merged.split('\n').find((tag) => isVersionTag(tag) && !atHead.includes(tag))
 
-const log = git(
+// Fields end in NUL, which a commit message cannot hold, so no message can pass for another commit
+const fields = git(
   'log',
   '--no-merges',
-  '--format=%H%x1f%ae%x1f%s%x1f%b%x1e',
+  '--format=%H%x00%ae%x00%ct%x00%s%x00%b%x00',
   previous ? `${previous}..HEAD` : 'HEAD',
-)
+).split('\0')
 
 // The one bot whose commits are passed over: Dependabot's are real changes (a fix of a dependency
 // the zips hold is a patch release)
 const actionsBot = '41898282+github-actions[bot]@users.noreply.github.com'
+// The bots whose commit bodies quote the release notes of the packages they update
+const updateBot = /^(\d+\+)?(dependabot|renovate)\[bot\]@users\.noreply\.github\.com$/
 
-/** The commits that count, as { sha, type, scope, breaking, subject }. */
+/** The commits that count, as { sha, time, type, scope, breaking, subject }. */
 const commits = []
-for (const record of log.split('\x1e')) {
-  const [sha, email, subject, body = ''] = record.trim().split('\x1f')
-  if (!sha || email === actionsBot) continue
+for (let at = 0; at + 4 < fields.length; at += 5) {
+  // git puts a line break between two commits, so before each sha but the first
+  const [sha, email, time, subject, body] = fields.slice(at, at + 5)
+  if (email === actionsBot) continue
   // What `git revert` and GitHub's Revert button write: Revert "feat(popup): ..."
   const reverted = /^Revert "(.+)"$/.exec(subject)
   if (reverted) {
     commits.push({
-      sha: sha.slice(0, 7),
+      sha: sha.trim().slice(0, 7),
+      time: Number(time),
       type: 'revert',
       scope: '',
       breaking: false,
@@ -61,11 +74,13 @@ for (const record of log.split('\x1e')) {
   }
   const match = /^(\w+)(?:\(([^)]*)\))?(!)?: (.+)$/.exec(subject)
   if (!match) continue
+  const footer = !updateBot.test(email) && /^BREAKING[ -]CHANGE:/m.test(body)
   commits.push({
-    sha: sha.slice(0, 7),
+    sha: sha.trim().slice(0, 7),
+    time: Number(time),
     type: match[1].toLowerCase(),
     scope: match[2] ?? '',
-    breaking: Boolean(match[3]) || /^BREAKING[ -]CHANGE:/m.test(body),
+    breaking: Boolean(match[3]) || footer,
     subject: match[4],
   })
 }
@@ -98,7 +113,20 @@ if (atHead.length) {
   }
 }
 
+const WAIT_SECONDS = 7 * 24 * 60 * 60
+const releasing = commits.filter(
+  (c) => c.breaking || ['feat', 'fix', 'perf', 'revert'].includes(c.type),
+)
+const dependenciesOnly =
+  !atHead.length &&
+  releasing.length > 0 &&
+  releasing.every((c) => !c.breaking && c.type === 'fix' && c.scope === 'deps')
+const oldest = Math.min(...releasing.map((c) => c.time))
+const held = dependenciesOnly && Date.now() / 1000 - oldest < WAIT_SECONDS
+if (held) version = undefined
+
 const outputs = {
+  due: String(dependenciesOnly && !held),
   release: String(Boolean(version)),
   version: version ?? '',
   tag: version ? `v${version}` : '',
@@ -109,7 +137,9 @@ for (const [key, value] of Object.entries(outputs)) {
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${key}=${value}\n`)
   else console.log(`${key}=${value}`)
 }
-if (!version) {
+if (held) {
+  console.log('::notice title=Release::Only dependency updates so far: they wait for 7 days')
+} else if (!version) {
   console.log('::notice title=Release::No feat, fix, perf or revert commit since the last release')
 }
 

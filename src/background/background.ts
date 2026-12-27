@@ -53,7 +53,7 @@ import { ItemFileHandles, itemFileHandlers } from './item-files'
 import { createMenus, menuItems, type MenuAction } from './menus'
 import { passkeyUnlockHandlers } from './passkey-unlock'
 import { chromeFrontApi, pickFrontTab } from './front-tab'
-import { shellHandlers } from './shell'
+import { dropPin, pinAlarm, shellHandlers, watchPin } from './shell'
 import { keysPageHandlers } from './keys'
 import { PasskeyProvider } from './passkey-provider'
 import { isOffHere, mirrorPasskeyPrefs } from './passkey-prefs'
@@ -61,6 +61,7 @@ import { syncPasskeyScripts } from './passkey-scripts'
 import { forgetPick, pickedHosts } from './picks'
 import { isNeverSave, mirrorPrefs, readPrefs } from './prefs'
 import type { Handlers } from './router'
+import { WebIntegrity } from './web-integrity'
 import { frameAddress, type ContentSender, type ExtensionPage, type PageSender } from './senders'
 import { sendsHandlers } from './sends'
 import { allSitesGranted, injectContentScript, syncContentScripts } from './site-access'
@@ -164,6 +165,8 @@ export class Background {
   private autoFilledChain: Promise<unknown> = Promise.resolve()
   /** The account's own calls and its approval watcher (account.ts). */
   private readonly account: AccountManager
+  /** Whether a server's web vault is the one its release signed (web-integrity.ts). */
+  private readonly web: WebIntegrity
   /** Klavidor Server's live socket (live.ts), started and stopped with the open vault. */
   private readonly live: LiveManager
   /** The staged and opened files each page made, let go when its port closes (item-files.ts). */
@@ -193,6 +196,15 @@ export class Background {
     })
     d.vault.onSessionTrusted = (trusted) => this.passkeys.requests.setSessionTrusted(trusted)
     this.account = new AccountManager(d)
+    this.web = new WebIntegrity({
+      verify: (input) => d.core.verifyWebManifest(input),
+      // A page of the extension, which the server has no hand in, beside the tab that shows its web vault
+      warn: async (server, problem) => {
+        const hash = new URLSearchParams({ server, problem }).toString()
+        await chrome.tabs.create({ url: chrome.runtime.getURL(`src/warning/index.html#${hash}`) })
+      },
+      now: d.now,
+    })
     // The live socket nudges a sync (and a look at the approvals) at once; the alarms stay as the floor
     this.live = new LiveManager({
       upgrade: async () => (await d.core.liveUpgrade?.()) ?? null,
@@ -212,6 +224,8 @@ export class Background {
 
   /** Restores an open vault, or finishes locking an expired one. */
   async init(): Promise<void> {
+    // Before anything is cleared: after a sleep the PIN goes, whatever became of the open vault
+    await watchPin(this.d.now, this.d.screenLocked).catch(() => undefined)
     await this.d.vault.restore()
   }
 
@@ -345,7 +359,7 @@ export class Background {
     if (step.step !== 'done') return step
     const status = await this.d.sync.signedIn()
     await this.d.sync.showIcon()
-    return status === null ? step : { step: 'done', status }
+    return status === null ? step : { ...step, status }
   }
 
   /** The menu a content script opened is the one that may list and fill, for its frame, field and one-time secret only. */
@@ -393,18 +407,6 @@ export class Background {
     if (grant === undefined || grant.token !== token || this.d.now() - grant.at > menuGraceMs)
       throw new BackgroundError('refused')
     await this.renewMenu(sender.tabId, token)
-  }
-
-  /** The menu frame may unlock only with a live menu grant or a live passkey card's secret. */
-  private async authorizeUnlock(sender: PageSender, token: string | undefined): Promise<void> {
-    if (sender.page !== 'menu') return
-    if (sender.tabId === undefined || token === undefined || token === '')
-      throw new BackgroundError('refused')
-    const grant = (await this.d.tabs.get(sender.tabId)).menu
-    if (grant !== undefined && grant.token === token && this.d.now() - grant.at <= menuGraceMs)
-      return this.renewMenu(sender.tabId, token)
-    if (await this.passkeys.hasToken(sender.tabId, token)) return
-    throw new BackgroundError('refused')
   }
 
   /** The save prompt frame may ask or answer only about its own tab and with the secret minted for that prompt. */
@@ -603,9 +605,9 @@ export class Background {
           throw new BackgroundError('failed')
         await this.opened()
       },
-      unlock: async ({ password, token }, sender) => {
-        this.check(sender, pagesAndMenu)
-        await this.authorizeUnlock(sender, token)
+      // Never the menu: it is framed by web pages, and the vault password is typed in Klavidor's own windows only
+      unlock: async ({ password }, sender) => {
+        this.check(sender, pages)
         if (!(await core.state()).exists) throw new BackgroundError('noVault')
         const result = await core.unlock(password)
         if (result.ok) {
@@ -773,18 +775,16 @@ export class Background {
             (sender.page === 'popup' &&
               message.confirmed === true &&
               message.shownOrigin !== undefined),
-          // The popup's fill holds http pages to the confirmation too
-          sender.page === 'popup',
         )
         try {
           await filling
         } catch (error) {
-          // A pick of an item the site isn't offered, which this browser's menu can't confirm
+          // A pick of an item the site isn't offered, or on an http page, which this browser's menu can't confirm
           if (
             unchecked &&
             message.picked === true &&
             error instanceof BackgroundError &&
-            error.code === 'noMatch'
+            (error.code === 'noMatch' || error.code === 'insecure')
           )
             throw new BackgroundError('elsewhere')
           throw error
@@ -868,32 +868,44 @@ export class Background {
         await this.needOpen()
         return core.syncStatus()
       },
-      signInKemlock: async ({ server, email, password }, sender) => {
+      signInKemlock: async ({ server, email, password, secretKey }, sender) => {
         this.check(sender, pages)
         await this.needOpen()
-        return this.afterSignIn(await core.signInKemlock({ server, email, password }))
+        return this.afterSignIn(
+          await core.signInKemlock({
+            server,
+            email,
+            password,
+            ...(secretKey === undefined ? {} : { secretKey }),
+          }),
+        )
       },
       forgetServerIdentity: async ({ server }, sender) => {
         this.check(sender, pages)
         await this.needOpen()
         await core.forgetServerIdentity(server)
       },
-      signInKemlockSso: async ({ server, email }, sender) => {
+      signInKemlockSso: async ({ server, email, secretKey }, sender) => {
         this.check(sender, pages)
         await this.needOpen()
         if (core.signInKemlockSso === undefined) throw new BackgroundError('unsupported')
         const step = await core.signInKemlockSso({
           server,
           ...(email === undefined ? {} : { email }),
+          ...(secretKey === undefined ? {} : { secretKey }),
         })
         return this.afterSignIn(this.withExtensionId(step))
       },
-      signInKemlockPasskey: async ({ server, email }, sender) => {
+      signInKemlockPasskey: async ({ server, email, secretKey }, sender) => {
         this.check(sender, pages)
         await this.needOpen()
         if (core.signInKemlockPasskey === undefined) throw new BackgroundError('unsupported')
         return this.afterSignIn(
-          await core.signInKemlockPasskey({ server, ...(email === undefined ? {} : { email }) }),
+          await core.signInKemlockPasskey({
+            server,
+            ...(email === undefined ? {} : { email }),
+            ...(secretKey === undefined ? {} : { secretKey }),
+          }),
         )
       },
       signInWebdav: async ({ folder, username, password }, sender) => {
@@ -909,6 +921,18 @@ export class Background {
       cancelSignIn: async (_message, sender) => {
         this.check(sender, pages)
         await this.cancelSignIn()
+      },
+      webCheck: async (_message, sender) => {
+        this.check(sender, pages)
+        await this.needOpen()
+        const sync = (await core.state()).sync
+        return sync?.place === 'kemlock' ? this.web.last(sync.server) : null
+      },
+      webAccept: async (_message, sender) => {
+        this.check(sender, pages)
+        await this.needOpen()
+        const sync = (await core.state()).sync
+        if (sync?.place === 'kemlock') await this.web.accept(sync.server)
       },
       checkServer: async ({ server }, sender) => {
         this.check(sender, pages)
@@ -930,16 +954,69 @@ export class Background {
         await this.d.sync.showIcon()
         return status
       },
+      acceptServedKeys: async ({ account, fingerprint }, sender) => {
+        this.check(sender, pages)
+        await this.needOpen()
+        await core.acceptServedKeys(account, fingerprint)
+      },
+      answerHomeChange: async ({ key, agree }, sender) => {
+        this.check(sender, pages)
+        await this.needOpen()
+        return core.answerHomeChange(key, agree)
+      },
+      ownKeys: async (_message, sender) => {
+        this.check(sender, pages)
+        await this.needOpen()
+        return core.ownKeys()
+      },
       heldItems: async (_message, sender) => {
         this.check(sender, pages)
         await this.needOpen()
         return core.heldItems()
       },
-      keepHeld: async ({ item }, sender) => {
+      keepHeld: async ({ item, seen }, sender) => {
         this.check(sender, pages)
         await this.needOpen()
-        await core.keepHeld(item)
+        await core.keepHeld(item, seen)
         await this.d.sync.showIcon()
+      },
+      keepAllHeld: async ({ shown }, sender) => {
+        this.check(sender, pages)
+        await this.needOpen()
+        const left = await core.keepAllHeld(shown)
+        await this.d.sync.showIcon()
+        return left
+      },
+      heldUnsignedUnexpected: async (_message, sender) => {
+        this.check(sender, pages)
+        await this.needOpen()
+        return core.heldUnsignedUnexpected()
+      },
+      heldContent: async ({ item }, sender) => {
+        this.check(sender, pages)
+        await this.needOpen()
+        return core.heldContent(item)
+      },
+      keptBack: async ({ space }, sender) => {
+        this.check(sender, pages)
+        await this.needOpen()
+        return core.keptBack(space)
+      },
+      saveAgain: async ({ item, from, space }, sender) => {
+        this.check(sender, pages)
+        await this.needOpen()
+        await core.saveAgain(item, from, space)
+        await this.d.sync.showIcon()
+      },
+      forgetNotKept: async ({ server, count, latest }, sender) => {
+        this.check(sender, pages)
+        await this.needOpen()
+        await core.forgetNotKept({ server, count, ...(latest === undefined ? {} : { latest }) })
+      },
+      forgetLost: async ({ item, space }, sender) => {
+        this.check(sender, pages)
+        await this.needOpen()
+        await core.forgetLost(item, space)
       },
       deleteHeld: async ({ item }, sender) => {
         this.check(sender, pages)
@@ -1231,7 +1308,9 @@ export class Background {
     const codes: CodeView[] = offered
       ? allCodes.filter((code) => match.codes.includes(code.id))
       : allCodes
-    const view: MenuView = { state, match, logins, codes, field: kind }
+    const url = new URL(frame.address)
+    const page = { host: url.host, origin: url.origin, secure: url.protocol === 'https:' }
+    const view: MenuView = { state, match, page, logins, codes, field: kind }
     if (state.sync?.problem === 'sessionEnded') view.signInAgain = true
     await this.passkeys.addTo(view, tabId, frameId, frame.documentId)
     if (field.kind === 'newPassword') {
@@ -1315,6 +1394,9 @@ export class Background {
       fields: async ({ fields, asked }, sender) => {
         const address = frameAddress(sender)
         await tabs.update(sender.tabId, (state) => {
+          // Another document in the frame: a menu opened on the one before answers nothing about this one
+          const before = state.frames[sender.frameId]
+          const replaced = before !== undefined && before.documentId !== sender.documentId
           state.frames[sender.frameId] = {
             ...(sender.documentId === undefined ? {} : { documentId: sender.documentId }),
             origin: sender.origin,
@@ -1323,14 +1405,18 @@ export class Background {
           }
           if (
             state.menu?.frameId === sender.frameId &&
-            !fields.some((field) => field.id === state.menu?.fieldId)
+            (replaced || !fields.some((field) => field.id === state.menu?.fieldId))
           )
             delete state.menu
         })
         const host = address === null ? null : hostOf(address)
         // The button is Klavidor's to draw only where the person has not hidden it (Settings › Excluded sites, the in-field menu)
         const prefs = await readPrefs()
-        const here = (await allSitesGranted()) && !(host !== null && (await isButtonHidden(host)))
+        // A frame with no address (a sandbox) is offered nothing, so it gets no button to open an empty menu with
+        const here =
+          address !== null &&
+          (await allSitesGranted()) &&
+          !(host !== null && (await isButtonHidden(host)))
         const buttons = prefs.buttonsOnPages && here
         // The list that opens when a field is selected goes where the button goes: the same access, and a site that hid the button
         const listOnFocus = prefs.listOnFocus && here
@@ -1516,7 +1602,7 @@ export class Background {
       if (tab?.active !== true) return
       filling = true
       await this.rememberAutoFilled(key)
-      await this.filler.fill({ tabId: sender.tabId, frameId: 0, loginId }, false, false, true)
+      await this.filler.fill({ tabId: sender.tabId, frameId: 0, loginId }, false, true)
     } catch {
       // The page went on, or the fill refused: the person fills it by hand as before
     } finally {
@@ -1835,6 +1921,7 @@ export class Background {
   async onAlarm(alarm: { name: string }): Promise<void> {
     if (alarm.name === idleAlarm || alarm.name === beatAlarm)
       await this.d.autoLock.alarm(alarm.name)
+    if (alarm.name === pinAlarm) await watchPin(this.d.now, this.d.screenLocked)
     await this.d.sync.alarm(alarm.name)
     await this.d.clipboard.alarm(alarm.name)
     await this.account.alarm(alarm.name)
@@ -1851,11 +1938,18 @@ export class Background {
     return this.d.sync.online()
   }
 
-  onIdle(state: string): Promise<void> {
-    return this.d.autoLock.idleState(state)
+  async onIdle(state: string): Promise<void> {
+    try {
+      await this.d.autoLock.idleState(state)
+    } finally {
+      // A locked screen takes the PIN with it, whether or not it locks the vault
+      if (state === 'locked') await dropPin()
+    }
   }
 
   async onTabUpdated(tabId: number, change: { status?: string; url?: string }): Promise<void> {
+    // A new address is checked at once: a page that keeps loading never comes to 'complete'
+    if (change.url !== undefined && change.status !== 'complete') void this.checkWebVault(tabId)
     if (change.status === 'loading') {
       this.loading.add(tabId)
       // Another page: what its frames reported before is not its any more
@@ -1874,7 +1968,23 @@ export class Background {
       this.loading.delete(tabId)
       await this.passkeys.reap(tabId)
       void this.refreshBadge(tabId)
+      void this.checkWebVault(tabId)
       await this.promptIfDue(tabId, true)
+    }
+  }
+
+  /** A tab that shows the web vault of a server the person is signed in to has its files checked. */
+  private async checkWebVault(tabId: number): Promise<void> {
+    try {
+      // The browser tells the address of a site the person gave access to, the server signed in to among them
+      const address = (await chrome.tabs.get(tabId)).url
+      if (address === undefined || !address.startsWith('https://')) return
+      const state = await this.d.core.state()
+      const sync = state.sync
+      const server = !state.unlocked ? undefined : sync?.place === 'kemlock' ? sync.server : null
+      await this.web.visited(address, server)
+    } catch {
+      // The tab is gone, or the core is not up: the next visit is checked
     }
   }
 
@@ -2167,7 +2277,6 @@ export class Background {
         await this.filler.fill(
           action === 'login' ? { tabId, loginId: ids[0]! } : { tabId, codeId: ids[0]! },
           false,
-          true,
         )
         return
       } catch {
@@ -2236,10 +2345,27 @@ export async function createBackground(
         return defaultAutoLockSettings
       }
     },
-    () => vault.lock(),
+    async (reason) => {
+      try {
+        await vault.lock()
+      } finally {
+        // The PIN opens the vault after its idle time, not after a sleep or a locked screen
+        if (reason !== 'idle') await dropPin()
+      }
+    },
   )
   vault.autoLock = autoLock
-  const bg = new Background({ core, tabs, toolbar, sync, clipboard, autoLock, vault, now })
+  const bg = new Background({
+    core,
+    tabs,
+    toolbar,
+    sync,
+    clipboard,
+    autoLock,
+    vault,
+    now,
+    ...(options.screenLocked === undefined ? {} : { screenLocked: options.screenLocked }),
+  })
   await bg.init()
   return bg
 }

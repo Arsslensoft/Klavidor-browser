@@ -15,6 +15,7 @@ import {
 import { t } from '../shared/ui/i18n'
 import { described } from './errors'
 import { dateOf } from './format'
+import { useFreshProof } from './fresh-proof'
 import { displayPiece, isOneOf } from './model'
 import { ProofField } from './proof'
 import { account, AccountError } from './send'
@@ -25,12 +26,16 @@ type Stage =
 
 export function RecoveryPanel() {
   const say = useToast()
-  const record = useLoad(async () => (await described(account('recoveryKit'))).kit)
+  const record = useLoad(async () => described(account('recoveryKit')))
   const runner = useRunner()
   const [stage, setStage] = useState<Stage>({ name: 'idle' })
   const [typed, setTyped] = useState('')
   const [proof, setProof] = useState('')
-  const kit = record.value
+  const kit = record.value?.kit
+  // A server may want a fresh proof with an account's first kit
+  const first = useFreshProof(
+    stage.name === 'made' && kit === null && record.value?.firstNeedsProof === true,
+  )
 
   const make = () =>
     void runner.run(async () => {
@@ -54,6 +59,7 @@ export function RecoveryPanel() {
       }
       await account('kitKeep', {
         piece: typed,
+        ...first.args,
         ...(proof.trim() === '' ? {} : { proof: proof.trim() }),
       })
       setStage({ name: 'idle' })
@@ -103,7 +109,7 @@ export function RecoveryPanel() {
             noValidate
             onSubmit={(event) => {
               event.preventDefault()
-              if (!runner.busy && typed.trim() !== '') keep(stage.pieces)
+              if (!runner.busy && typed.trim() !== '' && first.given) keep(stage.pieces)
             }}
           >
             <TextField
@@ -120,13 +126,17 @@ export function RecoveryPanel() {
                 <ProofField value={proof} onInput={setProof} />
               </>
             ) : null}
+            {first.field}
+            {first.error !== undefined ? <Notice kind="error">{first.error}</Notice> : null}
             <div class="actions start">
               <Button
                 type="submit"
                 kind="primary"
                 busy={runner.busy}
                 disabled={
-                  typed.trim() === '' || (kit !== null && kit !== undefined && proof.trim() === '')
+                  typed.trim() === '' ||
+                  !first.given ||
+                  (kit !== null && kit !== undefined && proof.trim() === '')
                 }
               >
                 {t('account_recovery_keep')}

@@ -17,6 +17,7 @@ import 'item_extras.dart';
 import 'item_files.dart';
 import 'keys_service.dart';
 import 'matching.dart';
+import 'new_password.dart';
 import 'passkey_service.dart';
 import 'platform.dart';
 import 'reports_service.dart';
@@ -28,6 +29,7 @@ import 'transfer_service.dart';
 import 'ui_service.dart';
 import 'username_tools.dart';
 import 'vault_service.dart';
+import 'web_manifest.dart';
 
 /// Opens the vault's storage and answers calls.
 class CoreService {
@@ -160,6 +162,9 @@ class CoreService {
     'syncStatus',
     'signInKemlock',
     'forgetServerIdentity',
+    'acceptServedKeys',
+    'answerHomeChange',
+    'ownKeys',
     'signInKemlockSso',
     'signInKemlockPasskey',
     'signInWebdav',
@@ -170,7 +175,14 @@ class CoreService {
     'confirmRemovals',
     'acceptRestored',
     'heldItems',
+    'heldContent',
+    'keepAllHeld',
+    'heldUnsignedUnexpected',
     'keepHeld',
+    'keptBack',
+    'saveAgain',
+    'forgetLost',
+    'forgetNotKept',
     'deleteHeld',
     'keepRemovals',
     'restartSyncFile',
@@ -186,6 +198,7 @@ class CoreService {
     'siteExclusions',
     'setSiteExclusion',
     'checkServer',
+    'verifyWebManifest',
     'passkeyUnlockInfo',
     'passkeyUnlockPrepare',
     'addPasskeyUnlock',
@@ -356,6 +369,11 @@ class CoreService {
     if (loaded && !sync.syncsAnywhere) await vault.purgeIfDue();
     // The settings kept here before the synced item existed move to it, once the account (and so the item's id) is known
     await vault.migrateReportSettings();
+    try {
+      await sync.spaces.removeUnprefixedNotes();
+    } catch (_) {
+      // Left for the next unlock: the vault opens
+    }
   }
 
   /// Everything that holds a file's bytes or a definition lets go: the vault locks, or is removed.
@@ -550,6 +568,7 @@ class CoreService {
       if (!_afterLocking.contains(method)) throw const CoreFailure(CoreFailure.locked, 'the vault is locked');
       await locking.future;
     }
+    if (method == 'verifyWebManifest') return verifyWebManifestArgs(args.isEmpty ? null : args[0]);
     if (keys.handles(method)) return keys.call(method, args);
     if (usernameMethods.contains(method)) return usernames.call(method, args);
     if (ui.handles(method)) return ui.call(method, args);
@@ -572,7 +591,9 @@ class CoreService {
           if (vault.storage.failed) 'storageFailed': true,
         };
       case 'createVault':
-        await vault.createVault(_string(args, 0));
+        final password = _string(args, 0);
+        if (!strongEnough(vault, password)) throw const CoreFailure(CoreFailure.invalid, 'the password is too weak');
+        await vault.createVault(password);
         await _opened();
         return null;
       case 'unlock':
@@ -582,6 +603,7 @@ class CoreService {
       case 'lock':
         final locking = _locking ??= Completer<void>();
         try {
+          await account.settle();
           await sync.settle();
           _forgetFiles();
           sends.unload();
@@ -670,6 +692,13 @@ class CoreService {
         return sync.signInWebdav(_object(args, 0));
       case 'answerStep':
         return sync.answer(_object(args, 0));
+      case 'acceptServedKeys':
+        await sync.acceptServedKeys(_string(args, 0), _string(args, 1));
+        return null;
+      case 'ownKeys':
+        return sync.ownKeys();
+      case 'answerHomeChange':
+        return sync.answerHomeChange(_string(args, 0), agree: args.length > 1 && args[1] == true);
       case 'cancelSignIn':
         await sync.cancelSignIn();
         return null;
@@ -688,8 +717,45 @@ class CoreService {
         return sync.keepRemovals();
       case 'heldItems':
         return sync.heldItems();
+      case 'heldContent':
+        return sync.heldContent(_string(args, 0));
+      case 'keepAllHeld':
+        final list = args.isEmpty ? null : args[0];
+        return sync.keepAllHeld({
+          if (list is List<Object?>)
+            for (final entry in list)
+              if (entry case {'item': final String item})
+                item: switch (entry['seen']) {
+                  final String seen => seen,
+                  _ => null,
+                },
+        });
+      case 'heldUnsignedUnexpected':
+        return sync.heldUnsignedUnexpected();
       case 'keepHeld':
-        await sync.releaseHeld(_string(args, 0), keep: true);
+        await sync.releaseHeld(_string(args, 0), keep: true, seen: _optionalString(args, 1));
+        return null;
+      case 'keptBack':
+        return sync.keptBack(_optionalString(args, 0));
+      case 'saveAgain':
+        await sync.saveAgain(_string(args, 0), lost: _string(args, 1) == 'lost', space: _optionalString(args, 2));
+        return null;
+      case 'forgetLost':
+        await sync.forgetLost(_string(args, 0), _optionalString(args, 1));
+        return null;
+      case 'forgetNotKept':
+        final notice = _object(args, 0);
+        await sync.forgetNotKept(
+          '${notice['server']}',
+          count: switch (notice['count']) {
+            final int count => count,
+            _ => 0,
+          },
+          latest: switch (notice['latest']) {
+            final String latest => latest,
+            _ => null,
+          },
+        );
         return null;
       case 'deleteHeld':
         await sync.releaseHeld(_string(args, 0), keep: false);

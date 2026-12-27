@@ -346,18 +346,6 @@ p.muted {
   display: none;
 }
 
-.unlock {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.unlock .notice {
-  margin: 0 8px;
-  padding: 0;
-  background: transparent;
-}
-
 .footer {
   display: flex;
   margin: 2px 4px 0;

@@ -170,6 +170,15 @@ void main() {
     expect(waitOf(const KmError(KmProblem.rateLimited, retryAfter: 0)), 5);
   });
 
+  test('a run without the server asks it nothing and takes nothing off', () async {
+    await serverHoldsTheNote();
+    // Listing no space: a run that asked would take the note off
+    await spaces.runAll(reachable: false);
+    expect(core.vault.lists.notes.single.id, noteId);
+    expect(host.scopeStates[space]!.known, [noteId]);
+    expect(spaces.problems, isEmpty);
+  });
+
   test('an item the server never had stays when its space is no longer listed', () async {
     await spaces.runAll();
     expect(core.vault.lists.notes.single.id, noteId);

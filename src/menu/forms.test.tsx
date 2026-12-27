@@ -234,6 +234,7 @@ describe('the confirmation before a frame or an http page', () => {
         fieldId: 'n',
         cardId: 'k1',
         picked: true,
+        shownOrigin: 'https://js.paymentcloud.example',
         tracked: true,
         token: 'tok',
       },

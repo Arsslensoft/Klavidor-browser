@@ -109,8 +109,11 @@ class SiteMatcher {
   bool _fills(WebsiteRule rule, Page page) => fillsOn(rule, page.address, registrable: owned, isShared: isSharedHost);
 
   /// Whether a domain a code's service is known under ([autofillDomains]) fills on [page]: a `=host` only there and on its
-  /// own `www.`, any other on its registrable domain and the hosts under it.
+  /// own `www.`, any other on its registrable domain and the hosts under it. Over plain `http` only on a home or office network,
+  /// as for a website saved without a scheme.
   bool _domainFills(String domain, Page page) {
+    // The core's rule for schemes, asked of a website saved as this very host with none
+    if (!fillsOn(WebsiteRule(page.host), page.address)) return false;
     if (domain.startsWith('=')) {
       final host = domain.substring(1);
       return page.host == host || page.host == 'www.$host';

@@ -61,6 +61,27 @@ describe('Home says where the vault syncs', () => {
     expect(fake.storage['kemlock_sync_place']).toBe('kemlock')
   })
 
+  it('says the vault is syncing only until the sync is done', async () => {
+    let running = true
+    let asked = 0
+    background.reset({
+      ...unlockedHandlers({ codes: [code()], logins: [login()] }),
+      syncStatus: (() => {
+        asked++
+        return syncStatus({ place: 'kemlock', lastSync: Date.now(), running })
+      }) as never,
+    })
+    const root = await openPopup()
+    const foot = () => root.querySelector('footer')?.textContent
+    expect(foot()).toContain('Klavidor Server · syncing')
+    running = false
+    await vi.waitFor(() => expect(foot()).toContain('Klavidor Server · synced'), { timeout: 5000 })
+    // Nothing is asked again once it is done
+    const before = asked
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    expect(asked).toBe(before)
+  })
+
   it('puts a banner above the lists when sync stopped, in the app’s words, with Sign in again', async () => {
     background.reset({
       ...unlockedHandlers({ codes: [code()], logins: [login()] }),

@@ -19,6 +19,7 @@ import 'failure.dart';
 import 'item_extras.dart';
 import 'keys_args.dart';
 import 'keys_views.dart';
+import 'new_password.dart';
 import 'pgp_service.dart';
 import 'vault_service.dart';
 
@@ -199,6 +200,10 @@ class KeysService {
     final passphrase = fieldString(args, 'passphrase');
     if (passphrase != null && (passphrase.isEmpty || purpose != 'file')) {
       throw const CoreFailure(CoreFailure.invalid, 'a passphrase is empty, or for something that is not a file');
+    }
+    // A passphrase that protects a file is a password being set: held to the same rule as every other
+    if (passphrase != null && !strongEnough(vault, passphrase, userInputs: [key.name])) {
+      throw const CoreFailure('weakPassphrase', 'the passphrase is too weak');
     }
     if (key.isOnCard) throw const CoreFailure('keyOnCard', 'the private half is on a security key');
     if (purpose == 'file' && key.spaceId != null) {

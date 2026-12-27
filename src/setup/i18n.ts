@@ -29,5 +29,6 @@ export function tCount(name: string, count: number): string {
 export function problemText(problem: string, message?: string): string {
   // The app's words for this one speak of Vaultwarden, which no sign-in here is to
   if (problem === 'unsupported') return t('setup_problem_unsupported')
+  if (problem === 'weakPassphrase') return t('setup_problem_weakPassphrase')
   return maybe(`sync_problem_${problem}`) ?? message ?? t('setup_error_unknown')
 }

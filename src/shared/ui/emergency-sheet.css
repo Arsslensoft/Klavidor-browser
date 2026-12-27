@@ -1,0 +1,74 @@
+.emergency-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid currentColor;
+  border-radius: 12px;
+}
+
+.emergency-sheet p,
+.emergency-sheet dl,
+.emergency-sheet dd {
+  margin: 0;
+}
+
+.emergency-sheet dt {
+  margin-top: 8px;
+  font-size: 13px;
+  opacity: 0.75;
+}
+
+.emergency-sheet svg.qr {
+  align-self: center;
+}
+
+.sheet-title {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.sheet-key {
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.sheet-line {
+  height: 30px;
+  border-bottom: 1px solid currentColor;
+}
+
+.sheet-small {
+  font-size: 13px;
+}
+
+/* While a sheet is on the page, printing gives the sheet and nothing else (and what is marked to be kept with it,
+   `.keep-sheets`). The rest is taken out, not hidden, so no empty page is printed. */
+@media print {
+  body:has(.emergency-sheet)
+    *:not(:has(.emergency-sheet)):not(.emergency-sheet, .emergency-sheet *):not(
+      .keep-sheets,
+      .keep-sheets *
+    ) {
+    display: none !important;
+  }
+
+  /* What holds the sheet lays out as a plain block: a set height or a scrolling box would cut it */
+  body:has(.emergency-sheet),
+  body *:has(.emergency-sheet) {
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+
+  body:has(.emergency-sheet) .emergency-sheet {
+    color: #000;
+    background: #fff;
+  }
+}

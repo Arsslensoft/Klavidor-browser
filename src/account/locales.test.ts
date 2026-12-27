@@ -101,6 +101,18 @@ describe('the account strings', () => {
       'emailChangeStale',
       'pieceMismatch',
       'phraseMismatch',
+      'wrongWords',
+      'tooManyTries',
+      'secretKeyRequired',
+      'secretKeyNotHeld',
+      'secretKeyNotShown',
+      'secretKeyNotTyped',
+      'secretKeyUnsupported',
+      'secretKeyDiffers',
+      'otherSecretKey',
+      'keyChanged',
+      'weakPassword',
+      'serverKeyUnknown',
       'noKey',
       'expired',
       'changed',
@@ -137,7 +149,6 @@ describe('the account strings', () => {
       .sort()
     // Names, codes and numbers that read the same in both languages
     expect(same).toEqual([
-      'account_approvals_from',
       'account_kind_amethystora',
       'account_move_kind_contact',
       'account_move_kind_note',
