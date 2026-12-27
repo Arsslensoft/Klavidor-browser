@@ -169,9 +169,18 @@ extension VaultReports on VaultService {
       leakCheck: other.leakCheck,
       listRefresh: other.listRefresh,
       oldPasswordDays: other.oldPasswordDays,
+      chainedSpaces: other.chainedSpaces,
+      chainHeads: other.chainHeads,
       extra: other.extra,
     );
   }
+
+  /// Keeps [head] as the head of [space]'s chain in the synced settings: a new device of the account holds a server to it.
+  Future<void> keepChainHead(String space, ChainHead head) => _locked(() async {
+    final session = requireSession();
+    final held = reportSettings;
+    if (held.chainHeads[space] != head) await _storeSettings(held.withChainHead(space, head), session);
+  });
 
   /// This device's answer about the password check, in the browser's own storage (never synced).
   LeakCheckConfirmation get leakConfirmation => LeakCheckConfirmation(store);

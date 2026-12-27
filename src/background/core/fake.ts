@@ -3,6 +3,7 @@
 // compute real TOTP, logins matched by an approximation of the registrable domain, the generator,
 // health and a pretend sync. It follows `CoreApi`'s contract, not the app's formats.
 import type { AccountRequest, AccountResult } from '../../shared/account'
+import type { WebManifestSignature } from '../../shared/web-check'
 import { FakeAccount } from './fake-account'
 import { exclusionKinds, type ExclusionKind, type SiteExclusion } from '../../shared/fill-api'
 import type {
@@ -61,8 +62,14 @@ import type {
   VaultState,
   WebdavSignIn,
   WebsiteRuleView,
+  KeyMark,
 } from '../../shared/api'
-import type { HeldItemView } from '../../shared/spaces-api'
+import type {
+  HeldContentView,
+  HeldItemView,
+  KeptBackView,
+  KeptNotice,
+} from '../../shared/spaces-api'
 import { FakeSends } from './fake-sends'
 import { FakeTrash } from './fake-trash'
 import type { TrashCount, TrashEntry } from '../../shared/trash-api'
@@ -1472,6 +1479,22 @@ export class FakeCore implements CoreApi {
     return { step: 'done', status: structuredClone(status) }
   }
 
+  async acceptServedKeys(): Promise<void> {
+    this.log('acceptServedKeys')
+  }
+
+  async answerHomeChange(): Promise<SyncStatus> {
+    this.log('answerHomeChange')
+    const status = (await this.state()).sync
+    if (status === undefined || status === null) throw new Error('sync is off')
+    return status
+  }
+
+  async ownKeys(): Promise<KeyMark | null> {
+    this.log('ownKeys')
+    return null
+  }
+
   async forgetServerIdentity(): Promise<void> {
     this.log('forgetServerIdentity')
   }
@@ -1519,6 +1542,12 @@ export class FakeCore implements CoreApi {
       default:
         return this.joined(step.place, step.server, step.account)
     }
+  }
+
+  // The fake's signatures: both say so, or the manifest doesn't pass
+  async verifyWebManifest(input: WebManifestSignature): Promise<boolean> {
+    this.log('verifyWebManifest')
+    return input.ed25519 === 'signed' && input.mldsa65 === 'signed'
   }
 
   async checkServer(server: string): Promise<ServerCheck> {
@@ -1584,6 +1613,57 @@ export class FakeCore implements CoreApi {
 
   async heldItems(): Promise<HeldItemView[]> {
     return this.held
+  }
+
+  heldContents: Record<string, HeldContentView> = {}
+  keptBackBy: KeptBackView = { notKept: [], lost: [] }
+
+  /** What `keepAllHeld` was given, the ids it leaves held, and whether unsigned items are unexpected. */
+  keptAll: { item: string; seen?: string }[] = []
+  leftHeld: string[] = []
+  unsignedUnexpected = false
+
+  async keepAllHeld(shown: { item: string; seen?: string }[]): Promise<string[]> {
+    this.log('keepAllHeld')
+    this.keptAll = shown
+    const left = this.leftHeld
+    this.held = this.held.filter(
+      (other) => left.includes(other.id) || !shown.some((one) => one.item === other.id),
+    )
+    return left
+  }
+
+  async heldUnsignedUnexpected(): Promise<boolean> {
+    return this.unsignedUnexpected
+  }
+
+  async heldContent(item: string): Promise<HeldContentView | null> {
+    return this.heldContents[item] ?? null
+  }
+
+  async keptBack(): Promise<KeptBackView> {
+    return this.keptBackBy
+  }
+
+  async saveAgain(item: string): Promise<void> {
+    this.log('saveAgain')
+    await this.forgetLost(item)
+  }
+
+  async forgetNotKept(notice: KeptNotice): Promise<void> {
+    this.log('forgetNotKept')
+    this.keptBackBy = {
+      ...this.keptBackBy,
+      notKept: this.keptBackBy.notKept.filter((other) => other.server !== notice.server),
+    }
+  }
+
+  async forgetLost(item: string): Promise<void> {
+    this.log('forgetLost')
+    this.keptBackBy = {
+      ...this.keptBackBy,
+      lost: this.keptBackBy.lost.filter((other) => other.id !== item),
+    }
   }
 
   async keepHeld(item: string): Promise<void> {
@@ -1720,8 +1800,12 @@ export class FakeCore implements CoreApi {
     return this.sends.make(input)
   }
 
-  sendsUpdate(id: string, patch: SendPatch): Promise<SendResult<null>> {
+  sendsUpdate(id: string, patch: SendPatch): Promise<SendResult<{ linkChanged: boolean }>> {
     return this.sends.update(id, patch)
+  }
+
+  sendsPasswordProtects(): Promise<SendResult<boolean>> {
+    return this.sends.passwordProtects()
   }
 
   sendsDelete(id: string): Promise<SendResult<null>> {

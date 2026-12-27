@@ -7,7 +7,7 @@ import type { PinResult, PinStatus } from '../shared/ui-api'
 import { installChromeMock } from './test/chrome-mock'
 import { creation } from './test/passkey-kit'
 import { content, harness, popup, setup, useClock, type Harness } from './test/harness'
-import { pinSessionKey } from './shell'
+import { pinAlarm, pinLifetimeMs, pinSessionKey } from './shell'
 
 let h: Harness
 beforeEach(async () => {
@@ -201,6 +201,62 @@ describe('the PIN', () => {
       ok: false,
       error: 'unsupported',
     })
+  })
+
+  it('lives a few hours: then only the password opens the vault, with the alarm or without it', async () => {
+    await pinSet()
+    expect(h.mock.alarms.has(pinAlarm)).toBe(true)
+    await h.ok({ kind: 'lock' })
+    vi.setSystemTime(Date.now() + pinLifetimeMs)
+    expect(await pinUnlock('246810')).toEqual({ ok: true, value: { ok: false, wiped: true } })
+    expect(h.mock.session.has(pinSessionKey)).toBe(false)
+    expect(h.mock.alarms.has(pinAlarm)).toBe(false)
+    expect(await unlocked()).toBe(false)
+  })
+
+  const wiped = { ok: true, value: { ok: false, wiped: true } }
+  const minutes = (count: number) => vi.setSystemTime(Date.now() + count * 60_000)
+
+  it('stays through the idle lock while its alarm runs, and goes once a beat is missed', async () => {
+    await pinSet()
+    await h.ok({ kind: 'lock' })
+    minutes(1)
+    await h.bg.onAlarm({ name: pinAlarm })
+    expect(await h.ok<PinStatus>({ kind: 'pinStatus' })).toEqual({ available: true, set: true })
+    // Ten minutes without a beat: the computer slept
+    minutes(10)
+    await h.bg.onAlarm({ name: pinAlarm })
+    expect(h.mock.session.has(pinSessionKey)).toBe(false)
+    expect(h.mock.alarms.has(pinAlarm)).toBe(false)
+    expect(await pinUnlock('246810')).toEqual(wiped)
+  })
+
+  it('goes at a screen lock, with the vault open or already locked', async () => {
+    await pinSet()
+    await h.ok({ kind: 'lock' })
+    await h.bg.onIdle('locked')
+    expect(h.mock.session.has(pinSessionKey)).toBe(false)
+    await h.ok({ kind: 'unlock', password: 'correct horse' })
+    await pinSet()
+    await h.bg.onIdle('idle')
+    expect(h.mock.session.has(pinSessionKey)).toBe(true)
+    await h.bg.onIdle('locked')
+    expect(h.mock.session.has(pinSessionKey)).toBe(false)
+    expect(await unlocked()).toBe(false)
+  })
+
+  it('goes when a worker is started again after a sleep, and when the clock is set back', async () => {
+    await pinSet()
+    await h.ok({ kind: 'lock' })
+    minutes(10)
+    h = await h.restart()
+    expect(h.mock.session.has(pinSessionKey)).toBe(false)
+    await h.ok({ kind: 'unlock', password: 'correct horse' })
+    await pinSet()
+    await h.ok({ kind: 'lock' })
+    minutes(-30)
+    expect(await pinUnlock('246810')).toEqual(wiped)
+    expect(await unlocked()).toBe(false)
   })
 
   it('has no effect on an open vault, and is not asked for one that does not exist', async () => {

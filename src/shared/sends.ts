@@ -49,6 +49,8 @@ export type SendsListing =
 export interface SendDetail extends SendView {
   notes?: string
   text?: string
+  /** A text Send whose password protects its contents: the text isn't read without it, and changing it needs it. */
+  sealed?: boolean
 }
 
 /** What a Send call can fail with, in the words the pages know. */
@@ -75,6 +77,18 @@ export type SendProblem =
   | 'invalid'
   | 'passwordRequired'
   | 'wrongPassword'
+  /** The link lacks the part that says its password protects the contents. */
+  | 'incompleteLink'
+  /** The link was made by a newer version. */
+  | 'newerLink'
+  /** The server's number of Sends is reached. */
+  | 'sendLimit'
+  /** The server's disk is nearly full. */
+  | 'serverStorage'
+  /** The answer to a change of the link was lost: the link may be another one now. */
+  | 'linkUncertain'
+  /** The answer to a change of password was lost: it may be the new one or still the old one. */
+  | 'passwordUncertain'
   /** A payload that isn't the Send's own, or a file of the wrong length: nothing is shown. */
   | 'doesntOpen'
   /** A file over the limit the browser downloads: `size`. */
@@ -95,6 +109,12 @@ export type SendInvalid =
   | 'deletion'
   | 'expiry'
   | 'maxAccess'
+  /** The Send's current password is needed. */
+  | 'passwordNeeded'
+  /** A file Send's password can't be changed. */
+  | 'filePassword'
+  /** The password would only guard the download, and that wasn't accepted. */
+  | 'downloadOnlyPassword'
 
 export interface SendFailure {
   problem: SendProblem
@@ -132,6 +152,8 @@ export interface NewSendInput {
   maxAccess?: number
   /** Its password; the core sends only a proof of it. */
   password?: string
+  /** On a server where a password only guards the download: the person was told so. */
+  acceptDownloadOnlyPassword?: boolean
   hideEmail: boolean
 }
 
@@ -153,6 +175,9 @@ export interface SendPatch {
   newPassword?: string
   /** Takes the password away (not with `newPassword`). */
   removePassword?: boolean
+  /** The password a Send has now, when it protects what is changed. */
+  currentPassword?: string
+  acceptDownloadOnlyPassword?: boolean
 }
 
 /** A Send a recipient opened: what its payload says and what the server added. */

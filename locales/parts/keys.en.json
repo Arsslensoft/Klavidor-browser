@@ -86,6 +86,8 @@
   "keys_onCard": "The private half of this key is on a security key, not in the vault. It can’t be shown, copied or saved here.",
   "keys_inSpace": "This key belongs to a shared space, so it isn’t saved to a file here.",
   "keys_exportBody": "Choose a passphrase to protect the file. It is asked whenever the key is opened.",
+  "keys_exportRule": "At least 12 characters, and hard to guess.",
+  "keys_error_weakPassphrase": "This passphrase is too easy to guess.",
   "keys_exportPassphrase": "Passphrase",
   "keys_exportAgain": "The passphrase again",
   "keys_exportMismatch": "The two passphrases differ.",

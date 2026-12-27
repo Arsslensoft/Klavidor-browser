@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:kemlock_core/crypto/account/bundle.dart';
 import 'package:kemlock_core/crypto/account/encoding.dart';
 import 'package:kemlock_core/crypto/account/kem1.dart';
 import 'package:kemlock_core/crypto/account/kx1.dart';
@@ -578,6 +579,9 @@ class FakeSpaceHost implements SpacesHost {
 
   @override
   Future<T> withAccount<T>(Future<T> Function(KmConnection connection, KmAccount account) action) => action(connection, account);
+
+  @override
+  Future<KeyBundle?> ownBundle() async => account.publicBundle;
 
   /// This browser holds no open account to make a copy's id with.
   bool keyless = false;

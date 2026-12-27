@@ -15,6 +15,7 @@ import { RecoveryPanel } from './recovery'
 import { SecondStepsPanel } from './second-steps'
 import { SignInPanel } from './sign-in'
 import { account, codeOf, vaultIsOpen } from './send'
+import { VaultKeyPanel } from './vault-key'
 
 export const tabIds = [
   'approvals',
@@ -23,6 +24,7 @@ export const tabIds = [
   'recovery',
   'steps',
   'signin',
+  'vaultkey',
   'move',
 ] as const
 export type TabId = (typeof tabIds)[number]
@@ -61,15 +63,26 @@ function Gate({ code, retry }: { code: string; retry: () => void }) {
 function Panel({
   tab,
   approvals,
+  needsProof,
+  clockWrong,
   reload,
 }: {
   tab: TabId
   approvals?: ApprovalView[]
+  needsProof: boolean
+  clockWrong: boolean
   reload: () => Promise<void>
 }) {
   switch (tab) {
     case 'approvals':
-      return <ApprovalsPanel approvals={approvals} reload={reload} />
+      return (
+        <ApprovalsPanel
+          approvals={approvals}
+          needsProof={needsProof}
+          clockWrong={clockWrong}
+          reload={reload}
+        />
+      )
     case 'devices':
       return <DevicesPanel />
     case 'emergency':
@@ -80,6 +93,8 @@ function Panel({
       return <SecondStepsPanel />
     case 'signin':
       return <SignInPanel />
+    case 'vaultkey':
+      return <VaultKeyPanel />
     case 'move':
       return <MovePanel />
   }
@@ -88,11 +103,16 @@ function Panel({
 export function App() {
   const [tab, setTab] = useState<TabId>(() => tabOf(window.location.hash))
   const [approvals, setApprovals] = useState<ApprovalView[] | undefined>(undefined)
+  const [needsProof, setNeedsProof] = useState(false)
+  const [clockWrong, setClockWrong] = useState(false)
   const [gate, setGate] = useState<string | null>(null)
 
   const poll = useCallback(async () => {
     try {
-      setApprovals((await account('approvals')).approvals)
+      const open = await account('approvals')
+      setNeedsProof(open.needsProof)
+      setClockWrong(open.clockWrong === true)
+      setApprovals(open.approvals)
       setGate(null)
     } catch (error) {
       const code = codeOf(error)
@@ -154,12 +174,19 @@ export function App() {
                   { id: 'recovery', label: t('account_tab_recovery') },
                   { id: 'steps', label: t('account_tab_steps') },
                   { id: 'signin', label: t('account_tab_signin') },
+                  { id: 'vaultkey', label: t('account_tab_vaultkey') },
                   { id: 'move', label: t('account_tab_move') },
                 ]}
               />
             </div>
             <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} class="panel">
-              <Panel tab={tab} approvals={approvals} reload={poll} />
+              <Panel
+                tab={tab}
+                approvals={approvals}
+                needsProof={needsProof}
+                clockWrong={clockWrong}
+                reload={poll}
+              />
             </div>
           </>
         )}

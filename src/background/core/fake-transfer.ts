@@ -469,7 +469,7 @@ export class FakeTransfer {
     switch (format) {
       case 'encrypted': {
         const secret = request.exportPassword ?? ''
-        if (secret.length < 8) throw new TransferError('exportTooShort')
+        if (secret.length < 12) throw new TransferError('exportTooShort')
         // The fake vault holds no files, so there is nothing to carry: the archive is the export alone, as the core's is with none
         return file(
           `klavidor-export-${this.stamp()}.json`,
@@ -522,7 +522,7 @@ export class FakeTransfer {
 
   async transferExportQr(request: QrExportRequest): Promise<QrExport> {
     const disk = this.confirm(request.password)
-    if (request.format === 'kemlock' && (request.transferPassword ?? '').length < 8)
+    if (request.format === 'kemlock' && (request.transferPassword ?? '').length < 12)
       throw new TransferError('exportTooShort')
     const batches = Math.max(1, Math.ceil(disk.codes.length / 10))
     // A 21 by 21 code with a finder pattern's corners: not a code any reader reads, only one the page can draw

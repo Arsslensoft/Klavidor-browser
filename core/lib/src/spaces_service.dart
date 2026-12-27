@@ -14,6 +14,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:kemlock_core/core/ids.dart';
+import 'package:kemlock_core/core/storage/key_value_store.dart' show storagePrefix;
 import 'package:kemlock_core/crypto/account/bundle.dart';
 import 'package:kemlock_core/crypto/account/encoding.dart' show CorruptedException, MalformedException, Owner, b64urlEncode, uuidBytes;
 import 'package:kemlock_core/crypto/account/sig2.dart' show SigSuite;
@@ -68,6 +69,7 @@ import 'package:kemlock_core/models/login.dart';
 import 'package:kemlock_core/models/otp_account.dart';
 import 'package:kemlock_core/models/passkey.dart';
 import 'package:kemlock_core/models/payment_card.dart';
+import 'package:kemlock_core/models/report_settings.dart' show ChainHead;
 import 'package:kemlock_core/models/secure_note.dart';
 import 'package:kemlock_core/models/vault_entry.dart';
 import 'package:kemlock_core/models/vault_file.dart';
@@ -177,6 +179,16 @@ typedef SpaceChecks = ({
 /// What a space holds here that its server doesn't (`SpacesService._unsent`).
 typedef _Unsent = ({List<VaultEntry<Object?>> keep, Set<String> sent, Set<String> held});
 
+/// A space as it was read to be shown before the first contact (`SpacesService.contact`).
+typedef _Contact = ({
+  SpaceState state,
+  List<SignedChainEntry> records,
+  FirstContact first,
+  ChainAnchor? anchor,
+  bool ownKeyMismatch,
+  bool restored,
+});
+
 /// A space's own item as the space page lists it.
 typedef _Item = ({String id, String kind, String name});
 
@@ -203,6 +215,9 @@ class SpacesService {
 
   /// The collection of each held item as [held] last listed it.
   final Map<String, String?> _heldCollections = {};
+
+  /// What [contact] last showed of each space: [trust] keeps exactly that.
+  final Map<String, _Contact> _shownContacts = {};
 
   /// The files [holdKeptFiles] brought here, until the items that name them are taken into the person's own vault.
   final Set<String> _heldFiles = {};
@@ -256,6 +271,7 @@ class SpacesService {
     _rows = null;
     _gone.clear();
     _restoreReviews.clear();
+    _shownContacts.clear();
     _heldFiles.clear();
     _heldCollections.clear();
     _listProblem = null;
@@ -275,7 +291,8 @@ class SpacesService {
 
   /// The engine for [space]. [asSpace] is the id the device keeps the space's entries under when it isn't the server's (a WebDAV space
   /// that moved keeps its WebDAV id): the chains the run verifies are reported under it. [joining] and [bridged] are the moved
-  /// space's flags (`KmSpaceSync.joining`, `KmSpaceSync.carriesClosure`).
+  /// space's flags (`KmSpaceSync.joining`, `KmSpaceSync.carriesClosure`). A run gives [heads] to hold the chain heads it learns until
+  /// its own result is in: written at once, they would count as a change made here and the run would be thrown away.
   KmSpaceSync _sync(
     String space,
     KmConnection connection,
@@ -283,6 +300,7 @@ class SpacesService {
     bool joining = false,
     bool bridged = false,
     String? asSpace,
+    Map<String, ChainHead>? heads,
   }) {
     final session = _vault.requireSession();
     final key = spaceCacheKey(space);
@@ -303,6 +321,9 @@ class SpacesService {
       server: connection.server,
       account: account,
       space: space,
+      // The head of each chain travels with the account's settings, so that a new device refuses a shorter or another one
+      loadHead: (id) async => heads?[id] ?? _vault.reportSettings.chainHeads[id],
+      saveHead: heads == null ? _vault.keepChainHead : (id, head) async => heads[id] = head,
       loadCache: cache.read,
       saveCache: cache.write,
       saveSent: cache.writeSent,
@@ -337,6 +358,9 @@ class SpacesService {
     );
   }
 
+  /// The engine of [space] as a sync builds it, for a replacement of the account's vault key (rotation_service.dart).
+  KmSpaceSync spaceSyncFor(String space, KmConnection connection, KmAccount account) => _sync(space, connection, account);
+
   /// Takes the chain a read or a run of [space] verified. [collections] is the collection of each entry when the run knows them;
   /// a read of the chain alone keeps the ones known, so a changed grant is followed at once.
   void report(String space, String account, SpaceState chain, {Map<String, String>? collections}) {
@@ -359,6 +383,14 @@ class SpacesService {
   /// The code of a refusal by one of a space's rules, or null for any other failure.
   String? _namedRefusal(KmError error) {
     if (error.problem == KmProblem.ssoRequired) return 'space_ssoRequired';
+    switch (kmLimitOf(error)) {
+      case KmLimit.spaces:
+        return 'space_limit';
+      case KmLimit.serverStorage:
+        return 'space_serverStorage';
+      case KmLimit.accountStorage || KmLimit.sends || null:
+        break;
+    }
     return switch (error.slug?.split(':').last) {
       'policy-two-step-required' => 'space_policyTwoStep',
       'policy-single-space' => 'space_policySingle',
@@ -440,6 +472,9 @@ class SpacesService {
   /// The name an item's view gives its space: a WebDAV space's own, else the one known, else the start of the id.
   String _spaceName(String id) =>
       _host.syncSettings.spaces.where((space) => space.id == id).firstOrNull?.name ?? _knownName(id) ?? _shortId(id);
+
+  /// The same name, for a screen that is about a space and isn't a list of them.
+  String spaceName(String id) => _spaceName(id);
 
   /// The role and status a row shows for [account] in [state] (the app's `serverSpaceStatus`).
   String _status(SpaceState? state, String account, {required bool accepted, required bool compared}) {
@@ -740,6 +775,13 @@ class SpacesService {
     for (final id in asked.keys)
       if (!made.containsKey(id)) id,
   ]);
+
+  /// The two notes above were once kept without the prefix, so no new worker read them again: what is left of them goes.
+  Future<void> removeUnprefixedNotes() async {
+    for (final key in const [keySpacesOlder, keySpaceDrops]) {
+      await _vault.storage.remove(_vault.registry.vaultKey(key.substring(storagePrefix.length)));
+    }
+  }
 
   /// Finishes the renames a stopped worker left: the entry is stored under its new id, and its pick, place, waiting files, draft,
   /// collection and what links to it may still name the old one. One whose old id is still held was never stored, and is
@@ -1312,6 +1354,7 @@ class SpacesService {
       rows.add({
         'id': member.id,
         'name': named(member.id),
+        if (members.elsewhere.contains(member.id)) 'elsewhere': true,
         'role': member.role.wire,
         'status': _memberStatus(member, accepted: offer != null, reconfirm: reconfirm),
         'you': you,
@@ -1456,6 +1499,7 @@ class SpacesService {
   Future<Map<String, Object?>> contact(String id, {String? person}) => _run((connection, account) async {
     _requireServerSpace(id);
     final read = await _readContact(connection, account, id, person: person);
+    _shownContacts[id] = read;
     final first = read.first;
     final state = read.state;
     final me = state.member(account.accountId);
@@ -1480,8 +1524,10 @@ class SpacesService {
       'invited': me?.status == MemberStatus.invited,
       'inviter': ?inviter?.email,
       'restored': read.restored,
-      // Alone in a restored space, what is compared is this account's own fingerprint as the space records it
-      'own': first.person == account.accountId,
+      // Nobody is left whose keys would show anything of the chain: going on is the person's own choice
+      if (_nobodyLeft(first)) 'nobody': true,
+      // After a restore that choice is offered only where the account's own key vouches for what the server holds
+      if (_nobodyLeft(first) && read.restored && !_vouched(read, account)) 'elsewhere': true,
       'person': ?first.person,
       'personName': ?(first.person == null ? null : named(first.person!)),
       'digits': ?first.bundle?.fingerprintDigits,
@@ -1558,12 +1604,7 @@ class SpacesService {
     _problems.remove(id);
   });
 
-  Future<({SpaceState state, FirstContact first, ChainAnchor? anchor, bool ownKeyMismatch, bool restored})> _readContact(
-    KmConnection connection,
-    KmAccount account,
-    String id, {
-    String? person,
-  }) async {
+  Future<_Contact> _readContact(KmConnection connection, KmAccount account, String id, {String? person}) async {
     final sync = _sync(id, connection, account);
     final contact = await sync.chainForContact();
     final state = contact.state;
@@ -1590,31 +1631,63 @@ class SpacesService {
       ownKeyMismatch = own == null || !confirmRecordsOwnBundle(state, account.accountId, own);
     }
     if (restored) first = restoredContact(first, state, contact.records, account.accountId);
-    return (state: state, first: first, anchor: contact.anchor, ownKeyMismatch: ownKeyMismatch, restored: restored);
+    // With nobody to compare with, a confirmed member's own key is all that is left to look at
+    if (_nobodyLeft(first) && me.isConfirmed) {
+      final own = await _host.ownBundle();
+      ownKeyMismatch = own == null || !confirmRecordsOwnBundle(state, account.accountId, own);
+    }
+    return (
+      state: state,
+      records: contact.records,
+      first: first,
+      anchor: contact.anchor,
+      ownKeyMismatch: ownKeyMismatch,
+      restored: restored,
+    );
   }
 
-  /// The digits matched (or there was nothing to compare): stores the space's anchor as compared. [digits] is what the screen
-  /// showed, and must still be the fingerprint of the key the chain records now, so a key the server changed meanwhile is never
-  /// trusted for what was compared.
+  static bool _nobodyLeft(FirstContact first) => first.kind == ContactKind.pickOwner && first.candidates.isEmpty;
+
+  static bool _vouched(_Contact read, KmAccount account) =>
+      ownKeyVouches(state: read.state, chain: read.records, account: account.accountId, own: account.publicBundle);
+
+  /// The digits matched (or there was nothing to compare): stores the space's anchor as compared. What is stored is the chain
+  /// [contact] showed and the keys in it, never a later answer of the server. [digits] is what the screen showed.
   Future<void> trust(String id, {String? person, String? digits}) => _run((connection, account) async {
     _requireServerSpace(id);
-    final read = await _readContact(connection, account, id, person: person);
+    final read = _shownContacts[id];
+    if (read == null || (person != null && read.first.person != person)) {
+      throw const CoreFailure('space_mismatch', 'read the contact again');
+    }
     final first = read.first;
     final anchor = read.anchor;
     if (anchor == null) throw const CoreFailure('space_invalid', 'the chain gives no anchor');
     if (read.ownKeyMismatch) throw const CoreFailure('space_ownKey', 'the chain records another key for this account');
+    KeyBundle? keys;
+    KmUncompared? without;
     switch (first.kind) {
       case ContactKind.creator || ContactKind.vouched:
-        break;
+        // Nothing to compare: the account's own key vouches for the chain
+        without = KmUncompared.nobodyToCompare;
       case ContactKind.compare:
         final bundle = first.bundle;
         if (!first.canCompare || bundle == null || digits == null || bundle.fingerprintDigits != digits) {
           throw const CoreFailure('space_mismatch', 'the fingerprint is not the one that was compared');
         }
+        keys = bundle;
       case ContactKind.pickOwner:
-        throw const CoreFailure('space_invalid', 'an Owner to compare with has to be picked first');
+        if (first.candidates.isNotEmpty) throw const CoreFailure('space_invalid', 'an Owner to compare with has to be picked first');
+        if (read.restored && !_vouched(read, account)) throw const CoreFailure('space_restoredElsewhere', 'nothing vouches for the chain');
+        without = read.restored ? KmUncompared.restored : KmUncompared.nobodyToCompare;
     }
-    await _sync(id, connection, account).rememberAnchor(anchor, comparedAfterRestore: read.restored && first.kind == ContactKind.compare);
+    await _sync(id, connection, account).rememberAnchor(
+      (state: read.state, records: read.records, anchor: anchor),
+      bundle: keys,
+      fingerprint: keys?.fingerprintDigits,
+      without: without,
+      comparedAfterRestore: read.restored && first.kind == ContactKind.compare,
+    );
+    _shownContacts.remove(id);
   });
 
   /// Accepts or declines the invitation to [id]. Accepting waits for first contact: nothing is accepted from a chain no one compared.
@@ -1746,6 +1819,7 @@ class SpacesService {
     await actions.confirm(
       member: member,
       bundle: offer.bundle,
+      fingerprint: digits,
       bundleSignature: offer.bundleSignature,
       confirmerSig1PrivateKey: account.sig1PrivateKey,
     );
@@ -1784,12 +1858,11 @@ class SpacesService {
       _heldCollections[item.id] = item.collection;
     }
     return [
-      for (final item in found) {'id': item.id, 'kind': item.kind, 'name': item.name ?? '', 'canKeep': item.canKeep},
+      for (final item in found) {'id': item.id, 'kind': item.kind, 'name': item.name ?? '', 'canKeep': item.canKeep, 'why': item.why.name},
     ];
   });
 
-  /// What the held item [item] of [id] holds when this browser has no accepted copy of it (`canKeep` false), for the person
-  /// to look at before they keep it: who wrote it, its content as rows ([heldRows]), and `seen`, which [keepHeld] asks for.
+  /// What the held item [item] of [id] holds, for the person to look at before they keep it: who wrote it, its content as rows ([heldRows]), and `seen`, which [keepHeld] asks for.
   /// Null when there is nothing to show.
   Future<Map<String, Object?>?> heldContent(String id, String item) => _run((connection, account) async {
     _requireServerSpace(id);
@@ -1812,6 +1885,43 @@ class SpacesService {
     final hidden = collection == null || hidesPasswordsFrom(chain, account.accountId, collection);
     return {'writer': ?writer, 'seen': content.seen, 'rows': heldRows(content.entry, hidden: hidden)};
   });
+
+  /// The items [ids] of [space] as this device's last read has them: the revision and content hash that deleting one that
+  /// doesn't open is written over.
+  Future<List<Map<String, Object?>>> cachedItems(String space, Iterable<String> ids) async {
+    final session = _vault.requireSession();
+    final cache = KmCache.fromJson(await _vault.vault.loadEncryptedValue(spaceCacheKey(space), session));
+    final names = entryNames(_vault.lists);
+    return [
+      for (final id in ids)
+        if (cache.items[id] case final item? when !item.deleted)
+          {'id': id, 'kind': item.kind, 'name': names[heldEntry(space, id)?.id]?.name, 'revision': item.revision, 'hash': item.hash},
+    ];
+  }
+
+  /// Deletes an item of [space] that doesn't open, over exactly [revision] and [hash].
+  Future<void> deleteUnreadable(String space, String id, {required int revision, String? hash}) => _run((connection, account) async {
+    _requireServerSpace(space);
+    await _sync(space, connection, account).deleteUnreadable(id, revision: revision, hash: hash, now: _millis);
+  });
+
+  /// The newer versions of items of [id] that older ones took the place of when its keys changed.
+  Future<List<KmLostVersion>> lostVersions(String id) => _run((connection, account) async {
+    _requireServerSpace(id);
+    return _sync(id, connection, account).lostVersions();
+  });
+
+  Future<void> forgetLost(String id, String item) => _run((connection, account) async {
+    _requireServerSpace(id);
+    await _sync(id, connection, account).forgetLost(item);
+  });
+
+  /// The name of the collection [collection] of [space], when a run or a read gave it.
+  String? collectionName(String space, String? collection) => _collectionNameOf(space, collection);
+
+  /// Signs what this account may in [space], then asks the server to take only signed changes there.
+  Future<void> requireSignedWrites(String space) =>
+      _run((connection, account) => _sync(space, connection, account).requireSignedWrites(now: _millis));
 
   /// Writes the held item [item] again. [seen], from [heldContent], says which content the person looked at, for an item
   /// with no accepted copy.
@@ -2392,7 +2502,9 @@ class SpacesService {
   /// changed something meanwhile, so the run is made again. [deletedAt] dates the deletions from the Trash in every scope
   /// (`mergeScope`'s `deletedAt`); [lastRunClean] then says whether every scope of the run went through and was applied.
   /// [restartFiles] names the WebDAV spaces whose missing file the person said to start again; a run of one takes its name out.
+  /// Without [reachable], Klavidor Server is asked nothing, as if it could not be reached.
   Future<bool> runAll({
+    bool reachable = true,
     RemovalChoice? choice,
     Map<String, int> deletedAt = const {},
     Set<String>? restartFiles,
@@ -2403,7 +2515,7 @@ class SpacesService {
     lastRunWait = null;
     lastRunOwed = null;
     final settings = _host.syncSettings;
-    final target = settings.kemlock;
+    final target = reachable ? settings.kemlock : null;
     final davSpaces = [
       for (final space in settings.spaces)
         if (isSpaceId(space.id)) space,
@@ -2427,6 +2539,15 @@ class SpacesService {
     final restartable = <String>{};
     // The change-password requests each space's run read: kept only once the run is known to be current, like the scope states
     final fetchedRequests = <String, List<KmChangePasswordRequest>>{};
+    // The head of each chain the run verified, kept in the synced settings once the run's result is in
+    final heads = <String, ChainHead>{};
+    Future<void> keepHeads() async {
+      if (!identical(session, _vault.session)) return;
+      for (final MapEntry(:key, :value) in heads.entries) {
+        await _vault.keepChainHead(key, value);
+      }
+    }
+
     // The note of each moved space that the run changed, applied to the settings last, and only to the note the run started from
     final noted = <String, SpaceOnServer>{};
     final startNotes = {for (final space in settings.spaces) space.id: space.onServer};
@@ -2473,7 +2594,7 @@ class SpacesService {
         _host.withAccount((connection, account) async {
           // No removal choice: it is for the vault's own entries, and a "keep" that stopped the vault's run would make a space's run
           // ignore the deletions other members made
-          final syncer = _sync(space, connection, account, joining: joining, bridged: bridged, asSpace: asSpace);
+          final syncer = _sync(space, connection, account, joining: joining, bridged: bridged, asSpace: asSpace, heads: heads);
           final run = await syncer.sync(local, state, now: now);
           // The names the chain's commitments open, as the plain server runs keep them, under the id the device keeps the space under
           final id = asSpace ?? space;
@@ -2678,7 +2799,7 @@ class SpacesService {
         // Not through [_wrap]: what the run throws is what the space's problem is named from
         final went = await scope(space.id, (local, state) async {
           final result = await _host.withAccount<_ScopeRun?>((connection, account) async {
-            final syncer = _sync(space.id, connection, account);
+            final syncer = _sync(space.id, connection, account, heads: heads);
             // A restore the person accepted waits for its fingerprint: nothing of the space runs, and nothing is editable, until then
             if (await syncer.awaitsRestoreComparison()) {
               _holds.remove(space.id);
@@ -2755,7 +2876,10 @@ class SpacesService {
     }
     if (!identical(session, _vault.session)) return false;
     // The person changed something meanwhile: what the run read is out of date, and a new run merges that in
-    if (_vault.revision != revision) return true;
+    if (_vault.revision != revision) {
+      await keepHeads();
+      return true;
+    }
     // What a run knew of a space that goes is forgotten first, as when leaving the server: kept, a worker stopped between the two
     // would send the removal to everyone, should the space be listed again
     final before = {for (final id in dropped) id: ?_host.scopeStates[id]};
@@ -2771,6 +2895,7 @@ class SpacesService {
     if (!sameLists(lists, _vault.lists) && !await _vault.applySynced(lists, ifRevision: revision)) {
       _host.scopeStates.addAll(before);
       await _host.saveScopeStates();
+      await keepHeads();
       return true;
     }
     // The entries are on disk before the states that say they were taken
@@ -2826,6 +2951,7 @@ class SpacesService {
     if (taken.isNotEmpty) await renamed?.call(taken);
     // The spaces this run checked may be written to now
     final mended = await _mendLinks();
+    await keepHeads();
     // The entries under new ids, and those whose links were mended, are still to be sent
     return taken.isNotEmpty || mended;
   }
@@ -2912,24 +3038,23 @@ Lists takeMovedSpace(Lists held, String id, Lists start, Lists merged, {required
 }
 
 /// What [account] compares after a restore, where first contact gave [first]. A comparison is made even where first contact
-/// would skip it: with an Owner, or else another confirmed member, or, alone in the space, of the account's own fingerprint as
-/// the space records it. [chain] is the verified chain [state] comes from. As the phone does.
+/// would skip it: with an Owner, or else another confirmed member, who signed a record since joining. With no such member there is
+/// nobody to compare with (`pickOwner` with no candidate). [chain] is the verified chain [state] comes from. As the phone does.
 FirstContact restoredContact(FirstContact first, SpaceState state, List<SignedChainEntry> chain, String account) {
-  if (first.kind != ContactKind.creator && first.kind != ContactKind.vouched) return first;
-  final others = [
+  // Comparing the keys of a member who signed nothing, or this account's own, would show nothing of the chain
+  final others = {
     for (final member in state.confirmedMembers)
-      if (member.id != account) member,
-  ];
-  if (others.isEmpty) return compareWith(state: state, chain: chain, person: account, admittedAt: 0);
+      if (member.id != account) member.id: member,
+  };
+  FirstContact of(String person) => compareWith(state: state, chain: chain, person: person, admittedAt: 0);
+  others.removeWhere((person, _) => !of(person).bundleSigned);
+  final person = first.person;
+  if (first.kind == ContactKind.compare && others.containsKey(person)) return first.bundleSigned ? first : of(person!);
   final owners = [
-    for (final member in others)
-      if (member.role == SpaceRole.owner) member,
+    for (final member in others.values)
+      if (member.role == SpaceRole.owner) member.id,
   ];
-  return FirstContact(
-    kind: ContactKind.pickOwner,
-    admittedAt: 0,
-    candidates: [for (final member in owners.isEmpty ? others : owners) member.id],
-  );
+  return FirstContact(kind: ContactKind.pickOwner, admittedAt: 0, candidates: owners.isEmpty ? [...others.keys] : owners);
 }
 
 /// [learned], the scope state a run worked out from [started], with the entries moved to another collection while it ran ([held]
@@ -3044,10 +3169,10 @@ List<Map<String, Object?>> heldRows(Map<String, Object?> entry, {required bool h
 }
 
 /// Where this browser keeps the spaces whose last run stopped on a restored server.
-const keySpacesOlder = 'kemlock_spaces_older';
+const keySpacesOlder = 'backmycodes_kemlock_spaces_older';
 
 /// Where this browser keeps what it took off on the server's word lately.
-const keySpaceDrops = 'kemlock_space_drops';
+const keySpaceDrops = 'backmycodes_kemlock_space_drops';
 
 /// The most entries of spaces the server no longer names that are taken off on its word alone in a day, as the removal guard
 /// counts.

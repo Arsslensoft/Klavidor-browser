@@ -36,6 +36,16 @@ vi.mock('./send', async (importActual) => {
 
 const openPopup = () => mount(h(ToastProvider, null, h(App, null)))
 
+/** Types the groups of [digits] that the screen asks for, each in its own field. */
+async function typeGroups(root: HTMLElement): Promise<void> {
+  const groups = digits.split(' ')
+  for (const label of [...root.querySelectorAll('label')]) {
+    const number = /^Group (\d+)$/.exec(label.textContent?.trim() ?? '')?.[1]
+    if (number === undefined) continue
+    await change(input(root, `Group ${number}`), groups[Number(number) - 1]!)
+  }
+}
+
 const digits = '12345 67890 11111 22222 33333 44444 55555 66666 77777 88888 99999 00000'
 
 const row = (over: Partial<SpaceRow> = {}): SpaceRow => ({
@@ -236,9 +246,12 @@ describe('first contact', () => {
     const root = await openPopup()
     await openList(root)
     await click(root.querySelector('.item-main'))
-    expect(text(root)).toContain('12345')
+    // Eight of the twelve groups are shown; the other four are read out and typed
+    expect(text(root).split('.....')).toHaveLength(5)
     expect(trust).not.toHaveBeenCalled()
     expect(button(root, 'Accept')?.disabled).toBe(true)
+    expect(button(root, 'It matches')?.disabled).toBe(true)
+    await typeGroups(root)
     await click(button(root, 'It matches'))
     expect(trust).toHaveBeenCalledWith({ id: 's2', digits })
     expect(button(root, 'Accept')?.disabled).toBe(false)
@@ -293,6 +306,40 @@ describe('first contact', () => {
     expect(text(root)).toContain('Nothing was stored')
   })
 
+  it('with nobody left to compare with, goes on only on the person’s word', async () => {
+    const trust = vi.fn()
+    background.reset({
+      ...unlockedHandlers(world()),
+      spaces: () => listing([invited]),
+      spaceContact: () => contact({ kind: 'pickOwner', digits: undefined, nobody: true }),
+      spaceTrust: trust as never,
+    })
+    const root = await openPopup()
+    await openList(root)
+    await click(root.querySelector('.item-main'))
+    expect(text(root)).toContain('Nobody is left who can be compared with.')
+    expect(text(root)).not.toContain('Pick an Owner')
+    expect(trust).not.toHaveBeenCalled()
+    expect(button(root, 'Accept')?.disabled).toBe(true)
+    await click(button(root, 'Continue without comparing'))
+    expect(trust).toHaveBeenCalledWith({ id: 's2' })
+    expect(button(root, 'Accept')?.disabled).toBe(false)
+  })
+
+  it('offers no way on for a restored space nothing vouches for', async () => {
+    const over = { kind: 'pickOwner', digits: undefined, nobody: true, restored: true } as const
+    background.reset({
+      ...unlockedHandlers(world()),
+      spaces: () => listing([invited]),
+      spaceContact: () => contact({ ...over, elsewhere: true }),
+    })
+    const root = await openPopup()
+    await openList(root)
+    await click(root.querySelector('.item-main'))
+    expect(text(root)).toContain('Accept the space on a device that already had it.')
+    expect(button(root, 'Continue without comparing')).toBeNull()
+  })
+
   it('refuses a space the chain records another key of this account for', async () => {
     background.reset({
       ...unlockedHandlers(world()),
@@ -334,8 +381,10 @@ describe('a space’s page', () => {
     const confirm = vi.fn()
     const root = await open(spaceView(), { spaceConfirm: confirm as never })
     await click(button(root, 'Confirm'))
-    expect(text(root)).toContain('12345')
+    expect(text(root).split('.....')).toHaveLength(5)
     expect(confirm).not.toHaveBeenCalled()
+    expect(button(root, 'It matches')?.disabled).toBe(true)
+    await typeGroups(root)
     await click(button(root, 'It matches'))
     expect(confirm).toHaveBeenCalledWith({ id: 's1', member: 'u2', digits })
   })

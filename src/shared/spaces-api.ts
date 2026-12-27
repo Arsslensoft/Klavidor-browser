@@ -117,6 +117,8 @@ export type MemberState = 'invited' | 'accepted' | 'confirmed' | 'rekeyed' | 're
 export interface SpaceMemberView {
   id: string
   name: string
+  /** An account of another server with neither a name nor an address here: `name` is its short id. */
+  elsewhere?: boolean
   role: 'owner' | 'admin' | 'custom' | 'member'
   status: MemberState
   you: boolean
@@ -237,8 +239,10 @@ export interface SpaceContactView {
   ownKeyMismatch: boolean
   /** The server was restored: a fingerprint is compared again. */
   restored?: boolean
-  /** With `restored`, alone in the space: the fingerprint is this account's own, as the space records it. */
-  own?: boolean
+  /** With `pickOwner`: nobody is left whose keys would show anything, and going on is the person's own choice. */
+  nobody?: boolean
+  /** With `nobody` after a restore, where the own key doesn't vouch: only a device that had the space accepts it. */
+  elsewhere?: boolean
   members: number
   accountRecovery: boolean
 }
@@ -263,8 +267,39 @@ export interface HeldItemView {
   id: string
   kind: string
   name: string
+  /** This browser has a copy it accepted before, which "Keep" writes again. */
   canKeep: boolean
+  /** What is held is the item's deletion. */
+  deleted?: boolean
+  why?: HeldWhy
 }
+
+/** Why the sync holds an item back. */
+export type HeldWhy = 'noSignature' | 'badSignature' | 'notEditor' | 'olderRevision' | 'notListed'
+
+/** One server's notice of changes that could not be kept, as `forgetNotKept` takes it back. */
+export interface KeptNotice {
+  server: string
+  count: number
+  latest?: string
+}
+
+/** What a sync could not keep: changes a server dropped, and newer versions older ones replaced when keys changed. */
+export interface KeptBackView {
+  notKept: (KeptNotice & { address?: string; items: { id?: string; name: string }[] })[]
+  lost: {
+    id: string
+    name: string
+    rows: HeldRow[]
+    /** False where this account may not change the item. */
+    canSave?: boolean
+    /** What the vault holds now, changed after the kept version: saving that one replaces it. */
+    current?: HeldRow[]
+  }[]
+}
+
+/** Which copy `saveAgain` saves: the replaced newer version, or what the vault holds. */
+export type SaveAgainFrom = 'lost' | 'kept'
 
 /** One value of a held item's content: a field a page has words for, or one under its own name (`label`). */
 export interface HeldRow {

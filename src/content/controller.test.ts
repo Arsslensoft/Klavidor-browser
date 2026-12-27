@@ -847,3 +847,26 @@ describe('forms being sent', () => {
     expect(sent()).toEqual([{ username: '', password: 'hunter2' }])
   })
 })
+
+describe('a sandboxed frame', () => {
+  it('names no field to the right-click menu and the shortcuts', async () => {
+    document.body.innerHTML = signIn
+    const c = new Controller({
+      doc: document,
+      call: vi.fn(async (kind: string) =>
+        kind === 'fields' ? { buttons } : undefined,
+      ) as unknown as Call,
+      pageUrl: 'chrome-extension://abc/src/menu/index.html',
+      label: 'Fill with Klavidor',
+      origin: 'null',
+      isTop: false,
+      geometry,
+    })
+    controller = c
+    await c.scan()
+    const field = document.querySelector('input')!
+    field.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, composed: true }))
+    field.focus()
+    expect(c.handle({ kind: 'contextTarget' })).toBeNull()
+  })
+})

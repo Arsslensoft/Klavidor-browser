@@ -87,14 +87,13 @@ export class Filler {
   }
 
   /**
-   * Fills. `confirmed` is the person's own pick in the menu after seeing the address (the picker
-   * and the look-alike guard), which may fill an item the site doesn't match; otherwise the
-   * item must be one the frame's site offers. `strict` is the popup's: a login or a code is not put on an `http` page (`insecure`)
-   * without that confirmation either, as a card and an identity never are. `onLoad` is the fill on page load: it puts no hidden
-   * custom field on the page either.
+   * Fills. `confirmed` is the person's own pick after seeing the address (the menu's or the popup's confirmation), which may
+   * fill an item the site doesn't match; otherwise the item must be one the frame's site offers, and a login or a code is not
+   * put on an `http` page (`insecure`), as a card and an identity never are. `onLoad` is the fill on page load: it puts no
+   * hidden custom field on the page either.
    */
-  async fill(args: FillArgs, confirmed: boolean, strict = false, onLoad = false): Promise<void> {
-    if (args.newPassword !== undefined) await this.fillNewPassword(args)
+  async fill(args: FillArgs, confirmed: boolean, onLoad = false): Promise<void> {
+    if (args.newPassword !== undefined) await this.fillNewPassword(args, confirmed)
     else if (args.newUsername !== undefined) await this.fillNewUsername(args)
     else if (args.cardId !== undefined || args.identityId !== undefined)
       await this.fillForm(args, confirmed)
@@ -103,15 +102,25 @@ export class Filler {
     else {
       const entries = await this.entries(args)
       if (args.loginId !== undefined)
-        await this.fillLogin(args, args.loginId, entries, confirmed, strict, onLoad)
-      if (args.codeId !== undefined)
-        await this.fillCode(args, args.codeId, entries, confirmed, strict)
+        await this.fillLogin(args, args.loginId, entries, confirmed, onLoad)
+      if (args.codeId !== undefined) await this.fillCode(args, args.codeId, entries, confirmed)
     }
     await this.d.autoLock.used()
   }
 
   /** The frames to fill: the one named, or every frame of the tab that reported fields. */
   private async entries(args: FillArgs): Promise<Entry[]> {
+    const entries = await this.framesOf(args)
+    // A confirmation was for the address the menu or the popup showed: a frame that went elsewhere since is not filled
+    if (
+      args.shownOrigin !== undefined &&
+      entries.some((e) => originOf(e.frame.address) !== args.shownOrigin)
+    )
+      throw new BackgroundError('moved')
+    return entries
+  }
+
+  private async framesOf(args: FillArgs): Promise<Entry[]> {
     const { tabs } = this.d
     if (args.fieldId !== undefined) {
       const frameId = args.frameId ?? 0
@@ -165,12 +174,6 @@ export class Filler {
         await sleep(100)
       }
     }
-    // A confirmation was for the address the popup showed: a frame that went elsewhere since is not filled
-    if (
-      args.shownOrigin !== undefined &&
-      entries.some((e) => originOf(e.frame.address) !== args.shownOrigin)
-    )
-      throw new BackgroundError('moved')
     return entries
   }
 
@@ -235,7 +238,6 @@ export class Filler {
     loginId: string,
     entries: Entry[],
     confirmed: boolean,
-    strict: boolean,
     onLoad: boolean,
   ): Promise<void> {
     const { core } = this.d
@@ -250,7 +252,7 @@ export class Filler {
         if (args.fieldId !== undefined) throw new BackgroundError('noMatch')
         continue
       }
-      if (strict && !confirmed && !entry.frame.address.startsWith('https://')) {
+      if (!confirmed && !entry.frame.address.startsWith('https://')) {
         blocked = 'insecure'
         continue
       }
@@ -347,7 +349,6 @@ export class Filler {
     codeId: string,
     entries: Entry[],
     confirmed: boolean,
-    strict: boolean,
   ): Promise<void> {
     const { core, now } = this.d
     let blocked: 'insecure' | undefined
@@ -363,7 +364,7 @@ export class Filler {
         if (args.fieldId !== undefined) throw new BackgroundError('noMatch')
         continue
       }
-      if (strict && !confirmed && !entry.frame.address.startsWith('https://')) {
+      if (!confirmed && !entry.frame.address.startsWith('https://')) {
         blocked = 'insecure'
         continue
       }
@@ -588,13 +589,16 @@ export class Filler {
   }
 
   /** A suggested password: kept under Recently generated first, then in the field and its confirmation. */
-  private async fillNewPassword(args: FillArgs): Promise<void> {
+  private async fillNewPassword(args: FillArgs, confirmed: boolean): Promise<void> {
     const { now } = this.d
     const entries = await this.entries(args)
     const entry = entries[0]
     const value = args.newPassword
     if (entry === undefined || value === undefined || args.fieldId === undefined)
       throw new BackgroundError('unknownField')
+    // As a saved password is: on an http page only after the person confirmed the address
+    if (!confirmed && entry.frame.address?.startsWith('https://') !== true)
+      throw new BackgroundError('insecure')
     const target = this.field(entry, args.fieldId)!
     const fields =
       target.kind === 'newPassword'

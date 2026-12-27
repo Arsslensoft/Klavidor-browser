@@ -93,6 +93,18 @@ describe('the Safari manifest', () => {
     expect(content_security_policy.extension_pages).toContain("'wasm-unsafe-eval'")
   })
 
+  it("gives the extension's pages nothing they don't use", async () => {
+    const { content_security_policy } = await safariManifest()
+    const directives = content_security_policy.extension_pages.split('; ')
+    for (const wanted of ["default-src 'none'", "base-uri 'none'", "form-action 'none'"])
+      expect(directives).toContain(wanted)
+    // A server of one's own is reached over https and wss; the menu is framed by every page, so no frame-ancestors
+    const connect = directives.find((directive) => directive.startsWith('connect-src '))
+    expect(connect).toContain('https:')
+    expect(connect).toContain('wss:')
+    expect(content_security_policy.extension_pages).not.toContain('frame-ancestors')
+  })
+
   it("leaves out what is Chrome's or Firefox's own", async () => {
     const manifest = await safariManifest()
     expect(manifest).not.toHaveProperty('minimum_chrome_version')

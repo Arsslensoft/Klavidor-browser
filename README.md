@@ -342,6 +342,12 @@ patch, and a `!` or a `BREAKING CHANGE` a major one (a minor one while the major
 `ci`, `style`, `refactor` or `build` commits alone releases nothing. Nothing is committed for a
 release: the version is its tag's (`v0.2.0`), and the build puts it in the manifests and the zips.
 
+Dependency updates on their own (`fix(deps)` commits and nothing else that releases) do not go out
+at once: they wait for the next feature or fix, or for 7 days, when
+[`release-due.yml`](.github/workflows/release-due.yml) starts the release. The 7 days count from the
+oldest of them, so one merged shortly before goes out with the rest. Of Dependabot's and Renovate's
+commits only the subject is read: their body holds other projects' release notes.
+
 The commit is built twice, on two runners, with `tool/build.sh --version`, and it is tagged and
 released only if the two builds are the same bytes. Each
 [release](https://github.com/Arsslensoft/Klavidor-browser/releases) holds `kemlock-<version>-chrome.zip`
@@ -351,9 +357,15 @@ released only if the two builds are the same bytes. Each
 `SHA256SUMS-safari-xcode`) and `SHA256SUMS`, with the changes since the last release in its notes. To check one, run `tool/build.sh v<version>` and compare the sums
 ([docs/reproducible-builds.md](docs/reproducible-builds.md)).
 
-The stores are off. A job each for Firefox Add-ons, the Chrome Web Store and Edge Add-ons is in
-`release.yml`, and runs only when the repository variable `PUBLISH_STORES` is `true` and the secrets
-of its `stores` environment are set.
+The zips also carry a GitHub build attestation, checked with
+`gh attestation verify kemlock-<version>-chrome.zip --repo Arsslensoft/Klavidor-browser`. For the
+Chrome, Firefox and Safari zips it says which run of `release.yml` made the file, from the release's
+commit. The Safari Xcode project's zip is attested by `safari-project.yml`, which runs on the newest
+commit of `main`, so its attestation can name a later commit than the release's.
+
+Publishing to the stores from the workflow is off unless it is turned on. A job each for Firefox
+Add-ons, the Chrome Web Store and Edge Add-ons is in `release.yml`, and runs only when the
+repository variable `PUBLISH_STORES` is `true` and the secrets of its `stores` environment are set.
 
 ## What comes from the app
 

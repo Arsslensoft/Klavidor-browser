@@ -72,14 +72,14 @@ echo "building $commit ${version:+(version $version)}"
 
 if [ "$local_node" = "1" ]; then
   (cd "$work/core" && dart pub get --enforce-lockfile)
-  (cd "$work" && npm ci --no-audit --no-fund && npm run build && node tool/zip.mjs dist "$out")
+  (cd "$work" && npm ci --ignore-scripts --no-audit --no-fund && npm run build && node tool/zip.mjs dist "$out")
 else
   "$engine" build -q -t "$image" -f "$here/docker/Containerfile" "$here/docker" >/dev/null
   # Git Bash would rewrite the container paths below as Windows paths.
   export MSYS_NO_PATHCONV=1
   "$engine" run --rm --platform linux/amd64 -e "KEMLOCK_VERSION=$version" -v "$work:/src:ro" -v "$out:/out" \
     -v kemlock-npmcache:/root/.npm -v kemlock-pubcache:/root/.pub-cache "$image" \
-    bash -c 'set -e; cp -r /src/. /w; cd /w; (cd core && dart pub get --enforce-lockfile); npm ci; npm run build; node tool/zip.mjs dist /out'
+    bash -c 'set -e; cp -r /src/. /w; cd /w; (cd core && dart pub get --enforce-lockfile); npm ci --ignore-scripts; npm run build; node tool/zip.mjs dist /out'
 fi
 
 rm -rf "$work"

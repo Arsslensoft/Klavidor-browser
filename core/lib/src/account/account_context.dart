@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:kemlock_core/core/public_suffix_list.dart';
 import 'package:kemlock_core/crypto/account/bundle.dart' show KeyBundle;
 import 'package:kemlock_core/crypto/account/encoding.dart';
+import 'package:kemlock_core/crypto/account/secret_key.dart';
 import 'package:kemlock_core/crypto/account/sig2.dart' show SigSuite;
 import 'package:kemlock_core/features/sync/kemlock/km_account.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_api.dart';
@@ -22,8 +23,34 @@ class AccountContext {
     this.passkeys,
     this.suffixes,
     this.pinnedOpaque2ServerKey,
+    this.secretKey,
+    this.secretKeyKeyVersion,
+    this.keepSecretKey,
+    this.noteAddress,
+    this.awaitAddress,
+    this.dropAwaitedAddress,
+    this.approvalMemory,
     this.clock = DateTime.now,
   });
+
+  /// The account's Secret Key as this browser holds it; null when the account has none, or this browser never had it.
+  final KmSecretKeyV2? secretKey;
+
+  /// The account key version [secretKey] was proved at; null when none was kept beside it.
+  final int? secretKeyKeyVersion;
+
+  /// Keeps a Secret Key that was opened from the server's copy or made here.
+  final Future<void> Function(KmSecretKeyV2 key, {int? keyVersion})? keepSecretKey;
+
+  /// Notes that [email] is an address of this account, so a sign-in with it finds the Secret Key kept here.
+  final Future<void> Function(String email)? noteAddress;
+
+  /// The same for an address a change of the account waits on, which [dropAwaitedAddress] gives up.
+  final Future<void> Function(String email)? awaitAddress;
+  final Future<void> Function(String email)? dropAwaitedAddress;
+
+  /// The tries of each request to sign in, kept across restarts of the background.
+  final KmApprovalMemory? approvalMemory;
 
   /// The server's `opaque2` identity key as this browser first saw it: a password proof checks the server against it.
   final Uint8List? pinnedOpaque2ServerKey;
@@ -49,11 +76,12 @@ class AccountContext {
   /// One request under `/kem/v1` with the access token. A 204 answers an empty object, and a 404 null when [absentIsNull]. A body that
   /// carries the password proved again (`loginState`, at the top or in `proof.password`) or any fresh `proof` (a one-time code or a
   /// WebAuthn assertion) is not run again after a 401: its proof is spent, and the answer is the server refusing the proof, not a token
-  /// that ended.
-  Future<Map<String, Object?>?> call(String method, String route, {Object? body, bool absentIsNull = false}) => connection.call(
-    (token) => api.call(method, server, route, token: token, body: body, absentIsNull: absentIsNull),
-    replay: !kmCarriesLoginState(body) && !_carriesProof(body),
-  );
+  /// that ended. [once] is for a write whose 401 doesn't say that it wasn't made ([kmNothingWritten]).
+  Future<Map<String, Object?>?> call(String method, String route, {Object? body, bool absentIsNull = false, bool once = false}) =>
+      connection.call(
+        (token) => api.call(method, server, route, token: token, body: body, absentIsNull: absentIsNull),
+        replay: !once && !kmCarriesLoginState(body) && !_carriesProof(body),
+      );
 }
 
 bool _carriesProof(Object? body) {
@@ -92,12 +120,17 @@ Map<String, Object?> objectOf(Object? value, String what) =>
 
 const _problemPrefix = 'urn:kemlock:problem:';
 
+String _problemName(String slug) => slug.startsWith(_problemPrefix) ? slug.substring(_problemPrefix.length) : slug;
+
+/// Whether [error] says that a write of the account is still running: what it changes isn't known yet.
+bool accountBusy(Object? error) => error is KmError && error.status == 503 && _problemName(error.slug ?? '') == 'account-busy';
+
 /// The refusal code a server problem `type` slug (`urn:kemlock:problem:<slug>`) stands for, or null when the slug has no dedicated
 /// page message (so [accountFailure] falls back to the status code and message).
 String? _slugRefusal(String? slug) {
   if (slug == null || slug.isEmpty) return null;
-  final name = slug.startsWith(_problemPrefix) ? slug.substring(_problemPrefix.length) : slug;
-  return switch (name) {
+  return switch (_problemName(slug)) {
+    'account-busy' => 'accountBusy',
     'add-passkey-first' => 'addPasskeyFirst',
     'sign-in-again' => 'signInAgain',
     'last-way-in' => 'lastWayIn',
@@ -107,6 +140,10 @@ String? _slugRefusal(String? slug) {
     'sso-managed' => 'ssoManaged',
     'mail-off' || 'no-mail' => 'noMail',
     'already-exists' => 'conflict',
+    'secret-key-required' => 'secretKeyRequired',
+    'proof-required' => 'proofNeeded',
+    // A code or confirmation the server didn't take: never the wrong-password text
+    'proof-refused' => 'proofWrong',
     _ => null,
   };
 }
@@ -146,7 +183,7 @@ Object accountFailure(Object error) {
           };
       return CoreFailure(code, 'the server answered $status${message == null ? '' : ': $message'}');
     case KmApprovalError(:final issue):
-      return CoreFailure(issue.name);
+      return CoreFailure(issue == KmApprovalIssue.proofRefused ? 'proofWrong' : issue.name);
     case PieceError(:final problem):
       return CoreFailure('piece${problem.name[0].toUpperCase()}${problem.name.substring(1)}');
     case MalformedException() || CorruptedException():

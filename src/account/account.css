@@ -306,3 +306,11 @@ progress {
     padding: 0;
   }
 }
+
+/* The new kit, with a new Secret Key's sheet beside it, prints and nothing else does: shared/ui/emergency-sheet.css keeps
+   `.keep-sheets` when there is a sheet, and this when there is none */
+@media print {
+  body:has(.keep-sheets) *:not(:has(.keep-sheets)):not(.keep-sheets, .keep-sheets *) {
+    display: none !important;
+  }
+}

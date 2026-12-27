@@ -3,7 +3,9 @@
 import { useEffect, useState } from 'preact/hooks'
 import { useMove, problemName } from '../account/move-run'
 import { account } from '../account/send'
-import type { SignInStep } from '../shared/api'
+import type { SecretKeySheet, SignInStep } from '../shared/api'
+import { EmergencySheet } from '../shared/ui/emergency-sheet'
+import { t as word } from '../shared/ui/i18n'
 import type { FlowState } from './flow'
 import { t, tCount } from './i18n'
 import { ask } from './send'
@@ -31,7 +33,19 @@ interface Props {
 /** What a registration the server refused says, in this screen's words. */
 const refusals = ['signupsClosed', 'accountExists', 'registerRefused']
 
-/** "Create an account" on the Klavidor Server the address names: email, a name, a password, and an invite code when the server asks. */
+/** The host of an address, which a password must not be made of. */
+const hostOf = (address: string): string => {
+  try {
+    return new URL(address).host
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * "Create an account" on the Klavidor Server the address names: email, a name, a password, and an invite code when the server asks.
+ * Then the Emergency Sheet of the account's new Secret Key; the account is made once its last group is typed back.
+ */
 export function RegisterScreen({ state, dispatch }: Props) {
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
@@ -40,23 +54,55 @@ export function RegisterScreen({ state, dispatch }: Props) {
   const [invited, setInvited] = useState(false)
   const [token, setToken] = useState('')
   const [busy, run] = useBusy(dispatch)
+  const [sheet, setSheet] = useState<SecretKeySheet | null>(null)
+  const [lastGroup, setLastGroup] = useState('')
+  // The sheet is out of sight while its last group is asked, so it is typed from what was saved
+  const [saved, setSaved] = useState(false)
+  // The address turned out to have an account: an earlier try may have made it, so signing in is offered
+  const [taken, setTaken] = useState(false)
   const mismatch = confirm !== '' && password !== confirm
-  const score = useStrength(password)
+  const score = useStrength(password, [email, name, hostOf(state.address)])
   const ready = email.trim() !== '' && canMakeVault(password, confirm, score)
+
+  const showSheet = (event: Event) => {
+    event.preventDefault()
+    if (busy || !ready) return
+    void run(async () => {
+      const made = await account('secretKeyNew', { server: state.address, email: email.trim() })
+      if ('step' in made) dispatch({ type: 'step', step: made })
+      else {
+        setLastGroup('')
+        setSaved(false)
+        setSheet(made)
+      }
+    })
+  }
 
   const submit = (event: Event) => {
     event.preventDefault()
-    if (busy || !ready) return
+    if (busy || !ready || lastGroup.trim() === '') return
     void run(async () => {
       const step = await account('register', {
         server: state.address,
         email: email.trim(),
         name: name.trim(),
         password,
+        lastGroup: lastGroup.trim(),
         ...(invited && token.trim() !== '' ? { inviteToken: token.trim() } : {}),
       })
-      setPassword('')
-      setConfirm('')
+      // A group typed wrong is typed again, against the same sheet
+      if (step.step === 'error' && step.problem === 'secretKeyNotTyped') {
+        dispatch({ type: 'step', step })
+        return
+      }
+      setSheet(null)
+      const exists = step.step === 'error' && step.problem === 'accountExists'
+      setTaken(exists)
+      // Kept when the address is taken, for signing in with it
+      if (!exists) {
+        setPassword('')
+        setConfirm('')
+      }
       if (step.step === 'error' && refusals.includes(step.problem)) {
         dispatch({
           type: 'failed',
@@ -69,6 +115,79 @@ export function RegisterScreen({ state, dispatch }: Props) {
     })
   }
 
+  const signIn = () => {
+    if (busy || email.trim() === '' || password === '') return
+    void run(async () => {
+      const step = await ask('signInKemlock', {
+        server: state.address,
+        email: email.trim(),
+        password,
+      })
+      setPassword('')
+      setConfirm('')
+      setTaken(false)
+      dispatch({ type: 'step', step })
+    })
+  }
+
+  if (sheet !== null && !saved) {
+    return (
+      <Frame title={t('setup_sheet_title')} lead={t('setup_sheet_lead')} error={state.error}>
+        <EmergencySheet sheet={sheet} />
+        <div class="inline-actions">
+          <button type="button" class="secondary small" onClick={() => window.print()}>
+            {word('secretkey_print')}
+          </button>
+        </div>
+        <Actions>
+          <button type="button" class="primary" onClick={() => setSaved(true)}>
+            {word('secretkey_saved')}
+          </button>
+          <button type="button" class="secondary" onClick={() => setSheet(null)}>
+            {t('setup_back')}
+          </button>
+        </Actions>
+      </Frame>
+    )
+  }
+
+  if (sheet !== null) {
+    return (
+      <Frame title={t('setup_sheet_title')} lead={t('setup_sheet_lead')} error={state.error}>
+        <div class="inline-actions">
+          <button
+            type="button"
+            class="secondary small"
+            disabled={busy}
+            onClick={() => setSaved(false)}
+          >
+            {word('secretkey_showAgain')}
+          </button>
+        </div>
+        <form onSubmit={submit} noValidate>
+          <Field
+            label={word('secretkey_lastGroup')}
+            value={lastGroup}
+            onInput={setLastGroup}
+            hint={word('secretkey_lastGroupHint')}
+            disabled={busy}
+            required
+            mono
+          />
+          {busy ? <Status>{t('account_register_busy')}</Status> : null}
+          <Actions>
+            <button type="submit" class="primary" disabled={busy || lastGroup.trim() === ''}>
+              {t('account_register_button')}
+            </button>
+            <button type="button" class="secondary" disabled={busy} onClick={() => setSheet(null)}>
+              {t('setup_back')}
+            </button>
+          </Actions>
+        </form>
+      </Frame>
+    )
+  }
+
   return (
     <Frame
       title={t('account_register_title')}
@@ -76,12 +195,15 @@ export function RegisterScreen({ state, dispatch }: Props) {
       error={state.error}
       hint={state.error?.problem === 'network' ? t('setup_certificate_hint') : null}
     >
-      <form onSubmit={submit} noValidate>
+      <form onSubmit={showSheet} noValidate>
         <div class="stack">
           <Field
             label={t('account_register_email')}
             value={email}
-            onInput={setEmail}
+            onInput={(value) => {
+              setEmail(value)
+              setTaken(false)
+            }}
             type="email"
             inputMode="email"
             autoComplete="username"
@@ -133,6 +255,13 @@ export function RegisterScreen({ state, dispatch }: Props) {
         </div>
         <Note>{t('account_register_forgot')}</Note>
         {busy ? <Status>{t('account_register_busy')}</Status> : null}
+        {taken && password !== '' ? (
+          <div class="inline-actions">
+            <button type="button" class="secondary small" disabled={busy} onClick={signIn}>
+              {t('account_register_signIn')}
+            </button>
+          </div>
+        ) : null}
         <Actions>
           <button type="submit" class="primary" disabled={busy || !ready}>
             {t('account_register_button')}

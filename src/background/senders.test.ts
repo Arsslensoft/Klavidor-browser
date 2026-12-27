@@ -31,6 +31,19 @@ describe('frameAddress', () => {
       'https://shop.example/',
     )
     expect(frameAddress({ url: 'about:blank', origin: null })).toBeNull()
+    // A sandboxed frame keeps the site's address and none of its standing
+    const sandboxed = identifySender(
+      {
+        id: 'kemlockid',
+        url: 'https://accounts.orbit-cloud.com/widget',
+        origin: 'null',
+        tab: { id: 1 } as chrome.tabs.Tab,
+        frameId: 3,
+      },
+      { id: 'kemlockid', origins: ['chrome-extension://kemlockid'] },
+    )
+    expect(sandboxed).toMatchObject({ from: 'content', origin: null, opaque: true })
+    expect(sandboxed?.from === 'content' ? frameAddress(sandboxed) : 'none').toBeNull()
     expect(frameAddress({ url: 'data:text/html,<input>', origin: null })).toBeNull()
     expect(frameAddress({ url: 'about:srcdoc', origin: 'chrome-extension://abc' })).toBeNull()
     expect(frameAddress({ url: 'not a url', origin: null })).toBeNull()

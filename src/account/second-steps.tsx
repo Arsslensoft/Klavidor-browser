@@ -211,6 +211,22 @@ export function SecondStepsPanel() {
       <Group>
         <PasskeysCard plan={plan} ready={ready} passkeys={passkeys} />
       </Group>
+      {profile.value !== undefined &&
+      profile.value.secretKeyVersion !== 2 &&
+      !profile.value.secretKeyHeld ? (
+        <div class="stack-12">
+          <p class="muted small">{t('account_passkeys_needsKey')}</p>
+          <div class="actions start">
+            <Button
+              onClick={() => {
+                window.location.hash = 'signin'
+              }}
+            >
+              {t('account_secretKey_add')}
+            </Button>
+          </div>
+        </div>
+      ) : null}
       <p class="muted small">{t('account_steps_unsupported')}</p>
 
       {flow === 'totpOff' ? (

@@ -2,6 +2,7 @@
 // Each takes the password again, and a fresh code beside it when a second step is on; the core makes the fresh OPAQUE login and the new
 // record (the web vault's `profileModel.ts`, `deleteAccountModel.ts`), so the password goes nowhere but into the key derivation.
 import { useState } from 'preact/hooks'
+import { useStrength } from '../setup/strength'
 import {
   Button,
   Confirm,
@@ -17,7 +18,10 @@ import { t } from '../shared/ui/i18n'
 import { described } from './errors'
 import { confirmsEmail, isEmail, passwordProblem, sameEmail } from './model'
 import { ProofField } from './proof'
+import { DeviceRequests } from './device-requests'
+import { SecretKeyCard } from './secret-key'
 import { account } from './send'
+import { SignedOnlyCard } from './signed-only'
 import { useRunner } from './use'
 
 type Flow = 'password' | 'email' | 'delete' | null
@@ -37,6 +41,8 @@ export function SignInPanel() {
   const [typed, setTyped] = useState('')
   const [proof, setProof] = useState('')
   const [sure, setSure] = useState(false)
+  // Said after a password change: a new password takes nothing back from a copy already made
+  const [changed, setChanged] = useState(false)
   const p = profile.value
 
   const open = (to: Flow) => {
@@ -53,18 +59,21 @@ export function SignInPanel() {
   }
   const second = p?.twoStep === true
   const proofArg = proof.trim() === '' ? {} : { proof: proof.trim() }
-  const problem = passwordProblem(current, next, again)
+  const score = useStrength(next, [p?.email ?? '', p?.name ?? ''])
+  const problem = passwordProblem(current, next, again, score)
   const problemText =
     next === '' || again === ''
       ? null
       : problem === undefined
         ? null
         : t(`account_signin_problem_${problem}`)
+  const settable = problem === undefined && score !== undefined
 
   const changePassword = () =>
     void runner.run(async () => {
       const done = await account('changePassword', { current, next, signOutOthers, ...proofArg })
       open(null)
+      setChanged(true)
       say(
         done.signedOutOthers
           ? t('account_signin_passwordDoneOthers')
@@ -113,6 +122,20 @@ export function SignInPanel() {
       {profile.error !== undefined ? <Notice kind="error">{profile.error}</Notice> : null}
       {runner.error !== null ? <Notice kind="error">{runner.error}</Notice> : null}
       {p?.sso === true ? <Notice>{t('account_signin_sso')}</Notice> : null}
+      {changed ? (
+        <Notice kind="warn">
+          <p>{t('account_vaultKey_afterPassword')}</p>
+          <div class="actions start">
+            <Button
+              onClick={() => {
+                window.location.hash = 'vaultkey'
+              }}
+            >
+              {t('account_vaultKey_replace')}
+            </Button>
+          </div>
+        </Notice>
+      ) : null}
 
       <Group>
         <div class="item">
@@ -192,7 +215,7 @@ export function SignInPanel() {
             noValidate
             onSubmit={(event) => {
               event.preventDefault()
-              if (!runner.busy && problem === undefined && current !== '') changePassword()
+              if (!runner.busy && settable && current !== '') changePassword()
             }}
           >
             <TextField
@@ -235,9 +258,7 @@ export function SignInPanel() {
                 type="submit"
                 kind="primary"
                 busy={runner.busy}
-                disabled={
-                  current === '' || problem !== undefined || (second && proof.trim() === '')
-                }
+                disabled={current === '' || !settable || (second && proof.trim() === '')}
               >
                 {t('account_signin_changePassword')}
               </Button>
@@ -295,6 +316,12 @@ export function SignInPanel() {
             </div>
           </form>
         </Group>
+      ) : null}
+
+      {p !== undefined ? <SecretKeyCard profile={p} reload={profile.reload} /> : null}
+      {p !== undefined ? <SignedOnlyCard /> : null}
+      {p !== undefined && p.allowDeviceRequests !== null ? (
+        <DeviceRequests allowed={p.allowDeviceRequests} reload={profile.reload} />
       ) : null}
 
       <h3 class="subhead">{t('account_signin_dangerTitle')}</h3>

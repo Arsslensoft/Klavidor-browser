@@ -34,8 +34,9 @@ typedef NewCredential = ({Map<String, Object?> credential, Uint8List? prfOutput}
 abstract interface class PasskeyCreator {
   /// The new credential, or null when the person dismissed the prompt. Throws a [CoreFailure] whose code says why it can't
   /// (`connectorOld`: the server's connector page can't make credentials yet; `exists`: the authenticator holds one of the account's
-  /// already; `unavailable`; `failed`).
-  Future<NewCredential?> create(Map<String, Object?> options, Uri server, {required bool prf});
+  /// already; `unavailable`; `failed`). [connector] is what the server signed for its page to make the credential from
+  /// (`{options, signature}`), which the page is given untouched.
+  Future<NewCredential?> create(Map<String, Object?> options, Uri server, {required bool prf, Map<String, Object?>? connector});
 }
 
 /// Everything the core takes from the browser. The background gives the JavaScript sides of it when it loads the core.

@@ -1,7 +1,8 @@
 // The one place that names algorithms: what Klavidor uses today, for whoever wants to know. Closed at first, at the end of the
 // settings. Keep it to what the code does (the pinned core and the server's docs/crypto.md).
-import { Group, Section } from '../shared/ui/components'
+import { Group, Section, useLoad } from '../shared/ui/components'
 import { t } from '../shared/ui/i18n'
+import { ask } from './send'
 
 const rows = [
   'vault',
@@ -18,6 +19,9 @@ const rows = [
 ] as const
 
 export function TechnicalDetails() {
+  // This account's own: none without a Klavidor account
+  const keys = useLoad(() => ask('ownKeys'))
+  const mark = keys.value ?? null
   return (
     <Section>
       <Group pad>
@@ -30,6 +34,18 @@ export function TechnicalDetails() {
                 <dd>{t(`popup_technical_${row}_value`)}</dd>
               </div>
             ))}
+            {mark === null ? null : (
+              <>
+                <div>
+                  <dt>{t('popup_technical_keyMark')}</dt>
+                  <dd>{mark.keyVersion}</dd>
+                </div>
+                <div>
+                  <dt>{t('popup_technical_fingerprint')}</dt>
+                  <dd class="mono">{mark.fingerprint}</dd>
+                </div>
+              </>
+            )}
           </dl>
         </details>
       </Group>

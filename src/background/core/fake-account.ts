@@ -15,8 +15,10 @@ import type {
   PasskeyView,
   SecurityKeyView,
   TwoStepMethod,
+  VaultKeyPlan,
+  VaultKeyState,
 } from '../../shared/account'
-import type { SignInStep } from '../../shared/api'
+import type { SecretKeySheet, SignInStep } from '../../shared/api'
 
 /** What the core's own failures look like to the pages: a `KemlockError` whose message is one code word. */
 export class FakeAccountError extends Error {
@@ -32,6 +34,20 @@ export const fakeProof = '123456'
 export const fakePassword = 'correct horse battery staple'
 /** The address the fake account signs in with. */
 export const fakeEmail = 'sam@example.com'
+/** The words a fake request's new device shows. */
+export const fakePhrase = ['badge', 'fresh', 'jolly', 'moss', 'quartz']
+/** The public word list the fake completes from, the phrase's words among others. */
+const fakeWords = ['badge', 'badger', 'fresh', 'freshman', 'jolly', 'moss', 'mossy', 'quartz']
+/** The last group of the fake Secret Key, the one typed back. */
+export const fakeLastGroup = 'QRSTV'
+
+/** An Emergency Sheet of a key that opens nothing. */
+export const fakeSheet = (server: string, email: string): SecretKeySheet => ({
+  server,
+  email,
+  secretKey: `KL2-${'ABCDE-'.repeat(10)}${fakeLastGroup}`,
+  qr: { size: 1, modules: '1' },
+})
 
 const iso = (ms: number): string => new Date(ms).toISOString()
 const normalizePiece = (text: string): string => text.replace(/\s+/g, '').toUpperCase()
@@ -50,6 +66,22 @@ export function fakeFingerprint(text: string): string {
 export interface FakeAccountState {
   devices: DeviceView[]
   approvals: ApprovalView[]
+  /** The server wants a fresh proof with an approval. */
+  clockWrong?: boolean
+  approvalProof: boolean
+  /** Whether new devices may ask to be approved; null on a server without the switch. */
+  allowDeviceRequests: boolean | null
+  /** 2 once the account has a Secret Key, which this browser then holds. */
+  secretKeyVersion: number
+  secretKeyDiffers: boolean
+  /** The server holds a copy of a key although the profile says none. */
+  secretKeyCopy: boolean
+  /** Whether only signed changes are taken: of the vault under '', of a space under its id. */
+  signedOnly: Record<string, boolean | null>
+  replaceVaultKey: 'oldCopy' | 'secretKeyAdded' | null
+  replaceAfterUpdate?: boolean
+  /** The server wants a fresh proof with an account's first Recovery Kit. */
+  firstKitProof: boolean
   trusted: GrantView[]
   grantors: GrantView[]
   /** Whether the server sends email; left out, as an older server does. */
@@ -119,6 +151,14 @@ export class FakeAccount {
         },
       ],
       approvals: [],
+      approvalProof: false,
+      allowDeviceRequests: true,
+      secretKeyVersion: 0,
+      secretKeyDiffers: false,
+      secretKeyCopy: false,
+      signedOnly: {},
+      replaceVaultKey: null,
+      firstKitProof: false,
       trusted: [],
       grantors: [],
       kit: null,
@@ -161,8 +201,7 @@ export class FakeAccount {
       deviceName: 'Klavidor · Firefox',
       deviceKind: 'kemlock-browser',
       ip: '203.0.113.0',
-      phrase: ['badge', 'fresh', 'jolly', 'moss', 'quartz'],
-      agrees: true,
+      triesLeft: 3,
       canApprove: true,
       ageSeconds: 5,
       createdAt: this.now() - 5000,
@@ -234,6 +273,18 @@ export class FakeAccount {
     this.state.recoveryCode ??= 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
   }
 
+  /** The vault key's replacement, as `vaultKeyState` tells it. */
+  rotating: VaultKeyState = { running: false }
+  private keyVersion = 1
+  /** What the next plan of a replacement says beyond the usual. */
+  vaultKey: Partial<VaultKeyPlan> = {}
+  /** The changes that can't be signed, when turning signed changes on. */
+  unsigned: NonNullable<AccountResult<'requireSignedOnly'>['left']> = []
+  /** What dropping an unfinished replacement answers. */
+  abandoned: AccountResult<'vaultKeyAbandon'>['outcome'] = 'unused'
+  /** The deletions of items that don't open, as they were asked. */
+  deleted: AccountRequest[] = []
+
   async call(request: AccountRequest): Promise<AccountResult> {
     this.asked.push(request.op)
     const failure = this.failing.get(request.op)
@@ -246,6 +297,9 @@ export class FakeAccount {
           return { step: 'error', problem: 'accountExists' } as SignInStep
         if (request.server.startsWith('http://'))
           return { step: 'error', problem: 'insecure' } as SignInStep
+        if (request.lastGroup.trim().toUpperCase() !== fakeLastGroup)
+          return { step: 'error', problem: 'secretKeyNotTyped' } as SignInStep
+        state.secretKeyVersion = 2
         this.registered.add(email)
         return {
           step: 'done',
@@ -283,18 +337,73 @@ export class FakeAccount {
         state.devices = state.devices.filter((d) => d.id !== request.deviceId)
         return {}
       }
+      case 'secretKeyNew':
+        return fakeSheet(request.server, request.email.trim())
+      case 'secretKeySheet':
+        // The browser's vault password, which the fake keeps the same as the account's
+        if (request.password !== state.password) throw new FakeAccountError('wrongPassword')
+        return fakeSheet('https://kem.example.com', state.signInEmail)
+      case 'secretKeyStart':
+        if (!state.secretKeyCopy)
+          return fakeSheet('https://kem.example.com', state.signInEmail)
+        if (request.unlock === undefined) return { existing: true }
+        if (request.unlock !== state.password) throw new FakeAccountError('wrongPassword')
+        return { ...fakeSheet('https://kem.example.com', state.signInEmail), existing: true }
+      case 'signedOnly':
+        return { required: state.signedOnly[request.space ?? ''] ?? null }
+      case 'requireSignedOnly':
+        if (this.unsigned.length > 0) return { left: this.unsigned }
+        state.signedOnly[request.space ?? ''] = true
+        return {}
+      case 'secretKeyUse':
+        state.secretKeyDiffers = false
+        return {}
+      case 'secretKeyAdd':
+        if (request.lastGroup.trim().toUpperCase() !== fakeLastGroup)
+          throw new FakeAccountError('secretKeyNotTyped')
+        if (state.hasPassword && request.password !== state.password)
+          throw new FakeAccountError('wrongPassword')
+        if (state.methods.some((m) => m.enabled)) this.need(true, request.proof)
+        state.secretKeyVersion = 2
+        state.replaceVaultKey = 'secretKeyAdded'
+        return {}
+      case 'deviceRequests':
+        if (state.allowDeviceRequests === null) throw new FakeAccountError('badRequest')
+        if (request.allow) this.fresh(request, true)
+        state.allowDeviceRequests = request.allow
+        return {}
       case 'approvals':
-        return { approvals: state.approvals.map((a) => ({ ...a })) }
+        return {
+          needsProof: state.approvalProof,
+          ...(state.clockWrong ? { clockWrong: true } : {}),
+          approvals: state.approvals.map((a) => ({ ...a })),
+        }
       case 'fingerprint':
         return {
           fingerprint:
             '11111 22222 33333 44444 55555 66666 77777 88888 99999 00000 12345 67890',
         }
+      case 'approvalCompletions': {
+        const typed = request.typed.trim().toLowerCase()
+        return {
+          words: typed.length < 3 ? [] : fakeWords.filter((word) => word.startsWith(typed)),
+        }
+      }
       case 'approve': {
         const approval = state.approvals.find((a) => a.id === request.id)
         if (approval === undefined) throw new FakeAccountError('notFound')
-        if (!approval.agrees) throw new FakeAccountError('phraseMismatch')
         if (!approval.canApprove) throw new FakeAccountError('noKey')
+        const typed = request.words.map((word) => word.trim().toLowerCase())
+        if (
+          typed.length !== fakePhrase.length ||
+          fakePhrase.some((word, at) => typed[at] !== word)
+        ) {
+          approval.triesLeft -= 1
+          if (approval.triesLeft > 0) throw new FakeAccountError('wrongWords')
+          state.approvals = state.approvals.filter((a) => a.id !== request.id)
+          throw new FakeAccountError('tooManyTries')
+        }
+        if (state.approvalProof) this.fresh(request, true)
         state.approvals = state.approvals.filter((a) => a.id !== request.id)
         return {}
       }
@@ -374,7 +483,10 @@ export class FakeAccount {
       }
 
       case 'recoveryKit':
-        return { kit: state.kit === null ? null : { ...state.kit } }
+        return {
+          kit: state.kit === null ? null : { ...state.kit },
+          ...(state.firstKitProof ? { firstNeedsProof: true } : {}),
+        }
       case 'proofRequest':
         this.proofs += 1
         return {}
@@ -396,6 +508,7 @@ export class FakeAccount {
         if (!pending.pieces.some((p) => normalizePiece(p) === typed))
           throw new FakeAccountError('pieceMismatch')
         if (state.kit !== null) this.need(true, request.proof)
+        else if (state.firstKitProof) this.fresh(request, true)
         state.kit = {
           kitId: pending.kitId,
           threshold: 2,
@@ -511,6 +624,12 @@ export class FakeAccount {
           hasPassword: state.hasPassword,
           passwordProof: state.passwordProof,
           webauthnProof: true,
+          secretKeyVersion: state.secretKeyVersion,
+          secretKeyHeld: state.secretKeyVersion === 2,
+          secretKeyDiffers: state.secretKeyDiffers,
+          replaceVaultKey: state.replaceVaultKey,
+          ...(state.replaceAfterUpdate === true ? { replaceAfterUpdate: true } : {}),
+          allowDeviceRequests: state.allowDeviceRequests,
           pendingEmail: state.pendingEmail,
           twoStep: state.methods.some((m) => m.enabled),
           mail: true,
@@ -575,6 +694,105 @@ export class FakeAccount {
       case 'breachProofFinish':
         if (request.code !== '246810') throw new FakeAccountError('badRequest')
         state.breach.proven = true
+        return {}
+      case 'vaultKeyPlan':
+        return {
+          pending: false,
+          hasPassword: true,
+          needsProof: false,
+          webauthnProof: false,
+          holdsSecretKey: false,
+          server: 'https://vault.example',
+          email: 'me@vault.example',
+          keyVersion: this.keyVersion,
+          secretKeyVersion: 2,
+          canNewSecretKey: true,
+          keepsPasskeys: true,
+          hasKit: state.kit !== null,
+          items: 3,
+          sends: 0,
+          spaces: 0,
+          passkeys: 0,
+          contacts: [],
+          previousKeys: false,
+          blockers: [],
+          ...this.vaultKey,
+        }
+      case 'vaultKeyStart':
+        if (request.password !== state.password) return { running: false, error: 'wrongPassword' }
+        this.rotating = {
+          running: true,
+          phase: 'items',
+          ask: 'save',
+          save: {
+            kitPieces: request.makeKit === false ? null : ['FAKEPIECEONE', 'FAKEPIECETWO'],
+            sheet:
+              request.newSecretKey === true
+                ? {
+                    server: 'https://vault.example',
+                    email: 'me@vault.example',
+                    secretKey: 'KL2-AAAAA-BBBBB',
+                    qr: { size: 1, modules: '1' },
+                  }
+                : null,
+          },
+        }
+        return this.rotating
+      case 'vaultKeySaved':
+        if (request.cancel === true)
+          this.rotating = { running: false, error: 'cancelled', destroy: true }
+        else {
+          const save = this.rotating.save
+          if (save?.kitPieces != null && !save.kitPieces.includes(request.piece ?? ''))
+            throw new FakeAccountError('pieceMismatch')
+          if (save?.sheet != null && request.lastGroup !== 'BBBBB')
+            throw new FakeAccountError('secretKeyMismatch')
+          this.keyVersion += 1
+          this.rotating = {
+            running: false,
+            result: {
+              stage: 'done',
+              keyVersion: this.keyVersion,
+              fingerprint: '11111 22222',
+              newKit: save?.kitPieces != null,
+              newSecretKey: save?.sheet != null,
+              kitPieces: null,
+              sheet: null,
+              issue: null,
+              issueItems: [],
+              droppedPasskeys: 0,
+              droppedContacts: 0,
+              droppedRecovery: 0,
+              replicasPending: [],
+              replicasKeepingOldCopies: [],
+              pendingSpaces: 0,
+              leftBehind: [],
+              reconfirmSpaces: [],
+              spacesToAsk: [],
+              spacesLosingKeys: [],
+              spaceIssues: [],
+              finishOnThisDevice: false,
+              mayHaveBeenInstalled: false,
+            },
+          }
+        }
+        return this.rotating
+      case 'vaultKeyState':
+        if (request.seen === true) this.rotating = { running: false }
+        return this.rotating
+      case 'vaultKeyResume':
+      case 'vaultKeySpaces':
+      case 'vaultKeyProof':
+        return this.rotating
+      case 'vaultKeyAbandon':
+        this.rotating = { running: false }
+        this.vaultKey = {}
+        return { outcome: this.abandoned }
+      case 'vaultKeyDeleteItem':
+        this.deleted.push(request)
+        for (const space of this.rotating.result?.spaceIssues ?? [])
+          space.items = space.items.filter((item) => item.id !== request.id)
+        this.vaultKey.broken = (this.vaultKey.broken ?? []).filter((item) => item.id !== request.id)
         return {}
     }
   }

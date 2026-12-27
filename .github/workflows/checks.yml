@@ -72,7 +72,7 @@ jobs:
           dart: true
 
       - name: Install the packages
-        run: npm ci --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
       # eslint, then Prettier's check
       - name: Lint
@@ -88,6 +88,10 @@ jobs:
           dart pub get --enforce-lockfile
           dart format --output=none --set-exit-if-changed .
           dart analyze --fatal-infos
+
+      # The guard that decides whether a dependency update merges by itself (offline)
+      - name: Dependency guard tests
+        run: node --test .github/scripts/dependency-guard/guard.test.mjs
 
       # Every finding is an annotation on its line, and only an error fails the check. Only the shell
       # files the change touches are read; with no earlier commit to compare with, every one
@@ -143,7 +147,7 @@ jobs:
           dart: true
 
       - name: Install the packages
-        run: npm ci --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Install the core's packages
         working-directory: core
@@ -211,7 +215,7 @@ jobs:
 
       - if: steps.app.outputs.readable == 'true'
         name: Install the packages
-        run: npm ci --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
       - if: steps.app.outputs.readable == 'true'
         name: Tests with the app's files
@@ -237,7 +241,7 @@ jobs:
           dart: true
 
       - name: Install the packages
-        run: npm ci --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Install the core's packages
         working-directory: core
@@ -337,7 +341,7 @@ jobs:
           dart: true
 
       - name: Install the packages
-        run: npm ci --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Install the core's packages
         working-directory: core

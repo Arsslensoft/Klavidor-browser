@@ -4,7 +4,9 @@
 # increase). The titles are Conventional Commits that the Title check accepts and that the Release
 # workflow reads: `fix(deps): ...` for a package the zips hold, so that an update of one is a
 # patch release, and `chore(deps-dev): ...` for a development tool, `chore(deps): ...` for an
-# Action. dependabot-auto-merge.yml merges the safe ones.
+# Action. dependabot-auto-merge.yml merges every one that the dependency guard
+# (.github/scripts/dependency-guard.mjs) lets through, once the checks pass. A version update waits
+# 14 days after a release (cooldown), which is how old the guard wants it.
 #
 # Not here: tool/docker/Containerfile. Dependabot's docker updater reads only files named
 # Dockerfile, so it would find nothing in a Containerfile and report an error each week. Its Debian
@@ -20,7 +22,7 @@ updates:
     open-pull-requests-limit: 5
     versioning-strategy: increase
     cooldown:
-      default-days: 7
+      default-days: 14
     commit-message:
       prefix: fix
       prefix-development: chore
@@ -44,7 +46,7 @@ updates:
       day: monday
     open-pull-requests-limit: 5
     cooldown:
-      default-days: 7
+      default-days: 14
     commit-message:
       prefix: chore
       include: scope

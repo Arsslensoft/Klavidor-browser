@@ -32,8 +32,7 @@ const approval = (extra: Partial<ApprovalView> = {}): ApprovalView => ({
   deviceName: 'Klavidor · Firefox',
   deviceKind: 'kemlock-browser',
   ip: '203.0.113.0',
-  phrase: ['a', 'b', 'c', 'd', 'e'],
-  agrees: true,
+  triesLeft: 3,
   canApprove: true,
   ageSeconds: 3,
   createdAt: 0,
@@ -106,10 +105,8 @@ describe('what a person can do', () => {
 })
 
 describe('an approval', () => {
-  it('can be approved only when the core worked out the words and the server agrees', () => {
+  it('can be approved only when the core can compare its words', () => {
     expect(canApprove(approval())).toBe(true)
-    expect(canApprove(approval({ agrees: false }))).toBe(false)
-    expect(canApprove(approval({ phrase: null }))).toBe(false)
     expect(canApprove(approval({ canApprove: false }))).toBe(false)
   })
 })
@@ -150,6 +147,12 @@ describe('the move', () => {
 describe('the master password check', () => {
   it('wants twelve characters, the same twice, and not the current one', () => {
     expect(passwordProblem('old password here', 'short', 'short')).toBe('short')
+    expect(passwordProblem('old password here', 'passwordpassword', 'passwordpassword', 2)).toBe(
+      'weak',
+    )
+    expect(
+      passwordProblem('old password here', 'a new passphrase', 'a new passphrase', 3),
+    ).toBeUndefined()
     expect(passwordProblem('old password here', 'a new passphrase', 'a new passphrasf')).toBe(
       'mismatch',
     )

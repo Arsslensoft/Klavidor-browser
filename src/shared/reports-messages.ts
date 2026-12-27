@@ -25,7 +25,11 @@ export function reportsPageSpecs(p: Primitives): ReportsPageSpecs {
     decideLeakCheck: { confirmed: req(bool) },
     checkNow: {},
     // The estimator takes the first 100 characters; a longer password is cut by the core, so the bound is not the limit
-    passwordStrength: { password: req(text(1_000)), userInputs: opt(list(text(200), 20)) },
+    passwordStrength: {
+      password: req(text(1_000)),
+      userInputs: opt(list(text(200), 20)),
+      isNew: opt(bool),
+    },
     // A space's id is a UUID, or the 1 to 128 characters of a WebDAV space's (which has no report); a domain is at most 253
     spaceReportSpaces: {},
     spaceReport: { spaceId: req(id) },

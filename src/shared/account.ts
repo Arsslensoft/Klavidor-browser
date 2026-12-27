@@ -2,7 +2,7 @@
 // The ops, their arguments and their answers are listed here once; the background validates each request by its op's spec before the
 // core sees it, so a field a sender adds, or one of the wrong kind or size, never gets that far. Every answer is JSON, and times are
 // milliseconds since the epoch unless a field says the server's own text.
-import type { SignInStep } from './api'
+import type { SecretKeySheet, SignInStep, SyncProblem } from './api'
 
 /* ----------------------------------------------------------------------------------------------- */
 /* What the account's pages show                                                                     */
@@ -20,19 +20,23 @@ export interface DeviceView {
   trusted: boolean
   createdAt?: number | null
   lastSeen?: number | null
+  /** The id of the device that approved this one, when one did. */
+  approvedBy?: string | null
 }
 
 /** A new device waiting to be approved. */
 export interface ApprovalView {
   id: string
-  deviceName: string
+  /** What the asking device calls itself, which it picks; left out when it says one of its words. */
+  deviceName?: string | null
   deviceKind: string
   /** The requester's address, cut to its /24 or /48. */
   ip: string
-  /** The five words the core worked out from the request's one-time key; null when the server gave no key. */
-  phrase: string[] | null
-  /** The server's own words are these words. When false the page says to deny, and approving is refused. */
-  agrees: boolean
+  /** How many more wrong answers are taken before the request is denied. The words are never sent here. */
+  triesLeft: number
+  /** The request came back with another key than it was first seen with, and was denied for it. */
+  keyChanged?: boolean
+  /** False when the server gave no key, or words other than the key's: the request is only to be denied. */
   canApprove: boolean
   ageSeconds: number
   createdAt: number
@@ -99,10 +103,22 @@ export interface ProfileView {
   /** The account has a master password; one that signs in through SSO only may not. */
   hasPassword: boolean
   /**
-   * The master password can be a fresh proof from here: the account signs in with protocol 1 or 2 and no Secret Key. Any other
-   * account has a password the core can't prove again (`passwordProtocol`), so it gives a code or a key.
+   * The master password can be a fresh proof from here: the account signs in with protocol 1 or 2, and its Secret Key, when it
+   * has one, is here. Any other account has a password the core can't prove again (`passwordProtocol`), so it gives a code or a key.
    */
   passwordProof: boolean
+  /** 2 for an account with a Secret Key, 0 for one without. */
+  secretKeyVersion: number
+  /** This browser holds the account's Secret Key. */
+  secretKeyHeld: boolean
+  /** The key held here isn't the one of the account's server copy. */
+  secretKeyDiffers?: boolean
+  /** Why replacing the vault key is offered: an old copy of it opened the vault, or a Secret Key was just added. */
+  replaceVaultKey?: 'oldCopy' | 'secretKeyAdded' | null
+  /** With `replaceVaultKey`: the server has to be updated before the replacement can be made. */
+  replaceAfterUpdate?: boolean
+  /** New devices may ask to be approved; null on a server that has no such switch. */
+  allowDeviceRequests: boolean | null
   /** Whether this browser can assert a passkey or security key for a fresh proof. */
   webauthnProof?: boolean
   /** An address change waits for its link to be opened. */
@@ -214,9 +230,44 @@ type None = object
 export interface AccountOps {
   /** Makes an account and signs in with it: answers the steps a sign-in does. */
   register: {
-    args: { server: string; email: string; name: string; password: string; inviteToken?: string }
+    args: {
+      server: string
+      email: string
+      name: string
+      password: string
+      inviteToken?: string
+      /** The new Secret Key's last group, typed from its sheet. */
+      lastGroup: string
+    }
     result: SignInStep
   }
+  /** Makes the Secret Key of the account about to be made, and answers its sheet. */
+  secretKeyNew: {
+    args: { server: string; email: string }
+    result: SecretKeySheet | { step: 'error'; problem: SyncProblem }
+  }
+  /** The sheet again, after the vault password. */
+  secretKeySheet: { args: { password: string }; result: SecretKeySheet }
+  /**
+   * The sheet of the key to add to this account. `existing` when the account has its key already: its sheet comes only with
+   * this browser's password as `unlock`.
+   */
+  secretKeyStart: {
+    args: { unlock?: string }
+    result: (SecretKeySheet & { existing?: boolean }) | { existing: true; secretKey?: undefined }
+  }
+  /** Whether the server takes only signed changes, of the vault or of a space; null when it doesn't say. */
+  signedOnly: { args: { space?: string }; result: { required: boolean | null } }
+  /** Asks it to, from now on: the account page for the vault, a space's page for a space. */
+  requireSignedOnly: {
+    args: { space?: string }
+    /** `left`: changes that could not be signed, so the setting stayed off. */
+    result: { left?: { id: string; name: string | null; collection?: string }[] }
+  }
+  /** Takes the key of the account's server copy over the one held here, on the person's word. */
+  secretKeyUse: { args: None; result: None }
+  /** Gives the account its Secret Key, once the sheet's last group is typed; `password` when it has a master password. */
+  secretKeyAdd: { args: { lastGroup: string } & FreshProof; result: None }
 
   moveStatus: { args: None; result: MoveStatus }
   /** Starts the move, or goes on with one that stopped; `choice` answers the removal guard's question. */
@@ -226,10 +277,19 @@ export interface AccountOps {
 
   devices: { args: None; result: { devices: DeviceView[] } }
   signOutDevice: { args: { deviceId: string }; result: None }
-  approvals: { args: None; result: { approvals: ApprovalView[] } }
+  /** `clockWrong`: this device's clock is far from the server's. */
+  approvals: {
+    args: None
+    result: { needsProof: boolean; approvals: ApprovalView[]; clockWrong?: boolean }
+  }
   /** The account's own fingerprint, which a new device compares after this one approved it. */
   fingerprint: { args: None; result: { fingerprint: string } }
-  approve: { args: { id: string }; result: None }
+  /** Lets new devices ask to be approved, or stops them; letting them again takes a fresh proof. */
+  deviceRequests: { args: { allow: boolean } & FreshProof; result: None }
+  /** Words of the public list that start with what was typed, once three letters are there. */
+  approvalCompletions: { args: { typed: string }; result: { words: string[] } }
+  /** `words` are all five of the new device's; the proof goes to a server that takes one. */
+  approve: { args: { id: string; words: string[] } & FreshProof; result: None }
   deny: { args: { id: string }; result: None }
 
   emergency: {
@@ -263,14 +323,15 @@ export interface AccountOps {
     result: { grantorId: string; kind: EmergencyKind; opens: boolean; server: string }
   }
 
-  recoveryKit: { args: None; result: { kit: KitRecord | null } }
+  /** `firstNeedsProof`: the server wants a fresh proof with an account's first kit. */
+  recoveryKit: { args: None; result: { kit: KitRecord | null; firstNeedsProof?: boolean } }
   /** Mails the one-time code that proves the owner, which replacing a kit and the recovery code take. */
   proofRequest: { args: None; result: None }
   /** Makes a kit and holds it in the core: its pieces are shown once. */
   kitMake: { args: None; result: { kitId: string; pieces: string[] } }
   kitCancel: { args: None; result: None }
   /** Keeps the kit made, once one piece is typed back; `proof` replaces an old kit. */
-  kitKeep: { args: { piece: string; proof?: string }; result: { kit: KitRecord | null } }
+  kitKeep: { args: { piece: string } & FreshProof; result: { kit: KitRecord | null } }
   kitRemove: { args: { proof: string }; result: None }
 
   twoStep: { args: None; result: TwoStepView }
@@ -314,6 +375,60 @@ export interface AccountOps {
   /** Erases the account; `typed` is the address typed back. */
   deleteAccount: { args: { typed: string; password: string; proof?: string }; result: None }
 
+  /** What replacing the vault key will touch and what blocks it, or that an unfinished one waits. */
+  vaultKeyPlan: { args: None; result: VaultKeyPlan }
+  /** Begins it; it goes on while the page answers its questions (`vaultKeyState`, `vaultKeySaved`, `vaultKeyProof`). */
+  vaultKeyStart: {
+    args: {
+      password?: string
+      newSecretKey?: boolean
+      /** Someone may have a copy of the vault or the server: a new Secret Key is then not left out, and spaces get new keys. */
+      copied?: boolean
+      makeKit?: boolean
+      /** The emergency contacts whose fingerprint was compared, as "grant fingerprint"; the others are removed. */
+      keep?: string[]
+      dropConflicts?: boolean
+      /** The items under an older key that are left behind. */
+      goOnWithout?: string[]
+      page?: string
+    }
+    result: VaultKeyState
+  }
+  vaultKeyResume: { args: VaultKeyPasswordArgs; result: VaultKeyState }
+  /** Moves the shared spaces an earlier replacement left on the old key. */
+  vaultKeySpaces: { args: VaultKeyPasswordArgs; result: VaultKeyState }
+  /**
+   * Drops the new keys of an unfinished replacement; one whose keys are in is `finished` instead. `unused` were never put in
+   * use; `unknown` is forgotten with no telling.
+   */
+  vaultKeyAbandon: {
+    args: { page?: string }
+    result: { outcome: 'finished' | 'superseded' | 'unused' | 'unknown' | 'nothing' }
+  }
+  /** Deletes, on every device, an item that doesn't open and so stops a replacement. */
+  /** `space` for an item of a shared space; `hash` is the content the item was listed with. */
+  vaultKeyDeleteItem: {
+    args: { id: string; revision: number; hash?: string; space?: string }
+    result: Record<string, never>
+  }
+  /**
+   * Where it stands; `used` says the person typed or clicked on the page since it last asked, `seen` that they took note of
+   * what is to be destroyed. The new kit and Secret Key go to the `page` that runs it alone.
+   */
+  vaultKeyState: {
+    args: { used?: boolean; page?: string; seen?: boolean }
+    result: VaultKeyState
+  }
+  /** A piece of the new kit and the new Secret Key's last group, typed back; `cancel` changes nothing. */
+  vaultKeySaved: {
+    args: { piece?: string; lastGroup?: string; cancel?: boolean; page?: string }
+    result: VaultKeyState
+  }
+  vaultKeyProof: {
+    args: { proof?: string; webauthn?: boolean; cancel?: boolean; page?: string }
+    result: VaultKeyState
+  }
+
   breachConfig: { args: None; result: BreachConfigView }
   breachCheck: { args: { email: string }; result: { breaches: BreachView[] } }
   breachProofStart: { args: None; result: None }
@@ -321,6 +436,150 @@ export interface AccountOps {
 }
 
 export type AccountOp = keyof AccountOps
+
+interface VaultKeyPasswordArgs {
+  password?: string
+  page?: string
+}
+
+/** An item of the vault a replacement says something about; `name` where this browser has opened it. */
+export interface VaultKeyItem {
+  id: string
+  kind: string
+  name: string | null
+}
+
+/** An item that doesn't open, as it was listed: deleting it names exactly that. */
+export type VaultKeyBroken = VaultKeyItem & { revision: number; hash?: string }
+
+/** Why a shared space did not move to the new keys (the core's words). */
+export interface VaultKeySpaceIssue {
+  space: string
+  name: string
+  reason:
+    | 'unreadableItems'
+    | 'membersReturned'
+    | 'needsSync'
+    | 'olderKeys'
+    | 'keysMarked'
+    | 'unreachable'
+    | 'failed'
+  /** With `unreadableItems`. */
+  items: VaultKeyBroken[]
+}
+
+export interface VaultKeyContact {
+  grantId: string
+  email: string
+  /** Null when the contact's keys can't be checked: the contact is removed. */
+  fingerprint: string | null
+}
+
+export interface VaultKeyPlan {
+  /** A replacement was begun and not finished: the rest is absent, and it is resumed. */
+  pending: boolean
+  hasPassword: boolean
+  /** A second step, or a passkey for an account with no password, is asked. */
+  needsProof: boolean
+  webauthnProof: boolean
+  holdsSecretKey: boolean
+  server: string
+  email: string
+  keyVersion?: number
+  secretKeyVersion?: number
+  canNewSecretKey?: boolean
+  /** Whether the passkeys that open the vault can go on doing it. */
+  keepsPasskeys?: boolean
+  hasKit?: boolean
+  items?: number
+  sends?: number
+  spaces?: number
+  passkeys?: number
+  contacts?: VaultKeyContact[]
+  /** Shared spaces still wait on an earlier replacement. */
+  previousKeys?: boolean
+  blockers?: { issue: string; space: string | null; spaceName?: string }[]
+  /** An unfinished replacement this version can't read, or one of another account: it can only be dropped. */
+  unreadable?: boolean
+  otherAccount?: boolean
+  /** Items with two versions waiting to be merged. */
+  conflicts?: number
+  /** The other servers that hold copies. */
+  replicas?: string[]
+  /** Items a sync holds back, and items under an older key. */
+  held?: VaultKeyItem[]
+  older?: VaultKeyItem[]
+  /** Items that don't open: each is deleted before the key can be replaced. */
+  broken?: VaultKeyBroken[]
+  /** Shared spaces in which some items will not open until their key is replaced. */
+  spacesLosingKeys?: string[]
+  /** Old shared spaces where someone else has to confirm this account again afterwards. */
+  reconfirmSpaces?: string[]
+  /** A passkey copy of an old kind opened the vault: it is taken that someone may have a copy. */
+  oldPasskeyCopy?: boolean
+  /** False while the server can't replace everything a copy of the vault key could open. */
+  replacesSafely?: boolean
+  /** False where the server takes no passkey copy of the vault key. */
+  takesPasskeyCopies?: boolean
+  /** Shared spaces whose keys are still to be replaced. */
+  spaceKeysToReplace?: boolean
+}
+
+export interface VaultKeyResult {
+  stage: 'done' | 'spacesPending' | 'notInstalled' | 'signInNeeded' | 'superseded'
+  keyVersion: number
+  fingerprint: string | null
+  /** Whether a new Recovery Kit and a new Secret Key were made for it. Absent after only the spaces were finished. */
+  newKit?: boolean
+  newSecretKey?: boolean
+  /** In one answer only, as the sheet of the new Secret Key is. */
+  kitPieces: string[] | null
+  sheet: SecretKeySheet | null
+  /** Why it stopped short. */
+  issue: string | null
+  issueItems: VaultKeyItem[]
+  droppedPasskeys: number
+  droppedContacts: number
+  droppedRecovery: number
+  /** Servers that still hold old copies, and those that keep them until they are updated. */
+  replicasPending: string[]
+  replicasKeepingOldCopies: string[]
+  pendingSpaces: number
+  /** The shared spaces still on their old keys. */
+  pendingSpaceNames?: string[]
+  leftBehind: VaultKeyItem[]
+  reconfirmSpaces: string[]
+  /** Shared spaces whose keys only an owner can replace. */
+  spacesToAsk: string[]
+  /** Shared spaces in which some items don't open until their key is replaced. */
+  spacesLosingKeys: string[]
+  /** Why each shared space that waits does. */
+  spaceIssues: VaultKeySpaceIssue[]
+  /** Only this device knows that shared keys are still to be replaced. */
+  finishOnThisDevice: boolean
+  /** With `superseded`: the server may have taken this try's keys before others took their place. */
+  mayHaveBeenInstalled: boolean
+}
+
+export interface VaultKeyState {
+  running: boolean
+  phase?: string
+  done?: number
+  total?: number
+  /** What it waits for. */
+  ask?: 'save' | 'proof' | null
+  save?: { kitPieces: string[] | null; sheet: SecretKeySheet | null }
+  /** The server did not take the proof given last. */
+  proofRefused?: boolean
+  /** Why the last one stopped. */
+  error?: string
+  space?: string
+  spaceName?: string
+  items?: VaultKeyItem[]
+  /** A kit and Secret Key were shown for a replacement that was dropped: they were never put in use. */
+  destroy?: boolean
+  result?: VaultKeyResult
+}
 export type AccountRequest = { [K in AccountOp]: { op: K } & AccountOps[K]['args'] }[AccountOp]
 export type AccountResult<K extends AccountOp = AccountOp> = AccountOps[K]['result']
 
@@ -347,6 +606,10 @@ const int =
   (value) =>
     typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
 const bool: Check = (value) => typeof value === 'boolean'
+const texts =
+  (count: number, max: number): Check =>
+  (value) =>
+    Array.isArray(value) && value.length <= count && value.every(text(max, 1))
 /** An id the server or the core made: a UUID, or a kit's id. */
 const id = text(64, 1)
 /** A server address: an http or https URL; the core refuses http before anything is sent. */
@@ -375,7 +638,15 @@ const specs: { [K in AccountOp]: Record<string, Field> } = {
     name: req(text(200)),
     password: req(text(4096, 1)),
     inviteToken: opt(text(512, 1)),
+    lastGroup: req(text(64)),
   },
+  secretKeyNew: { server: req(address), email: req(text(320, 3)) },
+  secretKeySheet: { password: req(text(4096, 1)) },
+  secretKeyStart: { unlock: opt(text(4096, 1)) },
+  secretKeyUse: {},
+  signedOnly: { space: opt(id) },
+  requireSignedOnly: { space: opt(id) },
+  secretKeyAdd: { lastGroup: req(text(64, 1)), ...freshProof },
   moveStatus: {},
   moveStart: { choice: opt(oneOf('keep', 'remove')) },
   moveCancel: {},
@@ -383,7 +654,13 @@ const specs: { [K in AccountOp]: Record<string, Field> } = {
   signOutDevice: { deviceId: req(id) },
   approvals: {},
   fingerprint: {},
-  approve: { id: req(id) },
+  deviceRequests: { allow: req(bool), ...freshProof },
+  approvalCompletions: { typed: req(text(40, 1)) },
+  approve: {
+    id: req(id),
+    words: req((value) => Array.isArray(value) && value.length === 5 && value.every(text(40, 1))),
+    ...freshProof,
+  },
   deny: { id: req(id) },
   emergency: {},
   emergencyInvite: {
@@ -404,7 +681,7 @@ const specs: { [K in AccountOp]: Record<string, Field> } = {
   proofRequest: {},
   kitMake: {},
   kitCancel: {},
-  kitKeep: { piece: req(text(300, 1)), proof: opt(proof) },
+  kitKeep: { piece: req(text(300, 1)), ...freshProof },
   kitRemove: { proof: req(proof) },
   twoStep: {},
   totpBegin: {},
@@ -431,6 +708,39 @@ const specs: { [K in AccountOp]: Record<string, Field> } = {
   emailChangeCancel: {},
   emailChangeConfirm: { token: req(text(2048, 8)) },
   deleteAccount: { typed: req(text(320, 1)), password: req(password), proof: opt(proof) },
+  vaultKeyPlan: {},
+  vaultKeyStart: {
+    password: opt(password),
+    newSecretKey: opt(bool),
+    copied: opt(bool),
+    makeKit: opt(bool),
+    keep: opt(texts(64, 200)),
+    dropConflicts: opt(bool),
+    goOnWithout: opt(texts(5000, 64)),
+    page: opt(text(64)),
+  },
+  vaultKeyResume: { password: opt(password), page: opt(text(64)) },
+  vaultKeySpaces: { password: opt(password), page: opt(text(64)) },
+  vaultKeyAbandon: { page: opt(text(64)) },
+  vaultKeyDeleteItem: {
+    id: req(text(64, 1)),
+    revision: req(int(0, Number.MAX_SAFE_INTEGER)),
+    hash: opt(text(128, 1)),
+    space: opt(id),
+  },
+  vaultKeyState: { used: opt(bool), page: opt(text(64)), seen: opt(bool) },
+  vaultKeySaved: {
+    piece: opt(text(300)),
+    lastGroup: opt(text(64)),
+    cancel: opt(bool),
+    page: opt(text(64)),
+  },
+  vaultKeyProof: {
+    proof: opt(proof),
+    webauthn: opt(bool),
+    cancel: opt(bool),
+    page: opt(text(64)),
+  },
   breachConfig: {},
   breachCheck: { email: req(text(320, 3)) },
   breachProofStart: {},

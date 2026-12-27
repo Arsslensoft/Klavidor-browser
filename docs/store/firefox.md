@@ -89,7 +89,7 @@ who wants SSO from Firefox adds it, with Chrome's and Edge's.
 
 1. The zip, its SHA-256 checked against `SHA256SUMS`, and the source archive.
 2. The release workflow has a job for AMO (`AMO_JWT_ISSUER`, `AMO_JWT_SECRET`), off until
-   `PUBLISH_STORES` is `true`. It signs and submits the zip; the source archive and these notes go in
-   by hand for each version AMO wants them.
+   `PUBLISH_STORES` is `true`. It submits the zip with the source archive
+   (`.github/scripts/publish-firefox.mjs`); these notes go in by hand for each version AMO wants them.
 3. `npm run lint:firefox` passes (CI's Build job), and [the Firefox checklist](../firefox-checklist.md) is
    recorded for the version.

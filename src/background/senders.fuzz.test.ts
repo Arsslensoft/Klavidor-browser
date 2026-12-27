@@ -353,9 +353,12 @@ describe('identifySender', () => {
             documentId,
             url,
             origin: said === undefined ? new URL(url).origin : said === 'null' ? null : said,
+            ...(said === 'null' ? { opaque: true } : {}),
           })
-          // A web frame is matched by its own address
-          expect(found?.from === 'content' ? frameAddress(found) : null).toBe(url)
+          // A web frame is matched by its own address, unless the browser says it is in a sandbox
+          expect(found?.from === 'content' ? frameAddress(found) : null).toBe(
+            said === 'null' ? null : url,
+          )
         },
       ),
       { numRuns },

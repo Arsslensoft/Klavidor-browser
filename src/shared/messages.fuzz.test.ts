@@ -349,11 +349,18 @@ const pageArgs: Record<string, Spec> = {
   syncStatus: rec({}),
   signInKemlock: rec({ server: address, email: short(1), password: free }),
   forgetServerIdentity: rec({ server: address }),
+  acceptServedKeys: rec({
+    account: fc.string({ minLength: 1, maxLength: 64 }),
+    fingerprint: fc.string({ maxLength: 64 }),
+  }),
+  ownKeys: rec({}),
+  answerHomeChange: rec({ key: fc.string({ minLength: 1, maxLength: 64 }), agree: fc.boolean() }),
   signInKemlockSso: rec({ server: address }, { email: short() }),
   signInKemlockPasskey: rec({ server: address }, { email: short() }),
   signInWebdav: rec({ folder: address, username: free, password: free }),
   answerStep: rec({ answer: stepAnswer }),
   checkServer: rec({ server: address }),
+  webCheck: rec({}),
   syncNow: rec({}),
   acceptRestored: rec({}),
   heldItems: rec({}),
@@ -416,7 +423,7 @@ const pageArgs: Record<string, Spec> = {
   account: rec({
     request: fc.constantFrom(
       { op: 'devices' },
-      { op: 'approve', id: 'request-1' },
+      { op: 'approve', id: 'request-1', words: ['badge', 'fresh', 'jolly', 'moss', 'quartz'] },
       { op: 'emergencyInvite', email: 'a@b.c', kind: 'view', waitDays: 7 },
     ),
   }),

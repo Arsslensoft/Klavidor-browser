@@ -1,6 +1,6 @@
-// The PIN (docs/plans/add-browser-shell.md): a short code that opens the locked vault for as long as the browser session lasts, set
+// The PIN (docs/plans/add-browser-shell.md): a short code that opens the locked vault for a few hours of the browser session, set
 // and removed in Settings, asked at the lock screen. The background keeps the vault's key wrapped under it in the session's memory
-// only, so a browser restart asks for the password, and five wrong tries wipe it. Nothing of the PIN is kept here.
+// only, so a browser restart asks for the password, and time, a sleep and five wrong tries wipe it. Nothing of the PIN is kept here.
 import { useState } from 'preact/hooks'
 import type { PinStatus } from '../shared/api'
 import {

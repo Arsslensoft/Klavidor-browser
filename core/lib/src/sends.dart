@@ -41,6 +41,7 @@ const sendsMethods = {
   'sendsStageFile',
   'sendsMake',
   'sendsUpdate',
+  'sendsPasswordProtects',
   'sendsDelete',
   'sendsOpen',
   'sendsDownload',
@@ -134,6 +135,8 @@ class SendsApi {
         return _guard(() => _make(_object(args, 0)));
       case 'sendsUpdate':
         return _guard(() => _update(_string(args, 0), _object(args, 1)));
+      case 'sendsPasswordProtects':
+        return _guard(() => _service().passwordProtectsContents());
       case 'sendsDelete':
         return _guard(() => _delete(_string(args, 0)));
       case 'sendsOpen':
@@ -180,6 +183,10 @@ class SendsApi {
       return _failed(e.problem);
     } on SendsInvalidInput catch (e) {
       return _failed('invalid', {'reason': e.reason.name});
+    } on SendsLinkUncertain {
+      return _failed('linkUncertain');
+    } on SendsPasswordUncertain {
+      return _failed('passwordUncertain');
     } on SendsUploadFailed {
       return _failed('upload');
     } on SendsDoesntOpen {
@@ -195,6 +202,10 @@ class SendsApi {
         SendsProblem.storage => _failed('storage'),
         SendsProblem.notFound => _failed('notFound'),
         SendsProblem.rateLimited => _failed('rateLimited', {'seconds': sendsWaitSeconds(e.retryAfter)}),
+        SendsProblem.incompleteLink => _failed('incompleteLink'),
+        SendsProblem.newerLink => _failed('newerLink'),
+        SendsProblem.sendLimit => _failed('sendLimit'),
+        SendsProblem.serverStorage => _failed('serverStorage'),
         _ => _failed('server'),
       };
     } on KmHomeAway catch (e) {
@@ -301,8 +312,18 @@ class SendsApi {
     final owned = await _find(service, id);
     final view = _viewOf(owned);
     if (!owned.readable) return view;
-    final text = owned.isFile ? null : (await service.view(owned)).text;
-    return {...view, 'notes': owned.meta!.notes, 'text': ?text};
+    String? text;
+    var sealed = false;
+    if (!owned.isFile) {
+      try {
+        text = (await service.view(owned)).text;
+      } on SendsInvalidInput catch (e) {
+        // Its password protects the text, which this account alone doesn't open
+        if (e.reason != SendsInvalid.passwordNeeded) rethrow;
+        sealed = true;
+      }
+    }
+    return {...view, 'notes': owned.meta!.notes, 'text': ?text, if (sealed) 'sealed': true};
   }
 
   /// The Send's link, rebuilt from its sealed key. It goes to the clipboard in the background, and as a QR code ([_qr]), and nowhere else.
@@ -386,6 +407,7 @@ class SendsApi {
         maxAccess: maxAccess is int ? maxAccess : null,
         password: password is String ? password : null,
         hideEmail: hideEmail,
+        acceptDownloadOnlyPassword: input['acceptDownloadOnlyPassword'] == true,
       );
     } else {
       final text = input['text'];
@@ -400,6 +422,7 @@ class SendsApi {
         maxAccess: maxAccess is int ? maxAccess : null,
         password: password is String ? password : null,
         hideEmail: hideEmail,
+        acceptDownloadOnlyPassword: input['acceptDownloadOnlyPassword'] == true,
       );
     }
     try {
@@ -434,9 +457,12 @@ class SendsApi {
       disabled: patch['disabled'] is bool ? patch['disabled']! as bool : send.disabled,
       newPassword: newPassword is String ? newPassword : null,
       removePassword: patch['removePassword'] == true,
+      currentPassword: patch['currentPassword'] is String ? patch['currentPassword']! as String : null,
+      acceptDownloadOnlyPassword: patch['acceptDownloadOnlyPassword'] == true,
     );
-    await service.update(owned, edit);
-    return null;
+    final change = await service.update(owned, edit);
+    // A new link goes to no page either: the page asks for it to be copied
+    return {'linkChanged': change.newLink != null};
   }
 
   Future<Object?> _delete(String id) async {

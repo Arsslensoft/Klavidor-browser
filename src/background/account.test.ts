@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AccountRequest, ApprovalView, DeviceView, GrantView } from '../shared/account'
 import { AccountManager, approvalsAlarm } from './account'
+import { fakeLastGroup, fakePhrase } from './core/fake-account'
 import { content, harness, popup, setup, start, useClock, type Harness } from './test/harness'
 
 const accountPage = {
@@ -39,7 +40,10 @@ describe('the account request', () => {
 
   it('is refused to a content script, whatever it asks', async () => {
     const page = content('https://evil.example/')
-    for (const request of [{ op: 'devices' }, { op: 'approve', id: 'request-1' }]) {
+    for (const request of [
+      { op: 'devices' },
+      { op: 'approve', id: 'request-1', words: fakePhrase },
+    ]) {
       expect(await h.send({ kind: 'account', request }, page)).toEqual({
         ok: false,
         error: 'refused',
@@ -54,13 +58,40 @@ describe('the account request', () => {
       { op: 'approve' },
       { op: 'approve', id: 7 },
       { op: 'emergencyInvite', email: 'a@b.c', kind: 'view', waitDays: 91 },
-      { op: 'register', server: 'ftp://x', email: 'a@b.c', name: '', password: 'p' },
+      {
+        op: 'register',
+        server: 'ftp://x',
+        email: 'a@b.c',
+        name: '',
+        password: 'p',
+        lastGroup: 'A',
+      },
+      { op: 'approve', id: 'r1', words: ['only-one'] },
+      { op: 'approve', id: 'r1', words: ['fresh', 'quartz'] },
     ])
       expect(await h.send({ kind: 'account', request }, accountPage)).toEqual({
         ok: false,
         error: 'malformed',
       })
     expect(h.core.accounts.asked).toEqual([])
+  })
+
+  it('takes the vault’s signed-only switch from the account page, a space’s from the popup too', async () => {
+    const own: AccountRequest = { op: 'requireSignedOnly' }
+    const space: AccountRequest = { op: 'requireSignedOnly', space: 'space-1' }
+    for (const [request, sender] of [
+      [own, popup],
+      [own, setup],
+      [space, setup],
+    ] as const)
+      expect(await h.send({ kind: 'account', request }, sender)).toEqual({
+        ok: false,
+        error: 'refused',
+      })
+    expect(h.core.accounts.asked).toEqual([])
+    await ask(space, popup)
+    await ask(own, accountPage)
+    expect(h.core.accounts.asked).toEqual(['requireSignedOnly', 'requireSignedOnly'])
   })
 
   it('lets only the account page change how the account signs in or what protects it', async () => {
@@ -79,6 +110,10 @@ describe('the account request', () => {
       { op: 'securityKeyRemove', slot: 1, password: 'pw' },
       { op: 'passkeyAdd', name: 'Key' },
       { op: 'passkeyRemove', id: 'p1' },
+      { op: 'deviceRequests', allow: false },
+      { op: 'secretKeySheet', password: 'pw' },
+      { op: 'secretKeyStart' },
+      { op: 'secretKeyAdd', lastGroup: 'ABCDE' },
       { op: 'changePassword', current: 'a', next: 'b' },
       { op: 'emailChange', newEmail: 'new@example.com', password: 'pw' },
       { op: 'emailChangeCancel' },
@@ -95,6 +130,17 @@ describe('the account request', () => {
     // The account page is let through (the fake may still refuse for its own reasons)
     await h.send({ kind: 'account', request: { op: 'emailChangeCancel' } }, accountPage)
     expect(h.core.accounts.asked).toContain('emailChangeCancel')
+  })
+
+  it('counts what is done on the account page as use, and a poll only after input there', async () => {
+    const used = vi.spyOn(h.bg['d'].autoLock, 'used')
+    await ask({ op: 'vaultKeyState' })
+    await ask({ op: 'vaultKeyState', used: false })
+    expect(used).not.toHaveBeenCalled()
+    await ask({ op: 'vaultKeyState', used: true })
+    expect(used).toHaveBeenCalledTimes(1)
+    await ask({ op: 'vaultKeyPlan' })
+    expect(used).toHaveBeenCalledTimes(2)
   })
 
   it('lets the popup read the breach lookup', async () => {
@@ -128,6 +174,7 @@ describe('the account request', () => {
       email: 'new@example.com',
       name: 'Sam',
       password: 'a long enough password',
+      lastGroup: fakeLastGroup,
     })
     expect(step).toMatchObject({ step: 'done' })
     // A second try with the same address says it has one
@@ -138,6 +185,7 @@ describe('the account request', () => {
         email: 'new@example.com',
         name: '',
         password: 'a long enough password',
+        lastGroup: fakeLastGroup,
       }),
     ).toEqual({ step: 'error', problem: 'accountExists' })
   })
@@ -179,6 +227,10 @@ describe('the approval watcher', () => {
       type: 'basic',
       message: 'account_notice_body',
     })
+    // What the device calls itself is never in the notification
+    expect(JSON.stringify(h.mock.notifications.get('kemlock-approval:request-9'))).not.toContain(
+      'Firefox',
+    )
   })
 
   it('forgets a notification when its request is answered here, or ends', async () => {
@@ -187,7 +239,7 @@ describe('the approval watcher', () => {
     h.core.accounts.addApproval({ id: 'b' })
     await h.bg.onAlarm({ name: approvalsAlarm })
     expect(notice().sort()).toEqual(['kemlock-approval:a', 'kemlock-approval:b'])
-    await ask({ op: 'approve', id: 'a' })
+    await ask({ op: 'approve', id: 'a', words: fakePhrase })
     expect(notice()).toEqual(['kemlock-approval:b'])
     // The request ended on the server (another device answered it)
     h.core.accounts.state.approvals = []
@@ -277,15 +329,22 @@ describe('the approval watcher', () => {
     expect(h.mock.createdTabs).toEqual([AccountManager.pageUrl('emergency')])
   })
 
-  it('refuses to approve a request whose words differ', async () => {
+  it('refuses to approve a request with words the new device does not show', async () => {
     await watch()
-    const bad: Partial<ApprovalView> = { id: 'bad', agrees: false }
+    const bad: Partial<ApprovalView> = { id: 'bad' }
     h.core.accounts.addApproval(bad)
     expect(
-      await h.send({ kind: 'account', request: { op: 'approve', id: 'bad' } }, accountPage),
+      await h.send(
+        {
+          kind: 'account',
+          // Four of the five are the new device's
+          request: { op: 'approve', id: 'bad', words: [...fakePhrase.slice(0, 4), 'quartet'] },
+        },
+        accountPage,
+      ),
     ).toEqual({
       ok: false,
-      error: 'phraseMismatch',
+      error: 'wrongWords',
     })
     expect(h.core.accounts.state.approvals.map((a) => a.id)).toEqual(['bad'])
     // Denying it is always possible

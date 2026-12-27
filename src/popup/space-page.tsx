@@ -6,7 +6,6 @@ import type {
   CollectionPermission,
   HeldContentView,
   HeldItemView,
-  HeldRow,
   SpaceCollectionView,
   SpaceItemKind,
   SpaceItemView,
@@ -27,11 +26,14 @@ import {
   useLoad,
   useToast,
 } from '../shared/ui/components'
+import { FingerprintCheck } from '../shared/ui/fingerprint-check'
 import { t } from '../shared/ui/i18n'
+import { SignedOnlyCard } from '../account/signed-only'
 import type { Vault } from './data'
 import type { Route } from './route'
 import { moveItem } from './move'
 import { RowList } from './rows'
+import { HeldContent, HeldWhyText, KeptBack } from './held'
 import { ask } from './send'
 import { Digits } from './space-contact'
 import { RestoreReview } from './space-restore'
@@ -60,6 +62,10 @@ const copyActions = {
   merge: { kind: 'mergeDavSpace', done: 'spaces_mergeDone' },
   delete: { kind: 'deleteDavFile', done: 'spaces_copyDeleted' },
 } as const
+
+/** A member of another server with no name here is called that, with the short id that tells them apart. */
+const named = (member: SpaceMemberView): SpaceMemberView =>
+  member.elsewhere ? { ...member, name: t('spaces_memberElsewhere', member.name) } : member
 
 export function SpacePage(props: {
   id: string
@@ -97,6 +103,8 @@ export function SpacePage(props: {
   const [busy, setBusy] = useState(false)
   const [asking, setAsking] = useState<keyof typeof copyActions | 'leave' | undefined>()
   const [confirming, setConfirming] = useState<SpaceMemberView | undefined>()
+  // The fingerprint whose asked groups were typed as they are
+  const [typed, setTyped] = useState<string | undefined>()
   // A change to a member that can't be taken back with one click waits for a yes
   const [changing, setChanging] = useState<{
     title: string
@@ -406,16 +414,23 @@ export function SpacePage(props: {
           </Section>
         )}
 
+        {view !== undefined &&
+          view.compared &&
+          (view.role === 'owner' || view.role === 'admin') && <SignedOnlyCard space={props.id} />}
+
         {view !== undefined && view.compared && (
           <>
             <Section title={t('spaces_membersTitle')}>
               <Group>
-                {view.members.map((member) => (
+                {view.members.map(named).map((member) => (
                   <MemberRow
                     key={member.id}
                     member={member}
                     busy={busy}
-                    onConfirm={() => setConfirming(member)}
+                    onConfirm={() => {
+                      setTyped(undefined)
+                      setConfirming(member)
+                    }}
                     onRole={(role) => {
                       const change = () =>
                         void act(
@@ -473,9 +488,16 @@ export function SpacePage(props: {
               {confirming !== undefined && confirming.digits !== undefined && (
                 <Group pad>
                   <p>{t('spaces_confirmWith', confirming.name)}</p>
-                  <Digits
+                  <FingerprintCheck
+                    key={confirming.id}
                     digits={confirming.digits}
-                    label={t('spaces_digitsOf', confirming.name)}
+                    show={(masked) => (
+                      <Digits digits={masked} label={t('spaces_digitsOf', confirming.name)} />
+                    )}
+                    ask={(numbers) => t('spaces_typeGroups', numbers)}
+                    groupLabel={(number) => t('spaces_group', number)}
+                    wrong={t('spaces_groupsWrong')}
+                    onMatch={setTyped}
                   />
                   <p class="muted">{t('spaces_confirmHelp')}</p>
                   <div class="actions">
@@ -483,6 +505,7 @@ export function SpacePage(props: {
                     <Button
                       kind="primary"
                       busy={busy}
+                      disabled={typed !== confirming.digits}
                       onClick={() =>
                         void act(
                           () =>
@@ -562,6 +585,7 @@ export function SpacePage(props: {
             </Section>
 
             <Held id={props.id} onChanged={() => void act(async () => undefined)} />
+            <KeptBack space={props.id} />
 
             {view.canLeave && (
               <div class="actions start">
@@ -922,63 +946,6 @@ function CollectionCard(props: {
   )
 }
 
-/** The words for a value of a held item: a field this page knows, or the name it has in the item. */
-function heldLabel(row: HeldRow): string {
-  const known = {
-    name: 'popup_fieldName',
-    username: 'popup_fieldUsername',
-    password: 'popup_fieldPassword',
-    website: 'popup_fieldWebsite',
-    note: 'popup_fieldNote',
-    number: 'items_number',
-    cardholder: 'items_cardholder',
-    code: 'spaces_heldCode',
-    pin: 'items_pinLabel',
-    secret: 'spaces_heldSecret',
-    file: 'spaces_heldFile',
-  } as const
-  if (row.field === 'field' || row.field === 'other') return row.label ?? ''
-  return t(known[row.field])
-}
-
-/** What a held item holds, and who wrote it, before it may be kept. */
-function HeldContent(props: { content: HeldContentView; onKeep: (seen: string) => void }) {
-  const [shown, setShown] = useState<Record<number, boolean>>({})
-  const { writer, rows, seen } = props.content
-  return (
-    <Group pad>
-      <p class="muted">{t('spaces_heldCheck')}</p>
-      <p>{writer === undefined ? t('spaces_heldWriterUnknown') : t('spaces_heldWriter', writer)}</p>
-      {rows.map((row, index) => (
-        <div key={index} class="grant-row">
-          <span class="muted">{heldLabel(row)}</span>
-          <span class="grow">
-            {row.withheld === true
-              ? t('spaces_heldWithheld')
-              : row.secret === true && shown[index] !== true
-                ? '••••••••'
-                : row.value}
-          </span>
-          {row.secret === true && row.withheld !== true && (
-            <button
-              type="button"
-              class="link-btn quiet"
-              onClick={() => setShown((before) => ({ ...before, [index]: before[index] !== true }))}
-            >
-              {shown[index] === true ? t('popup_hide') : t('popup_show')}
-            </button>
-          )}
-        </div>
-      ))}
-      <div class="actions start">
-        <Button kind="primary" onClick={() => props.onKeep(seen)}>
-          {t('spaces_heldKeep')}
-        </Button>
-      </div>
-    </Group>
-  )
-}
-
 /** The items the server holds back: kept (written again under the current key) or deleted, by someone who may edit. */
 function Held(props: { id: string; onChanged: () => void }) {
   const [shown, setShown] = useState(false)
@@ -1049,23 +1016,34 @@ function Held(props: { id: string; onChanged: () => void }) {
                 <span class="grow ellipsis">
                   {item.name === '' ? item.id.slice(0, 8) : item.name}
                 </span>
-                {item.canKeep ? (
+                {item.canKeep && (
                   <button
                     type="button"
                     class="link-btn hov"
+                    aria-label={`${t('spaces_heldKeep')}: ${item.name || item.id.slice(0, 8)}`}
                     onClick={() => void release(item, true)}
                   >
                     {t('spaces_heldKeep')}
                   </button>
-                ) : (
-                  <button type="button" class="link-btn hov" onClick={() => void look(item)}>
-                    {t('spaces_heldLook')}
-                  </button>
                 )}
-                <button type="button" class="link-btn quiet" onClick={() => setDeleting(item)}>
+                <button
+                  type="button"
+                  class="link-btn hov"
+                  aria-label={`${t('spaces_heldLook')}: ${item.name || item.id.slice(0, 8)}`}
+                  onClick={() => void look(item)}
+                >
+                  {t('spaces_heldLook')}
+                </button>
+                <button
+                  type="button"
+                  class="link-btn quiet"
+                  aria-label={`${t('spaces_heldDelete')}: ${item.name || item.id.slice(0, 8)}`}
+                  onClick={() => setDeleting(item)}
+                >
                   {t('spaces_heldDelete')}
                 </button>
               </div>
+              <HeldWhyText item={item} />
               {looked?.id === item.id &&
                 (looked.content === null ? (
                   <Notice kind="warn">{t('spaces_heldCantRead')}</Notice>

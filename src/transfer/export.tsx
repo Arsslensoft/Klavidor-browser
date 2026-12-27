@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { CxfKind, ExportedFile, ExportInfo, QrExport, TransferKind } from '../shared/transfer'
 import { cxfKinds, transferKinds } from '../shared/transfer'
+import { longEnough, minScore } from '../setup/strength'
 import { Badge, Button, Group, Notice, Section, Switch, TextField } from '../shared/ui/components'
 import { t } from '../shared/ui/i18n'
 import { download, fromBase64, type Saved } from './files'
@@ -35,7 +36,31 @@ const choices: readonly { id: Choice; plain: boolean; qr: boolean }[] = [
   { id: 'qrKemlockPlain', plain: true, qr: true },
 ]
 
-const minPassword = 8
+/**
+ * The estimator's score for [password], asked of the core as it is typed: undefined while it is being asked or could not be had, 0
+ * for nothing typed. An answer for an earlier password is never this one's.
+ */
+function useScore(password: string): number | undefined {
+  const [held, setHeld] = useState<{ password: string; score: number } | undefined>()
+  useEffect(() => {
+    if (password === '') return
+    let current = true
+    ask('passwordStrength', { password, isNew: true }).then(
+      (answer) => {
+        if (current) setHeld({ password, score: answer.score })
+      },
+      () => {
+        if (current) setHeld(undefined)
+      },
+    )
+    return () => {
+      current = false
+    }
+  }, [password])
+  if (password === '') return 0
+  return held?.password === password ? held.score : undefined
+}
+
 /** How long QR codes stay on the screen, in milliseconds. */
 export const qrShownMs = 120_000
 
@@ -127,10 +152,12 @@ export function ExportPanel(props: { info: ExportInfo; onLocked: () => void }) {
   const held = heldBy(choice, info, kinds)
   const items = transferKinds.reduce((sum, kind) => sum + (held[kind] ?? 0), 0)
   const mismatch = encrypts && again !== '' && again !== secret
+  const score = useScore(secret)
   const ready =
     password !== '' &&
     items > 0 &&
-    (!encrypts || (secret.length >= minPassword && secret === again)) &&
+    (!encrypts ||
+      (longEnough(secret) && score !== undefined && score >= minScore && secret === again)) &&
     (!current.plain || understood) &&
     !tooManyFiles &&
     (choice !== 'cxf' || kinds.length > 0)
@@ -325,8 +352,11 @@ export function ExportPanel(props: { info: ExportInfo; onLocked: () => void }) {
               hint={mismatch ? t('transfer_export_mismatch') : undefined}
               onInput={setAgain}
             />
-            {secret !== '' && secret.length < minPassword && (
+            {secret !== '' && !longEnough(secret) && (
               <p class="muted small">{t('transfer_export_short')}</p>
+            )}
+            {longEnough(secret) && score !== undefined && score < minScore && (
+              <p class="muted small">{t('transfer_export_weak')}</p>
             )}
           </Group>
         </Section>

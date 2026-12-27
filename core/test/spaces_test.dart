@@ -153,6 +153,25 @@ void main() {
     expect(await kmAnchorsOf(store, session).load(), store.held.toJson());
   });
 
+  test('a new sync passphrase follows the rule for a new password', () async {
+    final file = Folder(syncFile);
+    final syncing = await CoreService.start(
+      fakePlatform(MemoryArea(), clientFor: (_) => file.client()),
+      CoreData(publicSuffixList: smallSuffixList),
+    );
+    await syncing.call('createVault', [password]);
+    await syncing.call('signInWebdav', [
+      {'folder': folder, 'username': '', 'password': ''},
+    ]);
+    for (final weak in ['eight ch', 'aaaaaaaaaaaaaaaa']) {
+      final refused = await syncing.call('answerStep', [
+        {'step': 'passphrase', 'passphrase': weak},
+      ]);
+      expect(refused, {'step': 'error', 'problem': 'weakPassphrase'});
+    }
+    expect(file.body, isNull);
+  });
+
   test('"Keep" waits for the person over a folder’s file that lost its counter, as a run does', () async {
     const passphrase = 'a long sync passphrase';
     final file = Folder(syncFile);

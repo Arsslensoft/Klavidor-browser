@@ -102,8 +102,16 @@ void main() {
       final made = await object(core, 'generateKey', [
         {'kind': 'ssh', 'algorithm': 'ed25519', 'name': 'laptop'},
       ]);
+      for (final weak in const ['short one', 'aaaaaaaaaaaaaaaa']) {
+        await expectLater(
+          core.call('exportKey', [
+            {'id': made['id'], 'passphrase': weak, 'purpose': 'file'},
+          ]),
+          failure('weakPassphrase'),
+        );
+      }
       final protected = await object(core, 'exportKey', [
-        {'id': made['id'], 'passphrase': 'hunter2 hunter2', 'purpose': 'file'},
+        {'id': made['id'], 'passphrase': 'violet otter climbs the quiet harbour', 'purpose': 'file'},
       ]);
       await expectLater(
         core.call('exportKey', [
@@ -139,21 +147,21 @@ void main() {
         failure('keyWrongPassphrase'),
       );
       final preview = await object(other, 'previewKey', [
-        {'text': protected['text'], 'passphrase': 'hunter2 hunter2'},
+        {'text': protected['text'], 'passphrase': 'violet otter climbs the quiet harbour'},
       ]);
       expect(preview['kind'], 'ssh');
       expect(preview['fingerprint'], made['fingerprint']);
       expect(preview['held'], isNull);
       expect(jsonEncode(await other.call('keys')), '[]');
       final imported = await object(other, 'importKey', [
-        {'text': protected['text'], 'passphrase': 'hunter2 hunter2', 'name': 'copy'},
+        {'text': protected['text'], 'passphrase': 'violet otter climbs the quiet harbour', 'name': 'copy'},
       ]);
       expect(imported['origin'], 'imported');
       expect(imported['fingerprint'], made['fingerprint']);
       // The same key is not added twice
       await expectLater(
         other.call('importKey', [
-          {'text': protected['text'], 'passphrase': 'hunter2 hunter2', 'name': 'again'},
+          {'text': protected['text'], 'passphrase': 'violet otter climbs the quiet harbour', 'name': 'again'},
         ]),
         failure(CoreFailure.duplicate),
       );
@@ -355,7 +363,7 @@ void main() {
       // A key of a space is never written out whatever else the page asks for
       await expectLater(
         core.call('exportKey', [
-          {'id': made['id'], 'purpose': 'file', 'passphrase': 'blue heron lantern'},
+          {'id': made['id'], 'purpose': 'file', 'passphrase': 'violet otter climbs the quiet harbour'},
         ]),
         failure('keyInSpace'),
       );

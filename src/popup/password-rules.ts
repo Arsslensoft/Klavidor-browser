@@ -30,14 +30,21 @@ export function canChange(password: string, confirm: string, score: number | und
  * The estimator's score for [password], asked of the core as it is typed: undefined while it is being asked, 0 for nothing typed. An
  * answer for an earlier password is never taken as this one's.
  */
-export function useScore(password: string): number | undefined {
-  const [held, setHeld] = useState<{ password: string; score: number } | undefined>()
+export function useScore(password: string, userInputs: string[] = []): number | undefined {
+  const inputs = userInputs.map((input) => input.trim().slice(0, 200)).filter(Boolean)
+  const asked = JSON.stringify([password, ...inputs])
+  const [held, setHeld] = useState<{ asked: string; score: number } | undefined>()
   useEffect(() => {
     if (password === '') return
     let current = true
-    ask('passwordStrength', { password }).then(
+    ask('passwordStrength', {
+      password,
+      // Every password asked about here is being set: scored as the rule that takes it scores
+      isNew: true,
+      ...(inputs.length === 0 ? {} : { userInputs: inputs }),
+    }).then(
       (answer) => {
-        if (current) setHeld({ password, score: answer.score })
+        if (current) setHeld({ asked, score: answer.score })
       },
       () => {
         if (current) setHeld(undefined)
@@ -46,7 +53,7 @@ export function useScore(password: string): number | undefined {
     return () => {
       current = false
     }
-  }, [password])
+  }, [asked])
   if (password === '') return 0
-  return held?.password === password ? held.score : undefined
+  return held?.asked === asked ? held.score : undefined
 }

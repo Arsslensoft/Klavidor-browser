@@ -67,6 +67,9 @@ const invalidNames: Record<SendInvalid, string> = {
   deletion: 'sends_errorDeletion',
   expiry: 'sends_errorExpiry',
   maxAccess: 'sends_errorMaxAccess',
+  passwordNeeded: 'sends_errorPasswordNeeded',
+  filePassword: 'sends_errorFilePassword',
+  downloadOnlyPassword: 'sends_errorDownloadOnly',
 }
 
 /**
@@ -106,6 +109,10 @@ export function sendProblemText(failure: SendFailure, received = false): string 
       return t('sends_tooMany', failure.seconds ?? 60)
     case 'upload':
       return t('sends_errorUpload')
+    case 'linkUncertain':
+      return t('sends_errorLinkUncertain')
+    case 'passwordUncertain':
+      return t('sends_errorPasswordUncertain')
     case 'invalid':
       return failure.reason === undefined
         ? t('sends_errorServer')
@@ -116,6 +123,14 @@ export function sendProblemText(failure: SendFailure, received = false): string 
       return t('sends_passwordTitle')
     case 'wrongPassword':
       return t('sends_wrongPassword')
+    case 'incompleteLink':
+      return t('sends_errorIncompleteLink')
+    case 'newerLink':
+      return t('sends_errorNewerLink')
+    case 'sendLimit':
+      return t('sends_errorSendLimit')
+    case 'serverStorage':
+      return t('sends_errorServerStorage')
     case 'doesntOpen':
       return t('sends_doesntOpen')
     case 'tooBig':

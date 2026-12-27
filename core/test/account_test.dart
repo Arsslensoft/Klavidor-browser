@@ -15,11 +15,14 @@ import 'package:kemlock_core/crypto/account/keys.dart';
 import 'package:kemlock_core/crypto/account/kx1.dart';
 import 'package:kemlock_core/crypto/account/password_wrap.dart';
 import 'package:kemlock_core/crypto/account/sealed_box.dart';
+import 'package:kemlock_core/crypto/account/secret_key.dart';
+import 'package:kemlock_core/crypto/account/secret_key_copy.dart';
 import 'package:kemlock_core/crypto/account/sig1.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_account.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_api.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_approvals.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_auth_api.dart';
+import 'package:kemlock_core/features/sync/kemlock/km_passkey.dart' show KmPasskeyAssertion, KmPasskeyAsserter;
 import 'package:kemlock_core/features/sync/kemlock/km_phrase.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_session.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_signin.dart';
@@ -30,6 +33,7 @@ import 'package:kemlock_extension_core/src/account/kit.dart';
 import 'package:kemlock_extension_core/src/account/kit_pieces.dart';
 import 'package:kemlock_extension_core/src/account/kit_service.dart';
 import 'package:kemlock_extension_core/src/account/register.dart';
+import 'package:kemlock_extension_core/src/account/rotation_service.dart' show rotationPasskeyPrf;
 import 'package:kemlock_extension_core/src/account/two_step.dart';
 import 'package:kemlock_extension_core/src/core_service.dart';
 import 'package:kemlock_extension_core/src/failure.dart';
@@ -60,7 +64,7 @@ Future<KmAccount> _account() async {
   );
 }
 
-AccountContext _context(KmAccount account, http.Client client, {List<String>? words}) {
+AccountContext _context(KmAccount account, http.Client client, {List<String>? words, KmPasskeyAsserter? passkeys}) {
   final later = DateTime.now().add(const Duration(days: 1)).millisecondsSinceEpoch;
   final session = KmSession(
     userId: account.accountId,
@@ -68,7 +72,28 @@ AccountContext _context(KmAccount account, http.Client client, {List<String>? wo
     tokens: KmTokens(access: 'access', refresh: 'refresh', accessExpiresAt: later, refreshExpiresAt: later),
   );
   final connection = KmConnection(api: KmApi(client), server: _server, session: session, save: (_) async {});
-  return AccountContext(connection: connection, account: account, words: words);
+  return AccountContext(connection: connection, account: account, words: words, passkeys: passkeys);
+}
+
+/// Answers with the credential [answers], and the PRF output asked of it.
+class _Asserter implements KmPasskeyAsserter {
+  _Asserter(this.answers);
+
+  final List<int> answers;
+  final asked = <KmPasskeyOptions>[];
+  final output = Uint8List.fromList(List.filled(32, 7));
+
+  @override
+  Future<KmPasskeyAssertion> assertion(KmPasskeyOptions options, Uint8List prfInput, Uri server) async {
+    asked.add(options);
+    return KmPasskeyAssertion(
+      credentialId: Uint8List.fromList(answers),
+      authenticatorData: Uint8List(37),
+      clientData: Uint8List(1),
+      signature: Uint8List(1),
+      prfOutput: output,
+    );
+  }
 }
 
 /// A client that answers by `METHOD path` and remembers the bodies it was sent.
@@ -217,6 +242,16 @@ void main() {
       words = List.generate(effWordCount, (i) => 'word$i');
     });
 
+    http.Response config(http.Request _) => _json({
+      'server': 'kemlock-server',
+      'apiVersions': ['v1'],
+      'serverId': 'id',
+      'domain': 'km.example',
+      'version': '1',
+      'features': <Object?>[],
+      'setup': 'complete',
+    });
+
     Map<String, Object?> request(String id, Uint8List key, String phrase) => {
       'id': id,
       'deviceName': 'Klavidor · Firefox',
@@ -229,7 +264,7 @@ void main() {
       'publicKey': b64urlEncode(key),
     };
 
-    test('shows the words it worked out itself, and seals the root key to the request\'s key when approved', () async {
+    test('takes all five words it worked out itself, and seals the root key to the request\'s key when they match', () async {
       final pair = await Kx1.generate();
       final id = newUuid();
       final server = _Server();
@@ -237,13 +272,23 @@ void main() {
         'approvals': [request(id, pair.publicKey, approvalPhrase(pair.publicKey, words))],
       });
       server.routes['POST /kem/v1/devices/approvals/$id'] = (_) => _json({});
+      server.routes['GET /kem/v1/config'] = config;
       final c = _context(account, server.client, words: words);
       final listed = ((await listApprovals(c))! as Map<String, Object?>)['approvals']! as List<Object?>;
       final shown = listed.single! as Map<String, Object?>;
-      expect(shown['phrase'], approvalPhrase(pair.publicKey, words).split(' '));
-      expect(shown['agrees'], isTrue);
+      final phrase = approvalPhrase(pair.publicKey, words).split(' ');
+      expect(shown.containsKey('phrase'), isFalse);
       expect(shown['canApprove'], isTrue);
-      await approveDevice(c, id);
+      expect(shown.containsKey('askedWords'), isFalse);
+      // Two right words are not enough, and the try is counted
+      await expectLater(
+        approveDevice(c, id, phrase.sublist(0, 2)),
+        throwsA(isA<KmApprovalError>().having((e) => e.issue, 'issue', KmApprovalIssue.wrongWords)),
+      );
+      expect(server.sent('POST /kem/v1/devices/approvals/$id'), isNull);
+      final again = (((await listApprovals(c))! as Map<String, Object?>)['approvals']! as List<Object?>).single! as Map<String, Object?>;
+      expect(again['triesLeft'], 2);
+      await approveDevice(c, id, [for (final word in phrase) ' ${word.toUpperCase()} ']);
       final posted = server.sent('POST /kem/v1/devices/approvals/$id')! as Map<String, Object?>;
       expect(posted['decision'], 'approve');
       final root = await openBox(
@@ -255,6 +300,21 @@ void main() {
       expect(root, account.rootKey);
     });
 
+    test('leaves out a name that says one of the words', () async {
+      final pair = await Kx1.generate();
+      final phrase = approvalPhrase(pair.publicKey, words);
+      final server = _Server();
+      server.routes['GET /kem/v1/devices/approvals'] = (_) => _json({
+        'approvals': [
+          {...request(newUuid(), pair.publicKey, phrase), 'deviceName': 'Type ${phrase.split(' ').first.toUpperCase()}'},
+        ],
+      });
+      server.routes['GET /kem/v1/config'] = config;
+      final listed = (await listApprovals(_context(account, server.client, words: words)))! as Map<String, Object?>;
+      final shown = (listed['approvals']! as List<Object?>).single! as Map<String, Object?>;
+      expect(shown['deviceName'], isNull);
+    });
+
     test('refuses to approve when the server\'s words are not the ones worked out here, and denies without a key', () async {
       final pair = await Kx1.generate();
       final id = newUuid();
@@ -263,12 +323,12 @@ void main() {
         'approvals': [request(id, pair.publicKey, 'one two three four five')],
       });
       server.routes['POST /kem/v1/devices/approvals/$id'] = (_) => _json({});
+      server.routes['GET /kem/v1/config'] = config;
       final c = _context(account, server.client, words: words);
       final shown = (((await listApprovals(c))! as Map<String, Object?>)['approvals']! as List<Object?>).single! as Map<String, Object?>;
-      expect(shown['agrees'], isFalse);
       expect(shown['canApprove'], isFalse);
       await expectLater(
-        approveDevice(c, id),
+        approveDevice(c, id, const ['one', 'two']),
         throwsA(isA<KmApprovalError>().having((e) => e.issue, 'issue', KmApprovalIssue.phraseMismatch)),
       );
       expect(server.sent('POST /kem/v1/devices/approvals/$id'), isNull);
@@ -280,7 +340,7 @@ void main() {
       final server = _Server();
       server.routes['GET /kem/v1/devices/approvals'] = (_) => _json({'approvals': <Object?>[]});
       await expectLater(listApprovals(_context(account, server.client)), _failure(CoreFailure.unavailable));
-      await expectLater(approveDevice(_context(account, server.client, words: words), newUuid()), _failure(CoreFailure.notFound));
+      await expectLater(approveDevice(_context(account, server.client, words: words), newUuid(), const []), _failure(CoreFailure.notFound));
     });
 
     test('lists the devices, marks this one, and signs out another but never itself', () async {
@@ -373,6 +433,17 @@ void main() {
       expect(trusted['hasKeys'], isTrue);
       expect(trusted.containsKey('contactKeys'), isFalse);
       expect((trusted['grant']! as Map<String, Object?>)['state'], 'accepted');
+    });
+
+    test('gives an unknown address as none, also when a server made one up', () async {
+      final contact = await view(grantee);
+      (contact['grant']! as Map<String, Object?>)['granteeEmail'] = 'x@shared-space-copy.invalid';
+      contact['grantorEmail'] = 'y@shared-space-copy.invalid';
+      final server = serverWith(contact);
+      final overview = (await emergencyOverview(_context(grantor, server.client)))! as Map<String, Object?>;
+      final trusted = (overview['trusted']! as List<Object?>).single! as Map<String, Object?>;
+      expect((trusted['grant']! as Map<String, Object?>)['granteeEmail'], '');
+      expect(trusted['grantorEmail'], isNull);
     });
 
     test('passes on that the server sends no email, and says nothing for an older server', () async {
@@ -520,6 +591,34 @@ void main() {
     });
   });
 
+  group('a passkey at a replacement of the vault key', () {
+    final passkey = (id: 'p1', credentialId: Uint8List.fromList([1, 2, 3]));
+    _Server options(String rpId) => _Server()
+      ..routes['POST /kem/v1/auth/passkey/options'] = (_) => _json({
+        'challenge': 'c',
+        'options': {'challenge': 'AAAA', 'rpId': rpId},
+      });
+
+    test('is asked under the server’s own name, and only its own answer is taken', () async {
+      final account = await _account();
+      final own = _Asserter([1, 2, 3]);
+      final context = _context(account, options(_server.host).client, passkeys: own);
+      expect(await rotationPasskeyPrf(context, passkey, Uint8List(32)), own.output);
+      expect(own.asked.single.credentialIds, [passkey.credentialId]);
+
+      final other = _Asserter([9]);
+      expect(await rotationPasskeyPrf(_context(account, options(_server.host).client, passkeys: other), passkey, Uint8List(32)), isNull);
+      expect(other.output, everyElement(0));
+
+      final elsewhere = _Asserter([1, 2, 3]);
+      expect(
+        await rotationPasskeyPrf(_context(account, options('evil.example').client, passkeys: elsewhere), passkey, Uint8List(32)),
+        isNull,
+      );
+      expect(elsewhere.asked, isEmpty);
+    });
+  });
+
   group('second steps', () {
     test('are listed with what the account set up, and turned on with a fresh proof every time', () async {
       final account = await _account();
@@ -570,12 +669,15 @@ void main() {
       final fakeOpaque = _FakeOpaque();
       Future<Uint8List> cheap(Uint8List password, Uint8List salt, Argon2idSettings settings) async =>
           Uint8List.fromList(hash.sha256.convert([...password, ...salt]).bytes);
+      final secretKey = KmSecretKeyV2.generate();
       final done = await registerAccount(
         api: KmApi(server.client),
         server: _server,
         email: 'sam@example.com',
         name: 'Sam',
         password: 'a long enough password',
+        secretKey: secretKey,
+        sealCopy: true,
         opaque: fakeOpaque,
         argon2: cheap,
       );
@@ -590,10 +692,12 @@ void main() {
       expect((finish['kdf']! as Map<String, Object?>)['parallelism'], 4);
       final salt = b64urlDecode((finish['kdf']! as Map<String, Object?>)['salt']! as String);
       expect(salt, hasLength(16));
-      // The password opens the root key, and the root key opens the keys the bundle names
+      // The password and the Secret Key open the root key, and the root key opens the keys the bundle names
+      expect(finish['secretKeyVersion'], 2);
       final master = await deriveMasterKey('a long enough password', salt, runner: cheap);
-      final root = await unwrapRootWithPassword(
-        masterKey: master,
+      final root = await unwrapRootWithPasswordV3(
+        passwordKey: master,
+        secretKey: secretKey.bytes,
         exportKey: Uint8List.fromList(List.filled(64, 3)),
         accountId: uuidBytes(done.userId),
         keyVersion: 1,
@@ -612,6 +716,15 @@ void main() {
       );
       expect(opened.accountId, done.userId);
       expect(opened.rootKey, root);
+      // The sealed copy is for the person's other devices, and the key itself is in no request
+      final copy = await openSecretKey(
+        rootKey: root,
+        accountId: uuidBytes(done.userId),
+        keyVersion: 1,
+        sealed: b64urlDecode(finish['sealedSecretKey']! as String),
+      );
+      expect(copy.format(), secretKey.format());
+      expect(jsonEncode(finish), isNot(contains(secretKey.format())));
       expect(finish.containsKey('inviteToken'), isFalse);
     });
 
@@ -630,6 +743,7 @@ void main() {
         email: 'sam@example.com',
         name: '',
         password: 'pw',
+        secretKey: KmSecretKeyV2.generate(),
         inviteToken: 'tok',
         opaque: _FakeOpaque(),
         argon2: (password, salt, settings) async => Uint8List(32),
@@ -654,6 +768,7 @@ void main() {
         email: 'sam@example.com',
         name: '',
         password: 'pw',
+        secretKey: KmSecretKeyV2.generate(),
         opaque: _FakeOpaque(),
         argon2: (password, salt, settings) async => Uint8List(32),
       );
@@ -670,6 +785,7 @@ void main() {
           email: 'sam@example.com',
           name: '',
           password: 'pw',
+          secretKey: KmSecretKeyV2.generate(),
           opaque: _FakeOpaque(),
           argon2: (password, salt, settings) async => Uint8List(32),
         ),
@@ -855,6 +971,55 @@ void main() {
               as Map<String, Object?>;
       expect(await register('http://km.example'), {'step': 'error', 'problem': 'insecure'});
       expect(await register('https://km.example'), {'step': 'error', 'problem': 'signupsClosed'});
+    });
+
+    test('keeps the key of an account whose answer never came, for another try after a lock', () async {
+      final server = _Server();
+      server.routes['GET /kem/v1/config'] = (_) => _json({
+        'server': 'kemlock-server',
+        'apiVersions': ['v1'],
+        'serverId': 'id',
+        'domain': 'km.example',
+        'version': '1',
+        'features': ['secret-key'],
+        'setup': 'complete',
+        'signupsAllowed': true,
+      });
+      // Two valid points stand in for the server's answer: the one that was sent, twice
+      server.routes['POST /kem/v1/accounts/register/start'] = (request) {
+        final asked = b64urlDecode((jsonDecode(request.body) as Map<String, Object?>)['request']! as String);
+        return _json({
+          'response': b64urlEncode(Uint8List.fromList([...asked, ...asked])),
+        });
+      };
+      var lost = true;
+      server.routes['POST /kem/v1/accounts/register/finish'] = (_) =>
+          lost ? throw http.ClientException('the answer was lost') : _json({'title': 'taken'}, 409);
+      final core = await CoreService.start(fakePlatform(MemoryArea(), clientFor: (_) => server.client), const CoreData());
+      await core.call('createVault', ['correct horse battery staple']);
+      Future<Map<String, Object?>> op(Map<String, Object?> request) async =>
+          (await core.call('account', [request]))! as Map<String, Object?>;
+      const sheetOp = <String, Object?>{'op': 'secretKeyNew', 'server': 'https://km.example', 'email': 'sam@example.com'};
+      final key = (await op(sheetOp))['secretKey']! as String;
+      final register = <String, Object?>{
+        'op': 'register',
+        'server': 'https://km.example',
+        'email': 'sam@example.com',
+        'name': '',
+        'password': 'a long enough password nobody guesses',
+        'lastGroup': key.split('-').last,
+      };
+      expect(await op(register), containsPair('problem', 'network'));
+
+      // The worker stops, the vault locks: what was made in memory is gone
+      await core.call('lock');
+      await core.call('unlock', ['correct horse battery staple']);
+
+      expect((await op(sheetOp))['secretKey'], key, reason: 'the same sheet again');
+      lost = false;
+      expect(await op(register), {'step': 'error', 'problem': 'accountExists'});
+      final kept = await core.sync.secretKeys().pendingKey(Uri.parse('https://km.example'), 'sam@example.com');
+      expect(kept?.format(), key);
     });
   });
 }

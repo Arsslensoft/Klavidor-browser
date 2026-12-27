@@ -205,6 +205,8 @@ export function FormMenu({
         fieldId: init.fieldId,
         ...('card' in item ? { cardId: item.card.id } : { identityId: item.identity.id }),
         ...(confirmed ? { picked: true } : {}),
+        // What was confirmed is this address: a frame that went elsewhere since is not filled
+        ...(confirmed && gate !== undefined ? { shownOrigin: gate.origin } : {}),
         ...(channel.tracked ? { tracked: true } : {}),
         ...(init.token !== undefined ? { token: init.token } : {}),
       })

@@ -247,6 +247,20 @@ describe('the address and the access step', () => {
     )
   })
 
+  it('says to keep both sets of keys while a replacement of the vault key is unfinished', async () => {
+    await open()
+    await toForm('Klavidor Server', 'https://vault.riverstudio.co')
+    expect(text()).not.toContain('until you have signed in')
+
+    await act(() => button('Back').click())
+    await settle()
+    handlers.checkServer = () => ({ ok: true, unsettled: true })
+    await click('Continue')
+    await click('Allow access to')
+    expect(heading()).toBe('Sign in to Klavidor Server')
+    expect(text()).toContain('until you have signed in and finished it')
+  })
+
   it('stops at the address when the server is not a Klavidor Server, before any password', async () => {
     handlers.checkServer = () => ({ ok: false, problem: 'kemlockAddress' })
     await open()
@@ -331,6 +345,28 @@ describe('Klavidor Server', () => {
     })
   })
 
+  it('takes the Secret Key with the password, and asks for it when a passkey needs it', async () => {
+    await open()
+    await toForm('Klavidor Server', 'https://km.example')
+    handlers.signInKemlock = () => ({ step: 'secretKey' })
+    await type('Email', 'me@km.example')
+    await type('Master password', 'pw')
+    await type('Secret Key', 'KL2-AAAAA-BBBBB')
+    await click('Sign in')
+    expect(vi.mocked(ask)).toHaveBeenCalledWith('signInKemlock', {
+      server: 'https://km.example',
+      email: 'me@km.example',
+      password: 'pw',
+      secretKey: 'KL2-AAAAA-BBBBB',
+    })
+    expect(heading()).toBe('Enter your Secret Key')
+    handlers.answerStep = () => ({ step: 'firstSync', adds: 4, removes: 0 })
+    await click('Open the vault another way')
+    expect(vi.mocked(ask)).toHaveBeenCalledWith('answerStep', {
+      answer: { step: 'secretKey', secretKey: '' },
+    })
+  })
+
   it('says what stopped a password sign-in, in words about this server', async () => {
     await open()
     await toForm('Klavidor Server', 'https://km.example')
@@ -365,6 +401,36 @@ describe('Klavidor Server', () => {
     })
     expect(text()).toContain('Sign in again')
     expect(text()).not.toContain('shows another identity')
+  })
+
+  it('says the server went back to older keys, and goes on only on a second press', async () => {
+    await open()
+    await toForm('Klavidor Server', 'https://km.example')
+    handlers.signInKemlock = () => ({
+      step: 'error',
+      problem: 'keysWentBack',
+      message: JSON.stringify({
+        account: 'account-1',
+        known: { keyVersion: 3, fingerprint: '11111' },
+        served: { keyVersion: 2, fingerprint: '22222' },
+      }),
+    })
+    handlers.acceptServedKeys = () => undefined
+    await type('Email', 'me@km.example')
+    await type('Master password', 'pw')
+    await click('Sign in')
+    expect(text()).toContain('The server went back to older keys')
+    expect(text()).toContain('version 2')
+
+    await click('Go on with these keys')
+    expect(vi.mocked(ask).mock.calls.map(([kind]) => kind)).not.toContain('acceptServedKeys')
+    await click('Yes, go on')
+    // The answer names the keys that were on screen
+    expect(vi.mocked(ask)).toHaveBeenCalledWith('acceptServedKeys', {
+      account: 'account-1',
+      fingerprint: '22222',
+    })
+    expect(text()).toContain('Sign in again to go on.')
   })
 
   it('asks what becomes of shared items never sent before leaving the account', async () => {
@@ -516,6 +582,73 @@ describe('Klavidor Server, by SSO or a passkey', () => {
     })
     await click('Start syncing')
     expect(heading()).toBe('Klavidor is ready')
+  })
+
+  it('opens an old passkey copy with nothing to compare with only past a warning', async () => {
+    await toKemlockForm()
+    handlers.signInKemlockPasskey = () => ({
+      step: 'compare',
+      fingerprint: '11111 ..... 33333 ..... 55555 66666 77777 88888 ..... 00000 ..... 67890',
+      asked: [2, 4, 9, 11],
+      mayHaveNothing: true,
+    })
+    handlers.answerStep = () => ({ step: 'masterPassword' })
+    await click('Use a passkey or security key')
+    await click('I have nothing to compare with')
+    expect(text()).toContain('could have prepared this copy')
+    expect(vi.mocked(ask)).not.toHaveBeenCalledWith('answerStep', expect.anything())
+    await click('Back')
+    await click('I have nothing to compare with')
+    await click('Go on without comparing')
+    expect(vi.mocked(ask)).toHaveBeenCalledWith('answerStep', {
+      answer: { step: 'compareNothing' },
+    })
+  })
+
+  it('opens an older passkey copy than one seen only when the person says so', async () => {
+    await toKemlockForm()
+    handlers.signInKemlockPasskey = () => ({ step: 'takeBack' })
+    handlers.answerStep = () => ({ step: 'masterPassword' })
+    await click('Use a passkey or security key')
+    expect(text()).toContain('restored your server yourself')
+    await click('Open the older one')
+    expect(vi.mocked(ask)).toHaveBeenCalledWith('answerStep', {
+      answer: { step: 'takeBack', yes: true },
+    })
+  })
+
+  it('offers replacing the vault key when an old copy of it opened the vault', async () => {
+    vi.stubGlobal('chrome', {
+      ...(globalThis as { chrome: object }).chrome,
+      runtime: { getURL: (path: string) => `chrome-extension://klavidor/${path}` },
+    })
+    await toKemlockForm()
+    handlers.signInKemlock = () => ({
+      step: 'done',
+      notices: ['replaceVaultKey'],
+      status: { place: 'kemlock', server: 'https://km.example', running: false },
+    })
+    await type('Email', 'me@km.example')
+    await type('Master password', 'pw')
+    await click('Sign in')
+    await click('Replace the vault key')
+    expect(createTab).toHaveBeenCalledWith({
+      url: 'chrome-extension://klavidor/src/account/index.html#vaultkey',
+    })
+  })
+
+  it('offers no way to replace the vault key while the server has to be updated', async () => {
+    await toKemlockForm()
+    handlers.signInKemlock = () => ({
+      step: 'done',
+      notices: ['replaceVaultKeyLater'],
+      status: { place: 'kemlock', server: 'https://km.example', running: false },
+    })
+    await type('Email', 'me@km.example')
+    await type('Master password', 'pw')
+    await click('Sign in')
+    expect(document.body.textContent).toContain('Update your server, then replace your vault key.')
+    expect(document.body.textContent).not.toContain('Open vault key')
   })
 
   it('sends the typed email with a passkey, and waits for the approval', async () => {

@@ -454,6 +454,106 @@ describe('the sync card', () => {
     expect(background.of('deleteHeld')[0]?.args).toEqual({ item: 'h1' })
   })
 
+  it('asks before an earlier version replaces a later one, and offers no save where it may not', async () => {
+    setUp()
+    status = syncStatus({ place: 'kemlock', account: 'sam@example.com' })
+    const rows = [{ field: 'username', value: 'sam' }]
+    background.set({
+      keptBack: (() => ({
+        notKept: [],
+        lost: [
+          { id: 'l1', name: 'Bank', rows, current: rows },
+          { id: 'l2', name: 'Mail', rows, canSave: false },
+        ],
+      })) as never,
+      saveAgain: (() => undefined) as never,
+    })
+    const root = await openSettings()
+    expect(text(root)).toContain(message('en', 'popup_lostCurrent'))
+    const saves = [...root.querySelectorAll('button')].filter(
+      (found) => found.textContent?.trim() === message('en', 'popup_saveAgain'),
+    )
+    expect(saves).toHaveLength(1)
+    await click(saves[0]!)
+    expect(background.of('saveAgain')).toHaveLength(0)
+    await click(button(root, message('en', 'popup_lostReplace')))
+    expect(background.of('saveAgain')[0]?.args).toEqual({ item: 'l1', from: 'lost' })
+  })
+
+  it('asks one question about the unsigned items, and keeps them as they were shown', async () => {
+    setUp()
+    status = syncStatus({ place: 'kemlock', account: 'sam@example.com' })
+    const unsigned = (id: string, name: string, canKeep: boolean) => ({
+      id,
+      kind: 'login',
+      name,
+      canKeep,
+      why: 'noSignature',
+    })
+    let held = [
+      unsigned('h1', 'Bank', false),
+      unsigned('h2', 'Mail', true),
+      unsigned('h3', 'Lost', false),
+    ]
+    background.set({
+      heldItems: (() => held) as never,
+      heldContent: ((args: { item: string }) =>
+        args.item === 'h1' ? { seen: 'seen-1', rows: [] } : null) as never,
+      heldUnsignedUnexpected: (() => true) as never,
+      keepAllHeld: (() => {
+        held = [unsigned('h1', 'Bank', false), unsigned('h3', 'Lost', false)]
+        return ['h1']
+      }) as never,
+    })
+    const root = await openSettings()
+    await click(button(root, message('en', 'popup_heldShow')))
+    expect(text(root)).toContain('2 items could not be checked.')
+    expect(text(root)).toContain(message('en', 'popup_heldNotLatest'))
+    expect(text(root)).toContain(message('en', 'popup_heldSettle'))
+    expect(text(root)).toContain(message('en', 'popup_heldUnexpected'))
+    expect(background.of('keepAllHeld')).toHaveLength(0)
+    // Each item of the question opens, and says why it is held; the one on its own says it already
+    const reasons = () => text(root).split(message('en', 'popup_heldWhy_noSignature')).length - 1
+    expect(reasons()).toBe(1)
+    await click(button(root, 'Mail'))
+    expect(reasons()).toBe(2)
+    await click(button(root, message('en', 'popup_heldKeepAll')))
+    expect(background.of('keepAllHeld')[0]?.args).toEqual({
+      shown: [{ item: 'h1', seen: 'seen-1' }, { item: 'h2' }],
+    })
+    expect(text(root)).toContain('1 item is still waiting.')
+  })
+
+  it('says which changes a server could not keep, until the person has seen it', async () => {
+    setUp()
+    status = syncStatus({ place: 'kemlock', account: 'sam@example.com' })
+    let notKept = [
+      { server: 's1', count: 2, latest: '2026-12-26T00:00:00Z', address: 'old.example', items: [] },
+      { server: 's2', count: 1, items: [{ name: 'Bank' }] },
+    ]
+    background.set({
+      keptBack: (() => ({ notKept, lost: [] })) as never,
+      forgetNotKept: ((args: { server: string }) => {
+        notKept = notKept.filter((change) => change.server !== args.server)
+      }) as never,
+    })
+    const root = await openSettings()
+    expect(text(root)).toContain('2 changes made on old.example could not be kept.')
+    expect(text(root)).toContain('1 change made on another server could not be kept.')
+    expect(text(root)).toContain('Bank')
+    expect(text(root)).toContain(message('en', 'popup_notKeptAgain'))
+    await click(button(root, message('en', 'popup_gotIt')))
+    expect(background.of('forgetNotKept')[0]?.args).toEqual({
+      server: 's1',
+      count: 2,
+      latest: '2026-12-26T00:00:00Z',
+    })
+    expect(text(root)).not.toContain('old.example')
+    await click(button(root, message('en', 'popup_gotIt')))
+    expect(background.of('forgetNotKept')[1]?.args).toEqual({ server: 's2', count: 1 })
+    expect(text(root)).not.toContain('could not be kept')
+  })
+
   it('signs out only after confirming, and keeps nothing of the old sync on screen', async () => {
     setUp()
     status = syncStatus({ account: 'sam@example.com' })

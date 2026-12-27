@@ -309,9 +309,15 @@ function SiteAccess() {
   )
 }
 
+/** The account page at its vault key section, where the key is replaced. */
+function openVaultKey() {
+  void chrome.tabs.create({ url: chrome.runtime.getURL('src/account/index.html#vaultkey') })
+}
+
 /** The end: what is synced, access to all sites, and what to do next (pin the extension, open the popup). */
 export function DoneScreen({ state }: Props) {
   const status = state.screen.name === 'done' ? state.screen.status : null
+  const notices = state.screen.name === 'done' ? (state.screen.notices ?? []) : []
   const [hint, setHint] = useState(false)
 
   const open = () => {
@@ -334,6 +340,18 @@ export function DoneScreen({ state }: Props) {
       }
     >
       {status ? <Summary status={status} /> : null}
+      {notices.map((notice) => (
+        <Alert key={notice} tone="warn">
+          {t(`setup_notice_${notice}`)}
+        </Alert>
+      ))}
+      {notices.some((notice) => notice === 'replaceVaultKey' || notice === 'secretKeyAdded') ? (
+        <Actions>
+          <button type="button" class="secondary" onClick={openVaultKey}>
+            {t('setup_notice_openVaultKey')}
+          </button>
+        </Actions>
+      ) : null}
       <SiteAccess />
       <div class="next-block">
         <h2>{t('setup_next_title')}</h2>

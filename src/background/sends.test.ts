@@ -81,6 +81,7 @@ describe('who may ask for Sends', () => {
     { kind: 'sendGet', id: 's1' },
     { kind: 'sendCopyLink', id: 's1' },
     { kind: 'sendUpdate', id: 's1', patch: {} },
+    { kind: 'sendPasswordProtects' },
     { kind: 'sendDelete', id: 's1' },
   ]
   const tabOnly = [
@@ -300,7 +301,7 @@ describe('making a Send', () => {
     const id = made.ok ? made.value.id : ''
     expect(
       await h.ok({ kind: 'sendUpdate', id, patch: { name: 'Guest Wi-Fi', disabled: true } }, popup),
-    ).toEqual({ ok: true, value: null })
+    ).toEqual({ ok: true, value: { linkChanged: false } })
     expect((await listing()).sends[0]).toMatchObject({
       name: 'Guest Wi-Fi',
       status: 'off',

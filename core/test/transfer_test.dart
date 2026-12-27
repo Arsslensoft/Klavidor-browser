@@ -2,6 +2,7 @@
 // vault, and the vault written as a file or as QR codes. The formats are Klavidor-core's (tested there with the app's fixtures);
 // this is the merge into the browser's vault, the password every export asks for, and the QR codes being ones that read.
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -65,7 +66,8 @@ Future<CoreService> vaultWithItems({Future<Pixels?> Function(String)? decode}) a
       decodeImage: decode,
       clock: () => DateTime.fromMillisecondsSinceEpoch(clock, isUtc: true),
     ),
-    const CoreData(publicSuffixList: smallSuffixList),
+    // With the estimator's lists, which an export password is scored by
+    CoreData(publicSuffixList: smallSuffixList, strengthData: File('data/reports/strength_data.json').readAsStringSync()),
   );
   await core.call('createVault', [password]);
   return core;
@@ -830,13 +832,15 @@ void main() {
       expect(exported['counts'], containsPair('logins', 1));
     });
 
-    test('wants an export password of eight characters', () async {
-      await expectLater(
-        core.call('transferExport', [
-          {'format': 'encrypted', 'password': password, 'exportPassword': 'short'},
-        ]),
-        failure('exportTooShort'),
-      );
+    test('wants an export password that is long and hard to guess', () async {
+      for (final weak in ['short', 'passwordpassword']) {
+        await expectLater(
+          core.call('transferExport', [
+            {'format': 'encrypted', 'password': password, 'exportPassword': weak},
+          ]),
+          failure('exportTooShort'),
+        );
+      }
     });
 
     test('writes the logins as a CSV, the codes as links, and the items as Credential Exchange', () async {

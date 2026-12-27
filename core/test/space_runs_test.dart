@@ -3,6 +3,7 @@ import 'package:kemlock_core/features/spaces/space_runs.dart';
 import 'package:kemlock_core/features/spaces/space_types.dart';
 import 'package:kemlock_core/features/sync/sync_merge.dart';
 import 'package:kemlock_extension_core/src/spaces_service.dart' show SpacesService;
+import 'package:kemlock_extension_core/src/vault_service.dart';
 import 'package:test/test.dart';
 
 import 'space_chain_kit.dart';
@@ -35,6 +36,8 @@ void main() {
     }
 
     expect(await reads(const SpaceItemsSeen(cursor: '1')), isPositive, reason: 'the first run');
+    // The chain's head is kept in the synced settings, and keeping it is no change that owes another run
+    expect(core.vault.reportSettings.chainHeads.keys, [SpaceWorld.space]);
     expect(await reads(const SpaceItemsSeen(cursor: '2')), 0, reason: "a change of the vault's own items");
     expect(await reads(const SpaceItemsSeen(cursor: '3', bySpace: {})), 0);
     final theirs = SpaceItemsSeen(cursor: '4', bySpace: {SpaceWorld.space: 'x'});

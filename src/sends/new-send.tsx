@@ -36,7 +36,19 @@ export function NewSend(props: {
   const [error, setError] = useState<string | undefined>()
   const [made, setMade] = useState<{ id: string; name: string; hasPassword: boolean } | undefined>()
   const [draftGone, setDraftGone] = useState(false)
+  const [protects, setProtects] = useState<boolean | undefined>()
   const busy = step !== 'idle'
+  const typed = draft.password !== ''
+  // Asked once a password is typed: what the form says of it depends on the server
+  useEffect(() => {
+    if (!typed || protects !== undefined) return
+    ask('sendPasswordProtects').then(
+      (result) => {
+        if (result.ok) setProtects(result.value)
+      },
+      () => undefined,
+    )
+  }, [typed])
   // A file going up is held by the core for this tab: the background is held (a port, pinged) until the Send is made
   useBackgroundHeld(busy)
 
@@ -132,7 +144,11 @@ export function NewSend(props: {
     if (kind === 'file' && file === undefined) return setError(t('sends_errorNoFile'))
     const built = newSendInput({ kind, name, text, mime: file?.type }, draft, Date.now())
     if (built === 'maxAccess') return setError(t('sends_errorMaxAccess'))
-    let input = built
+    // The warning under the password field was shown: making the Send accepts it
+    let input =
+      built.password !== undefined && protects === false
+        ? { ...built, acceptDownloadOnlyPassword: true }
+        : built
     try {
       if (kind === 'file' && file !== undefined) {
         setStep('file')
@@ -146,11 +162,15 @@ export function NewSend(props: {
         )
         if (!staged.ok) return setError(sendProblemText(staged))
         // The core makes the Send from the file under this handle, and only if it holds as many bytes as this page counted
-        input = { ...built, handle: staged.value.handle, size: file.size }
+        input = { ...input, handle: staged.value.handle, size: file.size }
       }
       setStep('seal')
       const done = await ask('sendMake', { input })
-      if (!done.ok) return setError(sendProblemText(done))
+      if (!done.ok) {
+        // The refusal is the warning: the next press takes it, whatever the server answered to the question before
+        if (done.reason === 'downloadOnlyPassword') setProtects(false)
+        return setError(sendProblemText(done))
+      }
       // What was typed is let go as the Send is made: the form starts over, and the page keeps only the Send's id
       setMade({
         id: done.value.id,
@@ -265,7 +285,7 @@ export function NewSend(props: {
           </div>
         )}
       </div>
-      <SendOptionsFields draft={draft} onChange={setDraft} />
+      <SendOptionsFields draft={draft} onChange={setDraft} protects={protects} />
       {busy && (
         <p class="muted" role="status">
           {step === 'file'

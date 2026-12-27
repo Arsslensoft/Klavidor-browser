@@ -1,7 +1,10 @@
 {
+  "sync_problem_serverStorage": "The server is nearly out of disk space. Nothing new can be saved until its administrator frees some.",
   "sync_problem_wrongPassword": "The email or password is wrong.",
+  "sync_problem_keysWentBack": "The server went back to older keys. Nothing was read or changed. Sign in again to see what it gives.",
   "sync_problem_wrongCode": "The second step wasn't accepted. Try again, or go back and sign in again.",
   "sync_problem_rateLimited": "Too many tries. Wait a moment, then try again.",
+  "sync_problem_accountBusy": "The server is still saving a change to your account. Keep everything and try again in a minute.",
   "sync_problem_accountDisabled": "This account is disabled. Ask the server's administrator to enable it.",
   "sync_problem_accountBeingDeleted": "This account was deleted. The server erases it soon; its administrator can still keep it.",
   "sync_problem_emailNotConfirmed": "Confirm your email address first: open the link in the mail the server sent you. If it is gone, signing in again after five minutes sends a new one.",
@@ -21,5 +24,17 @@
   "sync_problem_noWay": "This server offers no way in that this version can use.",
   "sync_problem_noDeviceKey": "This account has no keys yet. Set it up in the web vault or on your phone first, then sign in here.",
   "sync_problem_unreadable": "The account's keys didn't open, or aren't the account's own. Nothing was stored.",
-  "sync_problem_secretKeyRequired": "This account needs its Secret Key, which the extension can't ask for yet. Sign in with another device's approval instead."
+  "sync_problem_secretKeyRequired": "This account has a Secret Key. Type it in the Secret Key field, or paste your Emergency Sheet.",
+  "sync_problem_wrongPasswordOrSecretKey": "The email or password is wrong, or this account has a Secret Key.",
+  "sync_problem_wrongPasswordOrReplacedKey": "The email or password is wrong, or your Secret Key was replaced on another device. If it was, type the one on your newest Emergency Sheet.",
+  "sync_problem_secretKeyTypo": "That Secret Key has a typo. Check it against your Emergency Sheet.",
+  "sync_problem_secretKeyInvalid": "That isn't a Secret Key. It starts with KL2- and is on your Emergency Sheet.",
+  "sync_problem_secretKeyOtherAccount": "That Emergency Sheet is for another server or account.",
+  "sync_problem_secretKeyNotShown": "Make the Emergency Sheet again, then type its last group.",
+  "sync_problem_secretKeyNotTyped": "That isn't the last group of your Secret Key.",
+  "sync_problem_fingerprintMismatch": "The fingerprint groups didn't match, so nothing was saved and this browser was signed out. Don't try again until you know why.",
+  "sync_problem_otherKeyVersion": "The vault key was replaced on the server since this way in was made, so nothing was opened. Use another way in.",
+  "sync_problem_serverKeyUnknown": "This browser doesn't hold the server's identity key, so it won't send your password. Sign in from a device that already uses this server.",
+  "sync_problem_approvalDenied": "The sign-in request was denied. Start again.",
+  "sync_problem_approvalExpired": "The sign-in request ran out. Start again."
 }

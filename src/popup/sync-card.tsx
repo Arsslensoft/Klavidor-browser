@@ -1,15 +1,24 @@
 // The settings' sync card: where the vault syncs, when it last did, and what stopped it, in the
 // app's words.
+import type { JSX } from 'preact'
 import { useState } from 'preact/hooks'
 import type { SyncStatus, UnsentChoice, UnsentSpace } from '../shared/api'
-import type { HeldItemView } from '../shared/spaces-api'
+import type { HeldContentView, HeldItemView } from '../shared/spaces-api'
 import { Button, Confirm, Group, Notice, Section, useLoad, useToast } from '../shared/ui/components'
 import { errorMessage, formatDateTime, problemMessage, t, tCount } from '../shared/ui/i18n'
 import { AccountActions } from './account-actions'
 import { openSetup } from './links'
 import { MissingFileChoice } from './missing-file'
+import { HeldContent, HeldWhyText, KeptBack } from './held'
 import { ask } from './send'
-import { placeNames, rememberPlace, signInProblems } from './sync-state'
+import {
+  HomeChangeQuestion,
+  placeNames,
+  rememberPlace,
+  signInProblems,
+  useWhileRunning,
+} from './sync-state'
+import { isWebProblem } from '../shared/web-check'
 
 /** What an entry the removal guard names is, in the popup's words (kinds the core doesn't know show as "Item"). */
 const kindNames: Record<string, string> = {
@@ -97,24 +106,153 @@ function UnsentItems(props: {
 const hidden = (spaces: UnsentSpace[]) =>
   spaces.reduce((sum, space) => sum + (space.cannotKeep ?? 0), 0)
 
+/** The one question about every held item that carries no signature: what each holds can be opened first. */
+function HeldTogether(props: {
+  items: HeldItemView[]
+  name: (item: HeldItemView) => string
+  unexpected: boolean
+  detail: (item: HeldItemView) => JSX.Element
+  onKeepAll: () => void
+  onLater: () => void
+}) {
+  const [opened, setOpened] = useState<string[]>([])
+  return (
+    <Group pad>
+      <p class="strong">{tCount('popup_heldUnchecked', props.items.length)}</p>
+      {props.items.map((item) =>
+        opened.includes(item.id) ? (
+          props.detail(item)
+        ) : (
+          <button
+            key={item.id}
+            type="button"
+            class="link-btn hov"
+            aria-expanded="false"
+            onClick={() => setOpened((before) => [...before, item.id])}
+          >
+            {props.name(item)}
+          </button>
+        ),
+      )}
+      <p>{t('popup_heldNotLatest')}</p>
+      <p>{t('popup_heldSettle')}</p>
+      {props.unexpected && <Notice kind="warn">{t('popup_heldUnexpected')}</Notice>}
+      <div class="actions start">
+        <Button kind="primary" onClick={props.onLater}>
+          {t('popup_heldNotNow')}
+        </Button>
+        <Button onClick={props.onKeepAll}>{t('popup_heldKeepAll')}</Button>
+      </div>
+    </Group>
+  )
+}
+
 /** Items of the own vault the sync holds back: how many, and each one to keep or delete. */
 function OwnHeld(props: { lastSync: number | undefined }) {
   const say = useToast()
   const [shown, setShown] = useState(false)
   // A deleted held item is gone from every device, so it is asked about first
   const [deleting, setDeleting] = useState<HeldItemView>()
+  const [looked, setLooked] = useState<{ id: string; content: HeldContentView | null }>()
   const held = useLoad<HeldItemView[]>(() => ask('heldItems'), [props.lastSync])
   const items = held.value ?? []
+  // Those without a signature are asked about together
+  const unsigned = items.filter((item) => item.why === 'noSignature' && item.deleted !== true)
+  const together = useLoad(async () => {
+    if (!shown || unsigned.length === 0) return undefined
+    const contents = new Map<string, HeldContentView | null>()
+    for (const item of unsigned) contents.set(item.id, await ask('heldContent', { item: item.id }))
+    return { contents, unexpected: await ask('heldUnsignedUnexpected') }
+  }, [shown, unsigned.map((item) => item.id).join(' '), props.lastSync])
+  const [waiting, setWaiting] = useState(0)
   if (items.length === 0) return null
-  const release = async (item: HeldItemView, keep: boolean) => {
+  // One that neither opens nor has an earlier copy can only be deleted: it stays on its own
+  const asked = unsigned.filter((item) => {
+    const content = together.value?.contents.get(item.id)
+    return content !== undefined && (content !== null || item.canKeep)
+  })
+  const release = async (item: HeldItemView, keep: boolean, seen?: string) => {
     try {
-      await ask(keep ? 'keepHeld' : 'deleteHeld', { item: item.id })
+      if (keep) await ask('keepHeld', { item: item.id, ...(seen === undefined ? {} : { seen }) })
+      else await ask('deleteHeld', { item: item.id })
+    } catch (error) {
+      // What was looked at may have changed since: it is read again before it can be kept
+      say(
+        error instanceof Error && error.message === 'stale'
+          ? t('popup_heldChanged')
+          : errorMessage(error),
+      )
+    }
+    setLooked(undefined)
+    await held.reload()
+  }
+  const keepAll = async () => {
+    try {
+      const left = await ask('keepAllHeld', {
+        shown: asked.map((item) => {
+          const seen = together.value?.contents.get(item.id)?.seen
+          return { item: item.id, ...(seen === undefined ? {} : { seen }) }
+        }),
+      })
+      setWaiting(left.length)
+    } catch (error) {
+      say(errorMessage(error))
+    }
+    await held.reload()
+    await together.reload()
+  }
+  const look = async (item: HeldItemView) => {
+    try {
+      setLooked({ id: item.id, content: await ask('heldContent', { item: item.id }) })
     } catch {
       say(t('popup_heldFailed'))
     }
-    await held.reload()
   }
   const name = (item: HeldItemView) => (item.name === '' ? item.id.slice(0, 8) : item.name)
+  const row = (item: HeldItemView) => (
+    <div key={item.id}>
+      <div class="grant-row">
+        <span class="grow ellipsis">{name(item)}</span>
+        {item.canKeep && (
+          <button
+            type="button"
+            class="link-btn hov"
+            aria-label={`${t('popup_heldKeep')}: ${name(item)}`}
+            onClick={() => void release(item, true)}
+          >
+            {t('popup_heldKeep')}
+          </button>
+        )}
+        <button
+          type="button"
+          class="link-btn hov"
+          aria-label={`${t('spaces_heldLook')}: ${name(item)}`}
+          onClick={() => void look(item)}
+        >
+          {t('spaces_heldLook')}
+        </button>
+        <button
+          type="button"
+          class="link-btn quiet"
+          aria-label={`${t('popup_heldDelete')}: ${name(item)}`}
+          onClick={() => setDeleting(item)}
+        >
+          {t('popup_heldDelete')}
+        </button>
+      </div>
+      <HeldWhyText item={item} />
+      {looked?.id === item.id &&
+        (looked.content === null ? (
+          <Notice kind="warn">{t('spaces_heldCantRead')}</Notice>
+        ) : (
+          <HeldContent
+            own
+            content={looked.content}
+            onKeep={(seen) => void release(item, true, seen)}
+          />
+        ))}
+    </div>
+  )
   return (
     <div class="removal-guard" role="group" aria-labelledby="held-title">
       <p class="removal-title" id="held-title">
@@ -141,22 +279,72 @@ function OwnHeld(props: { lastSync: number | undefined }) {
               }}
             />
           )}
-          {items.map((item) => (
-            <div key={item.id} class="grant-row">
-              <span class="grow ellipsis">{name(item)}</span>
-              {item.canKeep && (
-                <button type="button" class="link-btn hov" onClick={() => void release(item, true)}>
-                  {t('popup_heldKeep')}
-                </button>
-              )}
-              <button type="button" class="link-btn quiet" onClick={() => setDeleting(item)}>
-                {t('popup_heldDelete')}
-              </button>
-            </div>
-          ))}
+          {waiting > 0 && <Notice kind="warn">{tCount('popup_heldWaiting', waiting)}</Notice>}
+          {asked.length > 0 && (
+            <HeldTogether
+              items={asked}
+              name={name}
+              unexpected={together.value?.unexpected === true}
+              detail={(item) => row(item)}
+              onKeepAll={() => void keepAll()}
+              onLater={() => setShown(false)}
+            />
+          )}
+          {items.filter((item) => !asked.includes(item)).map((item) => row(item))}
         </>
       )}
     </div>
+  )
+}
+
+/** What the last check of the server's web vault found: "can't be checked" is said, and never taken for a pass. */
+function WebCheckRow() {
+  const say = useToast()
+  const found = useLoad(() => ask('webCheck'))
+  const [asking, setAsking] = useState(false)
+  const check = found.value
+  if (check === undefined || check === null) return null
+  const text =
+    check.result === 'verified'
+      ? t('webcheck_verified', formatDateTime(check.at))
+      : t(`webcheck_${check.result}`)
+  const accept = async () => {
+    setAsking(false)
+    try {
+      await ask('webAccept')
+    } catch (error) {
+      say(errorMessage(error))
+    }
+    await found.reload()
+  }
+  if (isWebProblem(check.result))
+    return (
+      <Notice kind="error">
+        <p>{`${t('webcheck_row')}. ${text} ${t('webcheck_advice')}`}</p>
+        {(check.result === 'older' || check.result === 'unsignedNow') && (
+          <div class="actions start">
+            <Button onClick={() => setAsking(true)}>{t('webcheck_mine')}</Button>
+          </div>
+        )}
+        {asking && (
+          <Confirm
+            title={t('webcheck_mine')}
+            body={t('webcheck_mineBody')}
+            confirmLabel={t('webcheck_mineConfirm')}
+            cancelLabel={t('popup_cancel')}
+            danger
+            onCancel={() => setAsking(false)}
+            onConfirm={() => void accept()}
+          />
+        )}
+      </Notice>
+    )
+  return (
+    <p class="muted small">
+      {t('webcheck_row')}
+      {' · '}
+      {text}
+    </p>
   )
 }
 
@@ -183,6 +371,7 @@ export function SyncCard() {
     setCurrent(next)
     void rememberPlace(next)
   }
+  useWhileRunning(shown, update)
 
   const signOut = (choice?: UnsentChoice) =>
     void run(async () => {
@@ -252,6 +441,11 @@ export function SyncCard() {
         <div class="sync-body">
           <AccountActions place={shown.place} problem={shown.problem} />
           {shown.place === 'kemlock' && <OwnHeld lastSync={shown.lastSync} />}
+          {shown.place === 'kemlock' && <KeptBack lastSync={shown.lastSync} />}
+          {shown.place === 'kemlock' && <WebCheckRow />}
+          {shown.homeChange !== undefined && (
+            <HomeChangeQuestion change={shown.homeChange} onStatus={update} />
+          )}
           {shown.blockedItems !== undefined && (
             <Notice kind="warn">
               <p>{t('popup_blockedItems', shown.blockedItems.join(', '))}</p>

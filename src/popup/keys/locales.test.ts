@@ -108,6 +108,8 @@ const coreWords = [
   'sshBadSigner',
   'keyOnCard',
   'keyInSpace',
+  // A passphrase too weak to protect a key file
+  'weakPassphrase',
   'duplicate',
   'invalid',
   'notFound',

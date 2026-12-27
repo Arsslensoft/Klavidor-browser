@@ -177,13 +177,24 @@ void main() {
               entry: const {'id': f1, 'name': 'Bank'},
               entryId: f1,
               heldSince: 1,
+              // The copy this browser had accepted before, which keeping writes again without a look
+              extra: {
+                kmAcceptedKey: KmCachedItem(
+                  revision: 1,
+                  kind: 'login',
+                  keyVersion: 1,
+                  hash: 'accepted',
+                  entry: const {'id': f1, 'name': 'Bank'},
+                  entryId: f1,
+                ).toJson(),
+              },
             ),
           },
         ).toJson(),
         core.vault.session!,
       );
       expect(await list(core, 'heldItems'), [
-        {'id': f1, 'kind': 'login', 'name': 'Bank', 'canKeep': true},
+        {'id': f1, 'kind': 'login', 'name': 'Bank', 'canKeep': true, 'deleted': false, 'why': 'notListed'},
       ]);
     });
 

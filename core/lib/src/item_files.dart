@@ -290,6 +290,16 @@ class ItemFiles {
     return false;
   }
 
+  /// Whether [space] is a space Klavidor Server keeps, not the vault's own nor one in a folder.
+  bool _isServerSpace(String? space) =>
+      space != null && space.isNotEmpty && !_sync.spaces.keepsFilesInFolder(space) && _sync.davFor(space) == null;
+
+  /// This browser's sealed copy of [file] of an item of [space], or null. An item of a server space never takes the file of
+  /// another that only has the same id: its own is the one that opens with its key.
+  Future<Uint8List?> _heldSealed(String? space, NoteAttachment file) => _isServerSpace(space)
+      ? kmReadScopedFile(HeldFiles(() => _vaultId, _store), file, scope: space)
+      : _store.readSealed(_vaultId, file.id);
+
   /// The vault's id: the part of the browser's store its files are in.
   String get _vaultId => _vault.registry.active;
 
@@ -331,7 +341,7 @@ class ItemFiles {
   Future<void> holdHere(VaultEntry<Object?> entry, List<NoteAttachment> files) async {
     final vaultId = _vaultId;
     for (final file in files) {
-      if (await _store.exists(vaultId, file.id)) continue;
+      if (await _heldSealed(entry.spaceId, file) != null) continue;
       final sealed = await sealedForExport(entry, file);
       if (sealed == null) {
         throw const CoreFailure(
@@ -1138,7 +1148,7 @@ class ItemFiles {
         throw const CoreFailure(CoreFailure.invalid, 'this item holds no file');
     }
     // A file this browser kept before the vault synced with Klavidor Server, and that has not gone up yet, is read from here
-    final here = !_onKemlock(entry.spaceId) || (kmServerFileId(file) == null && await _store.exists(_vaultId, file.id));
+    final here = !_onKemlock(entry.spaceId) || (kmServerFileId(file) == null && await _heldSealed(entry.spaceId, file) != null);
     final Uint8List bytes = here ? await _readHere(entry.spaceId, file) : await _fetchFromServer(entry, file);
     // The vault may have locked while the file came: nothing holds these bytes then
     if (_vault.session == null) {
@@ -1186,9 +1196,8 @@ class ItemFiles {
   /// The file [file] of an item of [space] from this browser's store, or, when the store lacks it (another device attached it), from
   /// the WebDAV folder, which keeps it in the store once it opens with its key. Opened with its key and checked.
   Future<Uint8List> _readHere(String? space, NoteAttachment file) async {
-    final vaultId = _vaultId;
     try {
-      var sealed = await _store.readSealed(vaultId, file.id);
+      var sealed = await _heldSealed(space, file);
       if (sealed == null) {
         final dav = _sync.davFor(space);
         if (dav == null) throw const CoreFailure(CoreFailure.failed, 'the file is not on this device');
@@ -1223,7 +1232,7 @@ class ItemFiles {
   /// own key, which opens it as the stored one does. Null when it can't be had.
   Future<Uint8List?> sealedForExport(VaultEntry<Object?> entry, NoteAttachment file) async {
     try {
-      final held = await _store.readSealed(_vaultId, file.id);
+      final held = await _heldSealed(entry.spaceId, file);
       if (held != null) return held;
       final plain = !_onKemlock(entry.spaceId) ? await _readHere(entry.spaceId, file) : await _fetchFromServer(entry, file);
       try {

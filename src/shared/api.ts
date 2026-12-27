@@ -10,7 +10,14 @@
 //
 // Every value here is JSON: messages cross `runtime.sendMessage`, and the core answers through
 // JS interop with plain objects. Times are milliseconds since the epoch.
-import type { HeldItemView } from './spaces-api'
+import type { WebCheck, WebManifestSignature } from './web-check'
+import type {
+  HeldContentView,
+  HeldItemView,
+  KeptBackView,
+  KeptNotice,
+  SaveAgainFrom,
+} from './spaces-api'
 import type {
   NewSendInput,
   ReceivedSendView,
@@ -731,6 +738,10 @@ export interface SyncStatus {
   place: SyncPlace
   /** The server or folder address. */
   server: string
+  /** The server names a new home or address, which waits for the person: nothing is sent there until they agree. */
+  homeChange?: HomeChange
+  /** The vault key is being replaced, and nothing syncs meanwhile. */
+  keysRotating?: boolean
   account?: string
   deviceName?: string
   lastSync?: number
@@ -752,6 +763,24 @@ export interface SyncStatus {
   blockedItems?: string[]
   /** By name, the files the place didn't take; they are tried again. */
   unsentFiles?: string[]
+}
+
+/** A change of the account's server addresses that waits for the person. */
+export interface HomeChange {
+  key: string
+  /** The home used now, and the one the server names: the same when only addresses are added. */
+  oldHome: string
+  newHome: string
+  /** Addresses this browser doesn't know yet. */
+  added: string[]
+  /** False when this browser missed an earlier change of server, so the move can't be traced to the home it knows. */
+  unbrokenChain?: boolean
+}
+
+/** An account's key version and the fingerprint of its public keys. */
+export interface KeyMark {
+  keyVersion: number
+  fingerprint: string
 }
 
 export interface VaultState {
@@ -786,9 +815,45 @@ export interface UnsentSpace {
 /** What becomes of such items: `keep` puts them in the person's own vault, `leave` takes them off knowingly. */
 export type UnsentChoice = 'keep' | 'leave'
 
+/** The Emergency Sheet of a Secret Key, for an extension page only: never a web page, a content script or the server. */
+export interface SecretKeySheet {
+  server: string
+  email: string
+  /** The key as text (`KL2-…`). */
+  secretKey: string
+  /** The sheet's setup line as a QR code. */
+  qr: { size: number; modules: string }
+}
+
+/** What a finished sign-in has to tell, by the engine's names. */
+export type KemlockNotice =
+  | 'copyUnreadable'
+  | 'copyDiffers'
+  | 'replaced'
+  | 'sheetOtherAccount'
+  | 'otherKeyVersion'
+  | 'secretKeyNeeded'
+  | 'secretKeyWrong'
+  | 'fingerprintNotChecked'
+  | 'oldCopyRefused'
+  | 'unknownCopy'
+  | 'upgradeNeedsSecretKey'
+  | 'newSecretKeyNotSaved'
+  | 'newSecretKeyUnconfirmed'
+  | 'copyNotReplaced'
+  | 'replaceVaultKey'
+  | 'secretKeyAdded'
+  | 'replaceVaultKeyLater'
+  | 'secretKeyAddedLater'
+
 /** Sign-in as steps, the engine's own (KmSignIn), as data. */
 export type SignInStep =
-  | { step: 'done'; status: SyncStatus }
+  /** [notices]: what the sign-in found that the person has to be told (`KemlockNotice`). */
+  | { step: 'done'; status: SyncStatus; notices?: KemlockNotice[] }
+  /** Klavidor Server, during a passkey sign-in: this browser holds no Secret Key that opens the account. */
+  | { step: 'secretKey' }
+  /** Klavidor Server, during a passkey sign-in: an account with no password gets its Secret Key, shown once here. */
+  | ({ step: 'secretKeySheet' } & SecretKeySheet)
   /** A second step: the methods the browser can answer, the others named. */
   | {
       step: 'second'
@@ -801,7 +866,15 @@ export type SignInStep =
    * Klavidor Server, after an approval: the account's fingerprint, to compare with the approving device's before anything is
    * kept. The groups [asked] names (from 1) are left out of it: the person types them.
    */
-  | { step: 'compare'; fingerprint: string; asked: number[] }
+  | {
+      step: 'compare'
+      fingerprint: string
+      asked: number[]
+      /** An old passkey copy of an account with no password: the person may have nothing to compare with. */
+      mayHaveNothing?: boolean
+    }
+  /** Klavidor Server, during a passkey sign-in: this device has seen a newer version of the passkey that answered. */
+  | { step: 'takeBack' }
   /** Klavidor Server: the account key opens with the master password (no trusted device). */
   | { step: 'masterPassword' }
   /** A WebDAV folder asks for the sync passphrase. */
@@ -838,6 +911,8 @@ export interface KemlockSignIn {
   server: string
   email: string
   password: string
+  /** The Secret Key, or the whole Emergency Sheet pasted, for a browser that doesn't hold it. */
+  secretKey?: string
 }
 
 export interface WebdavSignIn {
@@ -1069,6 +1144,12 @@ export interface CoreApi
   signInKemlock(input: KemlockSignIn): Promise<SignInStep>
   /** Forgets the identity key held for this server, on the person's word that it was set up again. */
   forgetServerIdentity(server: string): Promise<void>
+  /** The person goes on with the older keys of a sign-in stopped by `keysWentBack`, naming the keys that were shown. */
+  acceptServedKeys(account: string, fingerprint: string): Promise<void>
+  /** The signed-in Klavidor account's key version and fingerprint, or null. */
+  ownKeys(): Promise<KeyMark | null>
+  /** Takes, or refuses, the new server address named by `SyncStatus.homeChange`. */
+  answerHomeChange(key: string, agree: boolean): Promise<SyncStatus>
   signInWebdav(input: WebdavSignIn): Promise<SignInStep>
   /** Answers the step the last sign-in returned (a code, a passphrase, `approve` to poll). */
   answerStep(answer: StepAnswer): Promise<SignInStep>
@@ -1084,7 +1165,20 @@ export interface CoreApi
   /** The items of the own vault the sync holds back, since nothing signed vouches for them. */
   heldItems(): Promise<HeldItemView[]>
   /** Keeps a held item: it is written again, signed by this browser. */
-  keepHeld(item: string): Promise<void>
+  keepHeld(item: string, seen?: string): Promise<void>
+  /** What a held item holds, so that exactly that can be kept; null when there is nothing to show. */
+  heldContent(item: string): Promise<HeldContentView | null>
+  /** Keeps many held items as they were shown; answers those that were not, which stay held. */
+  keepAllHeld(shown: { item: string; seen?: string }[]): Promise<string[]>
+  /** Whether to add that unsigned items are not expected in this vault. */
+  heldUnsignedUnexpected(): Promise<boolean>
+  /** What a sync could not keep, of the own vault or of a server space. */
+  keptBack(space?: string): Promise<KeptBackView>
+  saveAgain(item: string, from: SaveAgainFrom, space?: string): Promise<void>
+  /** Drops the replaced newer version of an item. */
+  forgetLost(item: string, space?: string): Promise<void>
+  /** The person has seen this notice of `keptBack`'s. */
+  forgetNotKept(notice: KeptNotice): Promise<void>
   /** Deletes a held item on every device. */
   deleteHeld(item: string): Promise<void>
   confirmRemovals(): Promise<SyncStatus>
@@ -1102,6 +1196,9 @@ export interface CoreApi
   checkServer(server: string): Promise<ServerCheck>
   // End of added by setup
 
+  /** Whether both of a web vault manifest's signatures verify (src/background/web-integrity.ts). Needs no vault. */
+  verifyWebManifest(input: WebManifestSignature): Promise<boolean>
+
   settings(): Promise<Settings>
   /** `password` is needed to turn "never lock" on: the vault's key is then kept on this device, so the password is checked as an unlock checks it. */
   saveSettings(settings: Partial<Settings>, password?: string): Promise<Settings>
@@ -1109,9 +1206,17 @@ export interface CoreApi
   // Added by core: Klavidor Server's other ways in (design D4). Both answer as the sign-ins above do; the hooks they use (the
   // browser's identity flow, the passkey page) are given to the core when it loads (src/background/core/wasm.ts).
   /** SSO through `identity.launchWebAuthFlow`, on the provider the server names. */
-  signInKemlockSso?(input: { server: string; email?: string }): Promise<SignInStep>
+  signInKemlockSso?(input: {
+    server: string
+    email?: string
+    secretKey?: string
+  }): Promise<SignInStep>
   /** A passkey or security key with its PRF, asked in a page of the extension. */
-  signInKemlockPasskey?(input: { server: string; email?: string }): Promise<SignInStep>
+  signInKemlockPasskey?(input: {
+    server: string
+    email?: string
+    secretKey?: string
+  }): Promise<SignInStep>
 
   // Added by unlock (begin): the passkeys that open the vault beside its password (docs/plans/add-passkey-unlock.md).
   /** The credentials set up and why the password is needed instead; answers while the vault is locked. */
@@ -1143,7 +1248,9 @@ export interface CoreApi
   ): Promise<SendResult<{ handle: string; length: number }>>
   /** Makes a Send (a file's bytes staged first) and gives its id and link; the link is for the clipboard. */
   sendsMake(input: NewSendInput): Promise<SendResult<{ id: string; link: string }>>
-  sendsUpdate(id: string, patch: SendPatch): Promise<SendResult<null>>
+  sendsUpdate(id: string, patch: SendPatch): Promise<SendResult<{ linkChanged: boolean }>>
+  /** Whether the server lets a Send's password protect its contents. */
+  sendsPasswordProtects(): Promise<SendResult<boolean>>
   sendsDelete(id: string): Promise<SendResult<null>>
   /** Opens the Send a link names, with its password if it has one; needs no account. One Send is held at a time. */
   sendsOpen(link: string, password?: string): Promise<SendResult<ReceivedSendView>>
@@ -1236,7 +1343,15 @@ export type StepAnswer =
   /** The asked groups of the fingerprint, in order, typed as the approving device shows them. */
   | { step: 'compare'; groups: string[] }
   | { step: 'rejectCompare' }
-  | { step: 'masterPassword'; password: string }
+  /** Nothing to compare with, said after the warning: the old copy is opened. */
+  | { step: 'compareNothing' }
+  /** Whether the older passkey copy is opened after all. */
+  | { step: 'takeBack'; yes: boolean }
+  | { step: 'masterPassword'; password: string; secretKey?: string }
+  /** The Secret Key a passkey sign-in asked for; empty to go on without it. */
+  | { step: 'secretKey'; secretKey: string }
+  /** The new key's last group, typed from its sheet; [skip] to go on without the key. */
+  | { step: 'secretKeySheet'; lastGroup: string; skip?: boolean }
   | { step: 'passphrase'; passphrase: string }
   | { step: 'firstSync'; go: boolean }
   | { step: 'unsent'; choice: UnsentChoice | 'stay' }
@@ -1263,7 +1378,9 @@ export interface PopupView {
 
 // Added by setup (begin): what the setup tab needs beyond the sign-in steps.
 /** What `checkServer` found: the address answers as a Klavidor Server, or the app's problem. */
-export type ServerCheck = { ok: true } | { ok: false; problem: SyncProblem }
+export type ServerCheck =
+  /** `unsettled`: an unfinished replacement of the vault key is kept here, and either set of keys may be the server's. */
+  { ok: true; unsettled?: boolean } | { ok: false; problem: SyncProblem }
 
 // Added by setup (end)
 
@@ -1285,7 +1402,7 @@ export interface PageApi
    */
   pageState(): Promise<VaultState>
   createVault(args: { password: string }): Promise<void>
-  unlock(args: { password: string; token?: string }): Promise<UnlockResult>
+  unlock(args: { password: string }): Promise<UnlockResult>
   lock(): Promise<void>
   removeVault(): Promise<void>
 
@@ -1440,13 +1557,23 @@ export interface PageApi
   syncStatus(): Promise<SyncStatus | null>
   signInKemlock(args: KemlockSignIn): Promise<SignInStep>
   forgetServerIdentity(args: { server: string }): Promise<void>
+  acceptServedKeys(args: { account: string; fingerprint: string }): Promise<void>
+  ownKeys(): Promise<KeyMark | null>
+  answerHomeChange(args: { key: string; agree: boolean }): Promise<SyncStatus>
   signInWebdav(args: WebdavSignIn): Promise<SignInStep>
   answerStep(args: { answer: StepAnswer }): Promise<SignInStep>
   cancelSignIn(): Promise<void>
   syncNow(): Promise<SyncStatus>
   acceptRestored(): Promise<SyncStatus>
   heldItems(): Promise<HeldItemView[]>
-  keepHeld(args: { item: string }): Promise<void>
+  keepHeld(args: { item: string; seen?: string }): Promise<void>
+  heldContent(args: { item: string }): Promise<HeldContentView | null>
+  keepAllHeld(args: { shown: { item: string; seen?: string }[] }): Promise<string[]>
+  heldUnsignedUnexpected(): Promise<boolean>
+  keptBack(args: { space?: string }): Promise<KeptBackView>
+  saveAgain(args: { item: string; from: SaveAgainFrom; space?: string }): Promise<void>
+  forgetLost(args: { item: string; space?: string }): Promise<void>
+  forgetNotKept(args: KeptNotice): Promise<void>
   deleteHeld(args: { item: string }): Promise<void>
   confirmRemovals(): Promise<SyncStatus>
   /** The removal guard's "Keep": runs once with no deletion either way. */
@@ -1464,9 +1591,17 @@ export interface PageApi
   // End of added by unlock
   // Added by sign-in: Klavidor Server's other ways in (the core's hooks do the browser's part).
   /** SSO on the provider the server names. Answers the steps a sign-in does; `email` only narrows which account the steps name. */
-  signInKemlockSso(args: { server: string; email?: string }): Promise<SignInStep>
+  signInKemlockSso(args: {
+    server: string
+    email?: string
+    secretKey?: string
+  }): Promise<SignInStep>
   /** A passkey or security key (with its PRF, which opens the account). */
-  signInKemlockPasskey(args: { server: string; email?: string }): Promise<SignInStep>
+  signInKemlockPasskey(args: {
+    server: string
+    email?: string
+    secretKey?: string
+  }): Promise<SignInStep>
   // End of added by sign-in
   // Added by account: the account's own calls, one message with the op inside (src/shared/account.ts).
   account(args: { request: AccountRequest }): Promise<AccountResult>
@@ -1509,6 +1644,11 @@ export interface PageApi
   checkServer(args: { server: string }): Promise<ServerCheck>
   // Added by setup (end)
 
+  /** What the last check of the signed-in Klavidor Server's web vault found, or null when there was none. */
+  webCheck(): Promise<WebCheck | null>
+  /** The person changed the server's web vault themselves: an older release, or a signature gone, is warned of no more. */
+  webAccept(): Promise<void>
+
   // Added by sends (begin): the popup and the Sends tab. Copying a link or a received text goes through the background's clipboard.
   sends(): Promise<SendResult<SendsListing>>
   sendGet(args: { id: string }): Promise<SendResult<SendDetail>>
@@ -1522,7 +1662,8 @@ export interface PageApi
   }): Promise<SendResult<{ handle: string; length: number }>>
   /** The link goes to no page: copy it with `sendCopyLink`. */
   sendMake(args: { input: NewSendInput }): Promise<SendResult<{ id: string }>>
-  sendUpdate(args: { id: string; patch: SendPatch }): Promise<SendResult<null>>
+  sendUpdate(args: { id: string; patch: SendPatch }): Promise<SendResult<{ linkChanged: boolean }>>
+  sendPasswordProtects(): Promise<SendResult<boolean>>
   sendDelete(args: { id: string }): Promise<SendResult<null>>
   /** From the Sends tab only. */
   sendOpen(args: { link: string; password?: string }): Promise<SendResult<ReceivedSendView>>
@@ -1601,6 +1742,11 @@ export type MenuLogin = Omit<LoginView, 'note'>
 export interface MenuView {
   state: VaultState
   match: SiteMatch
+  /**
+   * The frame's own host, with its port, and whether it is https: what the menu shows before a fill the person confirms. The
+   * site of [match] is only what the frame is matched under, which a site of another person on the same host shares.
+   */
+  page?: { host: string; secure: boolean; origin?: string }
   /** The logins the menu lists: the popup's `LoginView`, without its note. */
   logins: MenuLogin[]
   codes: CodeView[]

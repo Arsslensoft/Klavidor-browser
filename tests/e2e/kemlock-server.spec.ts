@@ -4,6 +4,7 @@
 //   KEMLOCK_SERVER_URL=https://kemlock.example \
 //   KEMLOCK_SERVER_EMAIL=me@example.com KEMLOCK_SERVER_PASSWORD='master password' \
 //   [KEMLOCK_SERVER_TOTP_SECRET=BASE32 for an account with an authenticator] \
+//   [KEMLOCK_SERVER_SECRET_KEY=... for an account with a Secret Key] \
 //   npm run test:e2e -- kemlock-server
 //
 // The address must be https. The account should have no other trusted device, so that its key opens
@@ -33,10 +34,16 @@ const server = process.env.KEMLOCK_SERVER_URL ?? ''
 const email = process.env.KEMLOCK_SERVER_EMAIL ?? ''
 const masterPassword = process.env.KEMLOCK_SERVER_PASSWORD ?? ''
 const totpSecret = process.env.KEMLOCK_SERVER_TOTP_SECRET
+const secretKey = process.env.KEMLOCK_SERVER_SECRET_KEY
 
 /** Signs in as the setup tab's steps do, answering what the account asks. */
 async function signIn(kemlock: Kemlock): Promise<void> {
-  let step = await kemlock.call('signInKemlock', { server, email, password: masterPassword })
+  let step = await kemlock.call('signInKemlock', {
+    server,
+    email,
+    password: masterPassword,
+    ...(secretKey ? { secretKey } : {}),
+  })
   for (let i = 0; i < 6 && step.step !== 'done'; i++) {
     switch (step.step) {
       case 'second':

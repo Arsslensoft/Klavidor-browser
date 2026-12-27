@@ -22,9 +22,21 @@ class AccountState {
   /// each time a run is asked for, so the status, which can't wait for a read, has it).
   var moveUnfinished = false;
 
+  /// A Secret Key made and not in use yet: its sheet was shown, and it is used once its last group is typed back.
+  ({Uri server, String email, KmSecretKeyV2 key})? newKey;
+
+  /// An account is being made: its key is in use, and no other is made meanwhile.
+  var registering = false;
+
   void reset() {
     movePending = null;
     moveUnfinished = false;
+    forgetNewKey();
+  }
+
+  void forgetNewKey() {
+    newKey?.key.wipeKey();
+    newKey = null;
   }
 }
 
@@ -96,6 +108,41 @@ class _RunSource implements KmMoveSource {
 extension SyncAccount on SyncService {
   // ─── Making an account ──────────────────────────────────────────────
 
+  /// Makes the Secret Key of an account that is about to have one, and answers its Emergency Sheet. It is held here until its last
+  /// group is typed back with the call that uses it. The same address gets the same sheet again, and one that an account may
+  /// have been made with already ([KemlockSecretKeys.pendingKey]) keeps its key, so a sheet that was printed stays good.
+  Future<Map<String, Object?>> newSecretKey(String address, String email) async {
+    _vault.requireSession();
+    final refused = addressProblem(address);
+    if (refused != null) return _refused(refused);
+    if (email.trim().isEmpty) throw const CoreFailure(CoreFailure.invalid, 'a Secret Key needs an address');
+    if (_accountState.registering) throw const CoreFailure('busy', 'an account is being made');
+    final server = kmServerUrl(address);
+    final wanted = email.trim().toLowerCase();
+    final aside = await secretKeys().pendingKey(server, wanted);
+    var held = _accountState.newKey;
+    if (aside != null || held == null || held.server.origin != server.origin || held.email != wanted) {
+      _accountState.forgetNewKey();
+      held = _accountState.newKey = (server: server, email: wanted, key: aside ?? KmSecretKeyV2.generate());
+    }
+    return secretKeySheet(server, email, held.key);
+  }
+
+  /// A copy of the key made for [email] on [server], once [lastGroup] is its last group, for the caller to wipe; else the
+  /// problem to say.
+  ({KmSecretKeyV2? key, String? problem}) typedNewKey(Uri server, String email, String lastGroup) {
+    final held = _accountState.newKey;
+    if (held == null || held.server.origin != server.origin || held.email != email.trim().toLowerCase()) {
+      return (key: null, problem: 'secretKeyNotShown');
+    }
+    if (!held.key.matchesLastGroup(lastGroup)) return (key: null, problem: 'secretKeyNotTyped');
+    // A copy: the one held here is wiped when the vault locks, while this one may be in use
+    return (key: KmSecretKeyV2.fromBytes(held.key.bytes), problem: null);
+  }
+
+  /// Forgets the key made: it is in use and kept, or given up.
+  void forgetNewKey() => _accountState.forgetNewKey();
+
   /// Makes the account, then signs in with its password as any sign-in does, so the steps go on as they do for an account that exists.
   Future<Map<String, Object?>> registerKemlock(Map<String, Object?> input) async {
     _vault.requireSession();
@@ -112,28 +159,58 @@ extension SyncAccount on SyncService {
       try {
         final api = KmApi(client, clock: _clock);
         // A server that isn't a Klavidor Server stops here, before anything is derived from the password
-        await api.config(server);
+        final config = await api.config(server);
         if (token.isEmpty && !await signupsOpen(api, server)) return {'step': 'error', 'problem': 'signupsClosed'};
+        final name = ((input['name'] as String?) ?? '').trim();
+        if (!strongEnough(_vault, password, userInputs: [email, name, server.host])) {
+          throw const CoreFailure(CoreFailure.invalid, 'the password is too weak');
+        }
+        // Every new account has a Secret Key, and the person has its sheet: its last group came back
+        final typed = typedNewKey(server, email, (input['lastGroup'] as String?) ?? '');
+        final secretKey = typed.key;
+        if (secretKey == null) return {'step': 'error', 'problem': typed.problem};
+        if (_accountState.registering) {
+          secretKey.wipeKey();
+          throw const CoreFailure('busy', 'an account is being made');
+        }
+        _accountState.registering = true;
         try {
-          await registerAccount(
-            api: api,
-            server: server,
-            email: email,
-            name: ((input['name'] as String?) ?? '').trim(),
-            password: password,
-            inviteToken: token.isEmpty ? null : token,
-          );
-        } on KmError catch (error) {
-          final problem = switch (error.status) {
-            // An organization that signs in by SSO refuses with the same 403 as closed sign-ups
-            403 when error.problem == KmProblem.ssoRequired => 'ssoRequired',
-            403 => 'signupsClosed',
-            409 => 'accountExists',
-            400 || 422 => 'registerRefused',
-            _ => null,
-          };
-          if (problem == null) rethrow;
-          return {'step': 'error', 'problem': problem};
+          final session = _vault.requireSession();
+          // Kept sealed before the request: an answer that never comes, or a lock meanwhile, leaves the account's only key here
+          await secretKeys().keepPending(server, email, secretKey);
+          final Registered made;
+          try {
+            made = await registerAccount(
+              api: api,
+              server: server,
+              email: email,
+              name: name,
+              password: password,
+              secretKey: secretKey,
+              sealCopy: config.features.contains('secret-key'),
+              inviteToken: token.isEmpty ? null : token,
+              // Nothing is made for a vault that locked meanwhile
+              stillWanted: () {
+                if (!identical(_vault.requireSession(), session)) throw const CoreFailure('locked', 'the vault locked meanwhile');
+              },
+            );
+          } on KmError catch (error) {
+            final problem = switch (error.status) {
+              // An organization that signs in by SSO refuses with the same 403 as closed sign-ups
+              403 when error.problem == KmProblem.ssoRequired => 'ssoRequired',
+              403 => 'signupsClosed',
+              409 => 'accountExists',
+              400 || 422 => 'registerRefused',
+              _ => null,
+            };
+            if (problem == null) rethrow;
+            return {'step': 'error', 'problem': problem};
+          }
+          await secretKeys().keep(server, made.userId, email, secretKey, keyVersion: 1);
+          forgetNewKey();
+        } finally {
+          _accountState.registering = false;
+          secretKey.wipeKey();
         }
       } finally {
         client.close();
@@ -180,7 +257,14 @@ extension SyncAccount on SyncService {
       return {'step': 'error', 'problem': 'kitWrong'};
     }
     try {
-      final account = await pending.signIn.openWithRoot(session, root);
+      final KmAccount account;
+      try {
+        // Refused when the server's keys are of another key version than the kit's
+        account = await pending.signIn.openWithRoot(session, root, keyVersion: keyVersion);
+      } on KmSignInError catch (error) {
+        if (error.issue != KmSignInIssue.otherKeyVersion) rethrow;
+        return {'step': 'error', 'problem': 'kitStale'};
+      }
       return await _finishKemlock(pending, session, account);
     } finally {
       wipe(root);

@@ -299,9 +299,8 @@ describe('a creation', () => {
     expect(await begin({ id })).toEqual({ outcome: 'pending' })
     expect(await card()).toMatchObject({ kind: 'create', state: { unlocked: false } })
     expect(await answer('save')).toEqual({ ok: false, error: 'locked' })
-    expect(
-      await h.send({ kind: 'unlock', password: 'correct horse', token: tokenOf() }, menuFrame),
-    ).toMatchObject({
+    // The password is typed in Klavidor's own window, never in the card
+    expect(await h.send({ kind: 'unlock', password: 'correct horse' }, popup)).toMatchObject({
       ok: true,
     })
     expect(await card()).toMatchObject({ state: { unlocked: true } })
@@ -653,7 +652,7 @@ describe('a sign-in', () => {
     // Locked, nothing says whether the site has one: the person is asked
     expect(await begin({ id, type: 'get', options: assertion() })).toEqual({ outcome: 'pending' })
     expect(await card()).toMatchObject({ kind: 'get', state: { unlocked: false }, choices: [] })
-    await h.ok({ kind: 'unlock', password: 'correct horse', token: tokenOf() }, menuFrame)
+    await h.ok({ kind: 'unlock', password: 'correct horse' }, popup)
     expect((await card())!.choices.map((choice) => choice.id)).toEqual([sam.passkeyId])
     await answered('cancel')
 
@@ -668,7 +667,7 @@ describe('a sign-in', () => {
       },
       content('https://harbornotes.app/signin'),
     )
-    await h.ok({ kind: 'unlock', password: 'correct horse', token: tokenOf() }, menuFrame)
+    await h.ok({ kind: 'unlock', password: 'correct horse' }, popup)
     expect(await card()).toMatchObject({
       kind: 'get',
       site: 'harbornotes.app',
@@ -893,7 +892,7 @@ describe('a conditional sign-in', () => {
       menuFrame,
     )
     expect(locked.passkeys).toBeUndefined()
-    await h.ok({ kind: 'unlock', password: 'correct horse', token }, menuFrame)
+    await h.ok({ kind: 'unlock', password: 'correct horse' }, popup)
     expect((await open()).view.passkeys).toHaveLength(1)
     await report(h, site, [
       { id: 'u', kind: 'username' },

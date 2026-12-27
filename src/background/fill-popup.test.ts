@@ -748,3 +748,27 @@ describe('a pick in one field fills its form', () => {
     expect(await pick('u')).toEqual(['p', 'u'])
   })
 })
+
+describe('an http page', () => {
+  it('is filled from the menu only after the person saw its address', async () => {
+    await report(plain, loginFields)
+    const id = await loginId()
+    const { token } = await h.ok<{ token: string }>(
+      { kind: 'openMenu', fieldId: 'u' },
+      content(plain),
+    )
+    const fill = {
+      kind: 'fill',
+      tabId: 7,
+      frameId: 0,
+      fieldId: 'u',
+      loginId: id,
+      token,
+      tracked: true,
+    }
+    expect(await h.send(fill, menuFrame)).toEqual({ ok: false, error: 'insecure' })
+    expect(fills()).toEqual([])
+    await h.ok({ ...fill, picked: true }, menuFrame)
+    expect(fills().find((sent) => sent.fieldId === 'p')?.value).toBe('Orbit-Cloud-7731!')
+  })
+})

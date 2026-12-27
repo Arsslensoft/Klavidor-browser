@@ -145,7 +145,9 @@ export function sendPatch(
   const patch: SendPatch = {}
   if (was.kind === 'text') {
     if (fields.name.trim() !== was.name) patch.name = fields.name.trim()
-    if (fields.text !== undefined && fields.text !== was.text) patch.text = fields.text
+    // A sealed text isn't read here: an empty field keeps it
+    const kept = was.sealed === true && fields.text === ''
+    if (fields.text !== undefined && fields.text !== was.text && !kept) patch.text = fields.text
   }
   if (draft.notes !== (was.notes ?? '')) patch.notes = draft.notes
   if (draft.deleteDays !== 'keep') patch.deletionAt = now + draft.deleteDays * dayMs

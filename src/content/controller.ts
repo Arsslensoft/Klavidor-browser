@@ -936,6 +936,9 @@ export class Controller {
    * becomes fillable (spec "Any field fills from the right-click menu"). Null when it was on none.
    */
   contextTarget(focusOnly = false): ContextTarget | null {
+    // A sandboxed frame has no origin of its own: the right-click menu and the shortcuts, which go by the frame's address, are
+    // not answered there
+    if (this.deps.origin === 'null') return null
     // A shortcut is answered by the frame the person is in: another frame of the page, whose own field has focus, says nothing
     if (focusOnly && !this.doc.hasFocus()) return null
     // A shortcut asks about the field the person is in, never about the last right-click

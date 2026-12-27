@@ -2,11 +2,14 @@
 // wait before they can ask, and the root key sealed to their kx1 key. The grantor compares the contact's fingerprint and seals; the
 // server hands the box to the contact only once the request is approved, by the grantor or by the timer. The contact views the vault
 // on the web vault, so their side here opens the key, checks that it is a root key, and lets it go.
+import 'dart:typed_data';
+
 import 'package:kemlock_core/crypto/account/bundle.dart';
 import 'package:kemlock_core/crypto/account/encoding.dart';
 import 'package:kemlock_core/crypto/account/keys.dart';
 import 'package:kemlock_core/crypto/account/sealed_box.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_api.dart' show kmPathSegment;
+import 'package:kemlock_core/crypto/bytes.dart' show constantTimeEquals;
+import 'package:kemlock_core/features/sync/kemlock/km_api.dart' show kmKnownEmail, kmPathSegment;
 
 import '../failure.dart';
 import 'account_context.dart';
@@ -14,12 +17,15 @@ import 'credentials.dart' show freshProof;
 
 const _grants = '/emergency/grants';
 
+/// [address] as the page gets it: empty for the unknown one of an account of another server.
+Object? _known(Object? address) => address is String ? kmKnownEmail(address) : address;
+
 Map<String, Object?> _grant(Object? json) {
   final grant = objectOf(json, 'a grant');
   return {
     'id': grant['id'],
     'grantorId': grant['grantorId'],
-    'granteeEmail': grant['granteeEmail'],
+    'granteeEmail': _known(grant['granteeEmail']),
     'granteeId': grant['granteeId'],
     'kind': grant['kind'],
     'waitDays': grant['waitDays'],
@@ -36,7 +42,10 @@ Map<String, Object?> _view(Object? json) {
   final view = objectOf(json, 'a grant');
   return {
     'grant': _grant(view['grant']),
-    'grantorEmail': view['grantorEmail'],
+    'grantorEmail': switch (_known(view['grantorEmail'])) {
+      '' => null,
+      final address => address,
+    },
     // The bundle itself stays here: the page gets its fingerprint when it asks to confirm
     'hasKeys': view['contactKeys'] != null,
   };
@@ -114,11 +123,12 @@ Future<({Map<String, Object?> grant, KeyBundle bundle})> _contact(AccountContext
 }
 
 /// What the person compares before confirming: the contact's name and the 60 digits of their fingerprint, which they check with the
-/// contact over another channel.
-Future<Object?> emergencyContact(AccountContext c, String id) async {
+/// contact over another channel. [shown] takes the whole bundle those digits are of.
+Future<Object?> emergencyContact(AccountContext c, String id, {void Function(Uint8List bundle)? shown}) async {
   final found = await _contact(c, id);
+  shown?.call(found.bundle.bytes);
   return {
-    'name': found.grant['granteeEmail'],
+    'name': _known(found.grant['granteeEmail']),
     'kind': found.grant['kind'],
     'waitDays': found.grant['waitDays'],
     'fingerprint': found.bundle.fingerprintDigits,
@@ -126,11 +136,13 @@ Future<Object?> emergencyContact(AccountContext c, String id) async {
 }
 
 /// Confirms the contact: seals the root key to their kx1 key, bound to their account id, and sends the box. [fingerprint] is what the
-/// person compared; if the contact's keys are others now, nothing is sealed.
-Future<Object?> emergencyConfirm(AccountContext c, String id, String fingerprint) async {
+/// person compared, of the keys [shown]; if the contact's keys are others now, nothing is sealed.
+Future<Object?> emergencyConfirm(AccountContext c, String id, String fingerprint, {Uint8List? shown}) async {
   final path = kmPathSegment(id, label: 'grantId');
   final found = await _contact(c, id);
-  if (found.bundle.fingerprintDigits != fingerprint.trim()) throw const CoreFailure('changed');
+  if (found.bundle.fingerprintDigits != fingerprint.trim() || (shown != null && !constantTimeEquals(shown, found.bundle.bytes))) {
+    throw const CoreFailure('changed');
+  }
   final sealed = await sealBox(
     found.bundle.kx1PublicKey,
     c.account.rootKey,

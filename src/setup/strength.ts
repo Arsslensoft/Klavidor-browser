@@ -35,16 +35,23 @@ export function canMakeVault(
 
 /**
  * The estimator's score for [password], asked of the core through the background as it is typed; undefined while it is being asked
- * (and for a password the core could not score), 0 for nothing typed.
+ * (and for a password the core could not score), 0 for nothing typed. [userInputs] are what a password must not be made of: the
+ * address, the name, the server.
  */
-export function useStrength(password: string): number | undefined {
-  const [held, setHeld] = useState<{ password: string; score: number } | undefined>()
+export function useStrength(password: string, userInputs: string[] = []): number | undefined {
+  const inputs = userInputs.map((input) => input.trim().slice(0, 200)).filter(Boolean)
+  const asked = JSON.stringify([password, ...inputs])
+  const [held, setHeld] = useState<{ asked: string; score: number } | undefined>()
   useEffect(() => {
     if (password === '') return
     let current = true
-    ask('passwordStrength', { password }).then(
+    ask('passwordStrength', {
+      password,
+      isNew: true,
+      ...(inputs.length === 0 ? {} : { userInputs: inputs }),
+    }).then(
       (answer) => {
-        if (current) setHeld({ password, score: answer.score })
+        if (current) setHeld({ asked, score: answer.score })
       },
       () => {
         if (current) setHeld(undefined)
@@ -53,8 +60,8 @@ export function useStrength(password: string): number | undefined {
     return () => {
       current = false
     }
-  }, [password])
+  }, [asked])
   if (password === '') return 0
   // An answer for an earlier password is not this one's
-  return held?.password === password ? held.score : undefined
+  return held?.asked === asked ? held.score : undefined
 }

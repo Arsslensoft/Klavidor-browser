@@ -151,6 +151,44 @@ describe('New Send', () => {
     expect(text(root)).toContain(sendsMessage('en', 'sends_linkBodyPassword'))
   })
 
+  it('warns before a password that only guards the download, and sends that it was said', async () => {
+    background.reset({
+      sends: (() => ok(available)) as never,
+      sendPasswordProtects: (() => ok(false)) as never,
+      sendMake: (() => ok({ id: 's1' })) as never,
+    })
+    const root = await mountTab(h(NewSend, null))
+    await change(input(root, 'Name'), 'Code')
+    await change(input(root, 'Text to send'), 'x')
+    await change(input(root, 'Password'), 'hunter2')
+    expect(text(root)).toContain(sendsMessage('en', 'sends_passwordDownloadOnly'))
+    await submit(root.querySelector('form'))
+    expect(background.of('sendMake')[0]?.args.input).toMatchObject({
+      password: 'hunter2',
+      acceptDownloadOnlyPassword: true,
+    })
+  })
+
+  it('takes a password that only guards the download on the press after the refusal', async () => {
+    background.reset({
+      sends: (() => ok(available)) as never,
+      sendMake: (({ input }: { input: { acceptDownloadOnlyPassword?: boolean } }) =>
+        input.acceptDownloadOnlyPassword === true
+          ? ok({ id: 's' })
+          : { ok: false, problem: 'invalid', reason: 'downloadOnlyPassword' }) as never,
+    })
+    const root = await mountTab(h(NewSend, null))
+    await change(input(root, 'Name'), 'Code')
+    await change(input(root, 'Text to send'), 'x')
+    await change(input(root, 'Password'), 'hunter2')
+    await submit(root.querySelector('form'))
+    expect(text(root)).toContain(sendsMessage('en', 'sends_errorDownloadOnly'))
+    await submit(root.querySelector('form'))
+    expect(background.of('sendMake')[1]?.args.input).toMatchObject({
+      acceptDownloadOnlyPassword: true,
+    })
+  })
+
   it('asks for what is missing, before asking the core', async () => {
     background.reset({
       sends: (() => ok(available)) as never,

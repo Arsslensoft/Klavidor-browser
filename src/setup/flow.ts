@@ -1,8 +1,11 @@
 // The setup tab's steps as a pure reducer (design decision 3, specs browser-vault and
 // browser-sync). Screens hold what they show; secrets (passwords, passphrases, codes) never
-// enter this state, the forms keep them until they are sent.
+// enter this state, the forms keep them until they are sent. The one exception is the sheet of a
+// Secret Key made during a sign-in, which its step brings and its screen shows.
 import type {
+  KemlockNotice,
   SecondMethod,
+  SecretKeySheet,
   SignInStep,
   SyncPlace,
   SyncStatus,
@@ -25,8 +28,14 @@ export type Screen =
   | { name: 'form' }
   | { name: 'second'; methods: SecondMethod[]; unsupported: string[] }
   | { name: 'approval'; phrase: string[]; requestId: string }
-  | { name: 'compare'; fingerprint: string; asked: number[] }
+  | { name: 'compare'; fingerprint: string; asked: number[]; mayHaveNothing?: boolean }
+  /** Klavidor Server, during a passkey sign-in: whether an older copy than one seen is opened. */
+  | { name: 'takeBack' }
   | { name: 'masterPassword' }
+  /** Klavidor Server, during a passkey sign-in: the Secret Key is asked for. */
+  | { name: 'secretKey' }
+  /** Klavidor Server: the sheet of a Secret Key made during a passkey sign-in, until its last group is typed. */
+  | { name: 'secretKeySheet'; sheet: SecretKeySheet }
   /** Klavidor Server: making an account (account/accountScreens.tsx). */
   | { name: 'register' }
   /** Klavidor Server: the vault moves off WebDAV into it, once the person says so. */
@@ -40,7 +49,7 @@ export type Screen =
   | { name: 'passphrase' }
   | { name: 'firstSync'; adds: number; removes: number; leaves?: boolean | undefined }
   | { name: 'unsent'; spaces: UnsentSpace[] }
-  | { name: 'done'; status: SyncStatus | null }
+  | { name: 'done'; status: SyncStatus | null; notices?: KemlockNotice[] }
   | { name: 'remove' }
   | { name: 'removed' }
 
@@ -62,6 +71,8 @@ export interface FlowState {
   error: ProblemInfo | null
   /** Where the browser syncs now, when set up again. */
   current: SyncStatus | null
+  /** An unfinished replacement of the vault key may or may not have reached the server: the form says to keep both. */
+  unsettled?: boolean
 }
 
 export const initialState: FlowState = {
@@ -86,7 +97,8 @@ export type FlowEvent =
   | { type: 'register' }
   | { type: 'address'; text: string }
   | { type: 'accessRefused' }
-  | { type: 'accessGranted' }
+  /** `unsettled`: an unfinished replacement of the vault key may or may not have reached the server. */
+  | { type: 'accessGranted'; unsettled?: boolean }
   | { type: 'step'; step: SignInStep }
   /** A failure with no step of its own (the server check, a message the background refused). */
   | { type: 'failed'; problem: string; message?: string }
@@ -138,17 +150,35 @@ function loaded(state: FlowState, mode: Mode, vault: VaultState | null): FlowSta
   return afterUnlock(next)
 }
 
+const typedAgain = new Set([
+  'secretKeyTypo',
+  'secretKeyInvalid',
+  'secretKeyOtherAccount',
+  'secretKeyNotTyped',
+])
+
 function failed(state: FlowState, problem: string, message?: string): FlowState {
   const error: ProblemInfo = message === undefined ? { problem } : { problem, message }
   // A wrong sync passphrase is asked again, wherever it was first typed
   if (problem === 'key') return { ...state, screen: { name: 'passphrase' }, error }
   // The second step came too late: the core dropped the sign-in, which starts again from the password
-  if (problem === 'challengeExpired') return { ...state, screen: { name: 'form' }, error }
+  // The server's older keys ended the sign-in: the form's screen says so and asks
+  if (problem === 'challengeExpired' || problem === 'keysWentBack')
+    return { ...state, screen: { name: 'form' }, error }
+  // So did what an approval gave, once it was used up
+  if (problem === 'approvalExpired') return { ...state, screen: { name: 'form' }, error }
   switch (state.screen.name) {
+    case 'secretKey':
+    case 'secretKeySheet':
+      // What was typed is asked again; anything else ended the sign-in
+      return typedAgain.has(problem)
+        ? { ...state, error }
+        : { ...state, screen: { name: 'form' }, error }
     case 'access':
       return { ...state, screen: { name: 'address' }, error }
     case 'approval':
     case 'compare':
+    case 'takeBack':
       return { ...state, screen: { name: 'form' }, error }
     default:
       return { ...state, error }
@@ -158,7 +188,17 @@ function failed(state: FlowState, problem: string, message?: string): FlowState 
 function stepped(state: FlowState, step: SignInStep): FlowState {
   switch (step.step) {
     case 'done':
-      return withScreen(state, { name: 'done', status: step.status })
+      return withScreen(state, {
+        name: 'done',
+        status: step.status,
+        ...(step.notices ? { notices: step.notices } : {}),
+      })
+    case 'secretKey':
+      return withScreen(state, { name: 'secretKey' })
+    case 'secretKeySheet': {
+      const { step: _, ...sheet } = step
+      return withScreen(state, { name: 'secretKeySheet', sheet })
+    }
     case 'second':
       return withScreen(state, {
         name: 'second',
@@ -175,7 +215,10 @@ function stepped(state: FlowState, step: SignInStep): FlowState {
         name: 'compare',
         fingerprint: step.fingerprint,
         asked: step.asked,
+        ...(step.mayHaveNothing === true ? { mayHaveNothing: true } : {}),
       })
+    case 'takeBack':
+      return withScreen(state, { name: 'takeBack' })
     case 'masterPassword':
       return withScreen(state, { name: 'masterPassword' })
     case 'move':
@@ -214,7 +257,10 @@ function back(state: FlowState): FlowState {
     case 'second':
     case 'approval':
     case 'compare':
+    case 'takeBack':
     case 'masterPassword':
+    case 'secretKey':
+    case 'secretKeySheet':
     case 'passphrase':
     case 'firstSync':
     case 'unsent':
@@ -262,7 +308,7 @@ export function reduce(state: FlowState, event: FlowEvent): FlowState {
     case 'accessRefused':
       return { ...state, screen: { name: 'access', refused: true }, error: null }
     case 'accessGranted':
-      return withScreen(state, { name: 'form' })
+      return withScreen({ ...state, unsettled: event.unsettled === true }, { name: 'form' })
     case 'step':
       return stepped(state, event.step)
     case 'failed':
@@ -305,6 +351,8 @@ export function progressOf(state: FlowState): { step: number; total: number } | 
       case 'approval':
       case 'compare':
       case 'masterPassword':
+      case 'secretKey':
+      case 'secretKeySheet':
         return 3
       case 'passphrase':
       case 'firstSync':

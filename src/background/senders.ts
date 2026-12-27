@@ -52,6 +52,8 @@ export interface ContentSender {
   url: string
   /** The frame's origin, or null when it has none to match (opaque, unknown). */
   origin: string | null
+  /** The browser says the frame's origin is opaque (a sandbox): no address of it is the site's. */
+  opaque?: boolean
 }
 
 /** One of the extension's pages, and the tab it is in, if any. */
@@ -116,6 +118,7 @@ export function identifySender(
     documentId: sender.documentId,
     url: sender.url,
     origin: frameOrigin(sender, url),
+    ...(sender.origin === 'null' ? { opaque: true } : {}),
   }
 }
 
@@ -125,9 +128,13 @@ export const maxAddressLength = 2048
 /**
  * The address a frame is matched by (decision 4): the address the browser reports for it, or, for
  * a frame with none to read (about:blank, srcdoc), the web origin it inherits. Never a tab's, never
- * the page's own claim; null when the frame has no web address to match.
+ * the page's own claim; null when the frame has no web address to match, or the browser says its origin is opaque: what a site
+ * puts in a sandbox is not the site, whatever address it was loaded from.
  */
-export function frameAddress(sender: Pick<ContentSender, 'url' | 'origin'>): string | null {
+export function frameAddress(
+  sender: Pick<ContentSender, 'url' | 'origin' | 'opaque'>,
+): string | null {
+  if (sender.opaque === true) return null
   try {
     const url = new URL(sender.url)
     // What is kept of a frame shares the session storage with the open vault, and a page writes its own address: a longer one

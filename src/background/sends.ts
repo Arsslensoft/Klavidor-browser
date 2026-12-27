@@ -23,6 +23,7 @@ export type SendsKind =
   | 'sendStageFile'
   | 'sendMake'
   | 'sendUpdate'
+  | 'sendPasswordProtects'
   | 'sendDelete'
   | 'sendOpen'
   | 'sendDownload'
@@ -157,6 +158,10 @@ export function sendsHandlers(deps: SendsDeps): SendsHandlers {
     sendUpdate: async ({ id, patch }, sender) => {
       await begin(sender, owners)
       return core.sendsUpdate(id, patch)
+    },
+    sendPasswordProtects: async (_message, sender) => {
+      await begin(sender, owners)
+      return core.sendsPasswordProtects()
     },
     sendDelete: async ({ id }, sender) => {
       await begin(sender, owners)

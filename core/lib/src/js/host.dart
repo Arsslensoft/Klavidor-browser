@@ -119,11 +119,11 @@ class PagePasskeyCreator implements PasskeyCreator {
   final Host _host;
 
   @override
-  Future<NewCredential?> create(Map<String, Object?> options, Uri server, {required bool prf}) async {
+  Future<NewCredential?> create(Map<String, Object?> options, Uri server, {required bool prf, Map<String, Object?>? connector}) async {
     final String? answer;
     try {
       answer = await _host.call('passkeyCreation', [
-        jsonEncode({'options': options, 'prf': prf}),
+        jsonEncode({'options': options, 'prf': prf, 'connector': ?connector}),
         server.toString(),
       ]);
     } catch (_) {
