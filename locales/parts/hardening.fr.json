@@ -6,7 +6,7 @@
   "hardening_automatedDetail": "Reste verrouillé et refuse le remplissage automatique lorsque le navigateur indique être piloté par automatisation. Ne déverrouillez pas Klavidor dans un navigateur contrôlé par un agent externe.",
   "hardening_agentWarning": "Ne déverrouillez pas Klavidor dans un navigateur piloté par un agent externe. Un agent qui contrôle le navigateur peut cliquer sur les boutons et lire les pages.",
   "hardening_itemReprompt": "Demander le mot de passe du coffre",
-  "hardening_itemRepromptDetail": "Exiger le mot de passe du coffre avant d’afficher, copier ou remplir cet élément, ou de passer outre un avertissement de site sosie.",
+  "hardening_itemRepromptDetail": "Exiger dans ce navigateur le mot de passe du coffre avant d’afficher, copier ou remplir cet élément, ou de passer outre un avertissement de site sosie.",
   "hardening_promptTitle": "Confirmez le mot de passe du coffre",
   "hardening_promptShow": "Saisissez le mot de passe du coffre pour afficher ce secret.",
   "hardening_promptCopy": "Saisissez le mot de passe du coffre pour copier ce secret.",

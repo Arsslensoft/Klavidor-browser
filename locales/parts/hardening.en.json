@@ -6,7 +6,7 @@
   "hardening_automatedDetail": "Stays locked and refuses autofill when the browser reports it is driven by automation. Do not unlock Klavidor in a browser controlled by an outside agent.",
   "hardening_agentWarning": "Do not unlock Klavidor in a browser driven by an outside agent. An agent with browser control can click buttons and read pages.",
   "hardening_itemReprompt": "Ask for vault password",
-  "hardening_itemRepromptDetail": "Require your vault password before showing, copying or filling this item, or overriding a look-alike warning.",
+  "hardening_itemRepromptDetail": "Require your vault password in this browser before showing, copying or filling this item, or overriding a look-alike warning.",
   "hardening_promptTitle": "Confirm your vault password",
   "hardening_promptShow": "Enter your vault password to show this secret.",
   "hardening_promptCopy": "Enter your vault password to copy this secret.",
