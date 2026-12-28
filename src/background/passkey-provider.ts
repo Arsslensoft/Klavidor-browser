@@ -412,12 +412,11 @@ export class PasskeyProvider {
     token: string,
     action: PasskeyAction,
     passkeyId: string | undefined,
-    tracked?: boolean,
   ): Promise<void> {
     const request = await this.modal(tabId, token)
     if (request === undefined) throw new BackgroundError('unknownField')
     return this.once(requestKey(request.tabId, request.frameId, request.id), () =>
-      this.act(request, action, passkeyId, tracked),
+      this.act(request, action, passkeyId),
     )
   }
 
@@ -425,7 +424,6 @@ export class PasskeyProvider {
     request: StoredRequest,
     action: PasskeyAction,
     passkeyId: string | undefined,
-    tracked?: boolean,
   ): Promise<void> {
     switch (action) {
       case 'other':
@@ -446,10 +444,10 @@ export class PasskeyProvider {
         return this.end(request, { outcome: 'fallback' })
       case 'save':
         if (request.type !== 'create') throw new BackgroundError('refused')
-        return this.make(request, tracked)
+        return this.make(request)
       case 'use':
         if (request.type !== 'get' || passkeyId === undefined) throw new BackgroundError('refused')
-        return this.use(request, passkeyId, tracked)
+        return this.use(request, passkeyId)
     }
   }
 
@@ -460,12 +458,9 @@ export class PasskeyProvider {
     return (await this.d.core.findPasskeys(request.rpId, excluded)).length > 0
   }
 
-  private async make(request: StoredRequest, tracked?: boolean): Promise<void> {
+  private async make(request: StoredRequest): Promise<void> {
     const { core } = this.d
     await this.hooks.needOpen()
-    // Safari lacks both IntersectionObserver v2 and closed-shadow-root inspection, so an untracked
-    // in-page passkey card click cannot authorize credential creation (KB-M06)
-    if (tracked !== true && !this.d.vault.sessionTrusted) throw new BackgroundError('elsewhere')
     // Passkey cards live inside page-framed iframes, so when vault-password re-prompt is on they cannot authorize creation
     if (await needsReprompt(core)) throw new BackgroundError('repromptRequired')
     if (!(await this.waiting(request))) {
@@ -487,13 +482,14 @@ export class PasskeyProvider {
     await this.end(request, { outcome: 'credential', credential: made.response })
   }
 
-  /** Signs with a passkey the request can take, for the person's click on it. */
-  private async use(request: StoredRequest, passkeyId: string, tracked?: boolean): Promise<void> {
+  /**
+   * Signs with a passkey the request can take, for the person's click on it. Unlike a fill, this doesn't ask that the menu be
+   * provably uncovered (Safari can't say): what is signed or made is bound to the site's own origin, so a tricked click gives
+   * nothing to anyone but that site, and the popup can't answer a page's request instead.
+   */
+  private async use(request: StoredRequest, passkeyId: string): Promise<void> {
     const { core } = this.d
     await this.hooks.needOpen()
-    // Safari lacks both IntersectionObserver v2 and closed-shadow-root inspection, so an untracked
-    // in-page passkey card or field menu click cannot authorize credential assertion (KB-M06)
-    if (tracked !== true && !this.d.vault.sessionTrusted) throw new BackgroundError('elsewhere')
     // Never sign from a page-framed menu/card when vault-password re-prompt is enabled
     if (await needsReprompt(core)) throw new BackgroundError('repromptRequired')
     const options = request.options as PasskeyRequestOptions
@@ -566,12 +562,11 @@ export class PasskeyProvider {
     frameId: number,
     documentId: string | undefined,
     passkeyId: string,
-    tracked?: boolean,
   ): Promise<void> {
     const request = await this.conditional(tabId, frameId, documentId)
     if (request === undefined) throw new BackgroundError('unknownField')
     return this.once(requestKey(request.tabId, request.frameId, request.id), () =>
-      this.use(request, passkeyId, tracked),
+      this.use(request, passkeyId),
     )
   }
 

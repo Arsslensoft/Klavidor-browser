@@ -138,6 +138,7 @@ function Card({
         token,
         action,
         ...(passkeyId === undefined ? {} : { passkeyId }),
+        ...(channel.tracked ? { tracked: true } : {}),
       })
       channel.close(false)
     } catch (error) {
@@ -145,11 +146,9 @@ function Card({
       setNotice(
         error instanceof Error && error.message === 'repromptRequired'
           ? t('menu_reprompt_required')
-          : error instanceof Error && error.message === 'elsewhere'
-            ? t('menu_elsewhere')
-            : error instanceof Error && error.message === 'automatedBrowser'
-              ? t('menu_automated_body')
-              : t('passkeys_failed'),
+          : error instanceof Error && error.message === 'automatedBrowser'
+            ? t('menu_automated_body')
+            : t('passkeys_failed'),
       )
     }
   }

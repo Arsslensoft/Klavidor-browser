@@ -245,7 +245,7 @@ describe('the whole background with what Safari lacks taken away', () => {
     h.done()
   })
 
-  it('refuses untracked in-page menu fills and passkey completions on Safari while allowing popup fills and passkey fallback (KB-M06)', async () => {
+  it('refuses untracked in-page menu fills on Safari, while popup fills and passkeys go on (KB-M06)', async () => {
     asSafari()
     const h = await harness({ mock, unlocked: true })
     const url = 'https://accounts.orbit-cloud.com/sign-in'
@@ -286,7 +286,8 @@ describe('the whole background with what Safari lacks taken away', () => {
     // Popup fill still succeeds on Safari
     await h.ok({ kind: 'fill', tabId: 7, loginId: login.id }, popup)
 
-    // Passkey creation card on Safari refuses untracked `save` with `elsewhere`, while `other` fallback still works
+    // The popup can't answer a page's passkey request, and what is made or signed is bound to the site's own origin: the card and
+    // the field's menu answer it, though Safari can't say that nothing covers them
     await h.ok({ kind: 'saveSettings', settings: { passkeys: true } }, popup)
     mock.tabReply = (sent) => {
       const { kind } = sent.message as { kind: string }
@@ -306,15 +307,9 @@ describe('the whole background with what Safari lacks taken away', () => {
       (s) => (s.message as { kind?: string }).kind === 'passkeyPrompt',
     )
     const cardToken = (promptSent?.message as { token: string }).token
-    expect(
-      await h.send(
-        { kind: 'passkeyAnswer', tabId: 7, token: cardToken, action: 'save' },
-        menuFrame,
-      ),
-    ).toEqual({ ok: false, error: 'elsewhere' })
-    await h.ok({ kind: 'passkeyAnswer', tabId: 7, token: cardToken, action: 'other' }, menuFrame)
+    await h.ok({ kind: 'passkeyAnswer', tabId: 7, token: cardToken, action: 'save' }, menuFrame)
+    expect(await h.core.findPasskeys('accounts.orbit-cloud.com', [])).toHaveLength(1)
 
-    // Passkey conditional `passkeyChoose` on Safari refuses untracked assertion with `elsewhere`
     const savedPasskey = await h.core.createPasskey(
       creation({ rp: { id: 'accounts.orbit-cloud.com', name: 'Orbit' } }),
       'https://accounts.orbit-cloud.com',
@@ -333,19 +328,21 @@ describe('the whole background with what Safari lacks taken away', () => {
       { kind: 'openMenu', fieldId: 'u' },
       sender,
     )
-    expect(
-      await h.send(
-        {
-          kind: 'passkeyChoose',
-          tabId: 7,
-          frameId: 0,
-          fieldId: 'u',
-          passkeyId: savedPasskey.passkeyId,
-          token: condToken,
-        },
-        menuFrame,
-      ),
-    ).toEqual({ ok: false, error: 'elsewhere' })
+    await h.ok(
+      {
+        kind: 'passkeyChoose',
+        tabId: 7,
+        frameId: 0,
+        fieldId: 'u',
+        passkeyId: savedPasskey.passkeyId,
+        token: condToken,
+      },
+      menuFrame,
+    )
+    const results = mock.sentToTabs.filter(
+      (s) => (s.message as { kind?: string }).kind === 'passkeyDone',
+    )
+    expect(results.at(-1)?.message).toMatchObject({ result: { outcome: 'credential' } })
     h.done()
   })
 })

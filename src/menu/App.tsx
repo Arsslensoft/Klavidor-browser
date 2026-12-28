@@ -78,6 +78,8 @@ export const pressOf = (event: MouseEvent): Press =>
 /** Runs [action] only when the gate lets this press count, else says why. */
 export function useGuarded(channel: Channel) {
   const [notice, setNotice] = useState<string | null>(null)
+  // The background refused to fill from this menu, which Safari can't show to be uncovered: a screen with the way on
+  const [elsewhere, setElsewhere] = useState(false)
   const guarded = useCallback(
     async (press: Press, action: () => Promise<void>) => {
       const verdict: Verdict = await channel.permit(press.x, press.y)
@@ -90,6 +92,7 @@ export function useGuarded(channel: Channel) {
         await action()
       } catch (error) {
         const word = error instanceof Error ? error.message : ''
+        if (word === 'elsewhere') setElsewhere(true)
         setNotice(
           t(
             word === 'refused' || word === 'moved'
@@ -113,7 +116,7 @@ export function useGuarded(channel: Channel) {
     },
     [channel],
   )
-  return { notice, setNotice, guarded }
+  return { notice, setNotice, elsewhere, setElsewhere, guarded }
 }
 
 /** Reports the card's height to the content script, which sizes the frame. */
@@ -352,7 +355,7 @@ export function useFirstFocus(ready: boolean) {
 }
 
 function List({ channel, init, view }: AppProps & { view: MenuView }) {
-  const { notice, guarded } = useGuarded(channel)
+  const { notice, setNotice, elsewhere, setElsewhere, guarded } = useGuarded(channel)
   const code = wantsCode(view)
   const logins = matchedLogins(view)
   const codes = matchedCodes(view)
@@ -400,6 +403,7 @@ function List({ channel, init, view }: AppProps & { view: MenuView }) {
         fieldId: init.fieldId,
         passkeyId,
         token: init.token ?? '',
+        ...(channel.tracked ? { tracked: true } : {}),
       })
       // A pick, not a dismissal of the field's list
       channel.close(true, true)
@@ -420,6 +424,15 @@ function List({ channel, init, view }: AppProps & { view: MenuView }) {
 
   if (needReprompt)
     return <RepromptElsewhere channel={channel} init={init} onBack={() => setNeedReprompt(false)} />
+
+  if (elsewhere) {
+    const back = () => {
+      setElsewhere(false)
+      setNotice(null)
+      setChosen(null)
+    }
+    return <Elsewhere channel={channel} init={init} onBack={back} />
+  }
 
   if (chosen !== null)
     return (
@@ -710,7 +723,7 @@ function Confirm({
   fromGuard: boolean
   onBack: () => void
 }) {
-  const { notice, guarded } = useGuarded(channel)
+  const { notice, elsewhere, guarded } = useGuarded(channel)
   const [always, setAlways] = useState(false)
   // Read at the click: the box's state may not have rendered yet when Fill follows it at once
   const alwaysBox = useRef<HTMLInputElement>(null)
@@ -724,7 +737,7 @@ function Confirm({
   const insecure = view.page?.secure === false
   if (view.reprompt === true || chosen.login?.reprompt === true || chosen.code?.reprompt === true)
     return <RepromptElsewhere channel={channel} init={init} onBack={onBack} />
-  if (!channel.tracked && (!offered || insecure))
+  if (elsewhere || (!channel.tracked && (!offered || insecure)))
     return <Elsewhere channel={channel} init={init} onBack={onBack} />
   return (
     <>

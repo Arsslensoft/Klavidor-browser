@@ -1414,16 +1414,16 @@ export class Background {
         this.authorizeTab(sender, tabId)
         return this.passkeys.prompt(tabId, token)
       },
-      passkeyAnswer: async ({ tabId, token, action, passkeyId, tracked }, sender) => {
+      passkeyAnswer: async ({ tabId, token, action, passkeyId }, sender) => {
         this.check(sender, menuOnly)
         this.authorizeTab(sender, tabId)
-        await this.passkeys.answer(tabId, token, action, passkeyId, tracked)
+        await this.passkeys.answer(tabId, token, action, passkeyId)
       },
-      passkeyChoose: async ({ tabId, frameId, fieldId, passkeyId, token, tracked }, sender) => {
+      passkeyChoose: async ({ tabId, frameId, fieldId, passkeyId, token }, sender) => {
         this.check(sender, menuOnly)
         await this.authorizeMenu(sender, tabId, frameId, fieldId, token)
         const documentId = (await tabs.get(tabId)).frames[frameId]?.documentId
-        await this.passkeys.choose(tabId, frameId, documentId, passkeyId, tracked)
+        await this.passkeys.choose(tabId, frameId, documentId, passkeyId)
         await this.revokeMenu(tabId, token)
       },
       // Added by transfer: the transfer tab's import and export (transfer.ts)

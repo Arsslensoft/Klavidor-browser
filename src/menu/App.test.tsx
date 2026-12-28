@@ -656,6 +656,7 @@ describe('choosing a passkey', () => {
     await vi.waitFor(() => expect(rows()).toHaveLength(1))
     rows()[0].click()
     await vi.waitFor(() => expect(channel.close).toHaveBeenCalledWith(true, true))
+    expect(sent('passkeyChoose')[0]).toMatchObject({ passkeyId: 'p1', tracked: true })
   })
 })
 
@@ -677,6 +678,31 @@ describe('in a browser that can’t tell whether the menu is covered', () => {
     button(en.menu_elsewhere_open).click()
     await vi.waitFor(() => expect(sent('openUnlock')).toHaveLength(1))
     expect(sent('fill')).toEqual([])
+  })
+})
+
+describe('a fill this menu is refused (Safari)', () => {
+  const offered = view({
+    match: { site: 'orbit-cloud.com', logins: ['l1'], codes: [] },
+    logins: [login('l1', 'Orbit Cloud', 'alice')],
+  })
+
+  it('shows the way on, with its button, and goes back to the list', async () => {
+    channel.tracked = false
+    handlers.menu = () => offered
+    handlers.fill = () => {
+      throw 'elsewhere'
+    }
+    handlers.openUnlock = () => undefined
+    mount()
+    await vi.waitFor(() => expect(rows()).toHaveLength(1))
+    rows()[0].click()
+    await vi.waitFor(() => expect(button(en.menu_elsewhere_open)).toBeDefined())
+    expect(shown()).toContain(en.menu_elsewhere)
+    button(en.menu_back).click()
+    await vi.waitFor(() => expect(rows()).toHaveLength(1))
+    expect(shown()).not.toContain(en.menu_elsewhere)
+    expect(channel.close).not.toHaveBeenCalled()
   })
 })
 
