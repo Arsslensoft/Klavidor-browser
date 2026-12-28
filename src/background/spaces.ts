@@ -130,8 +130,9 @@ export function spacePageHandlers(d: Pick<Deps, 'core'>, steps: SpaceSteps): Imp
       await steps.requireReprompt({ password })
       await done(core.spaceConfirm?.(id, member, digits))
     },
-    spaceRole: async ({ id, member, role }, sender) => {
+    spaceRole: async ({ id, member, role, password }, sender) => {
       await write(sender)
+      await steps.requireReprompt({ password })
       await done(core.spaceRole?.(id, member, role))
       rerun()
     },

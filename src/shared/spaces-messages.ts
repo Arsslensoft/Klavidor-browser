@@ -52,7 +52,12 @@ export function spacePageSpecs(b: Builders): Record<SpacePageKind, Record<string
       digits: req(text(120, 1)),
       password: opt(text(4096)),
     },
-    spaceRole: { id: req(id), member: req(id), role: req(roles) },
+    spaceRole: {
+      id: req(id),
+      member: req(id),
+      role: req(roles),
+      password: opt(text(4096)),
+    },
     spaceRemove: { id: req(id), member: req(id) },
     spaceGrant: {
       id: req(id),

@@ -436,7 +436,17 @@ export function SpacePage(props: {
                     onRole={(role) => {
                       const change = () =>
                         void act(
-                          () => ask('spaceRole', { id: props.id, member: member.id, role }),
+                          () =>
+                            withReprompt(
+                              (password) =>
+                                ask('spaceRole', {
+                                  id: props.id,
+                                  member: member.id,
+                                  role,
+                                  ...(password === undefined ? {} : { password }),
+                                }),
+                              'share',
+                            ),
                           t('spaces_roleChanged'),
                         )
                       if (role !== 'owner' && member.role !== 'owner') return change()

@@ -477,6 +477,7 @@ declare module './api' {
       id: string
       member: string
       role: 'owner' | 'admin' | 'member'
+      password?: string
     }): Promise<void>
     spaceRemove(args: { id: string; member: string }): Promise<void>
     spaceGrant(args: {

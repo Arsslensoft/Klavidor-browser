@@ -1712,6 +1712,7 @@ describe('master-password re-prompt (who the vault is shared with, and where it 
       spaceInvite: (core.spaceInvite = vi.fn(async () => undefined)),
       spaceConfirm: (core.spaceConfirm = vi.fn(async () => undefined)),
       spaceGrant: (core.spaceGrant = vi.fn(async () => undefined)),
+      spaceRole: (core.spaceRole = vi.fn(async () => undefined)),
       moveItem: (core.moveItem = vi.fn(async (_kind: string, id: string) => id)),
       signOut: (core.signOut = vi.fn(async () => null)),
       signInKemlock: (core.signInKemlock = vi.fn(step)),
@@ -1728,6 +1729,7 @@ describe('master-password re-prompt (who the vault is shared with, and where it 
       { kind: 'spaceGrant', id: 's1', collection: 'c1', member: 'm1', permission: 'view' },
       'password',
     ],
+    [{ kind: 'spaceRole', id: 's1', member: 'm1', role: 'admin' }, 'password'],
     [{ kind: 'moveItem', itemKind: 'login', id: 'l1', space: 's1' }, 'password'],
     [{ kind: 'signOut' }, 'repromptPassword'],
     [
