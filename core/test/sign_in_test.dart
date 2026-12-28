@@ -532,6 +532,7 @@ void main() {
     /// A passkey sign-in with an old copy of the root key, up to the fingerprint it asks for.
     Future<({CoreService core, List<String> signedOut, Map<String, Object?> step, String fingerprint})> oldCopy({
       required bool hasPassword,
+      String? typed,
     }) async {
       final root = newRootKey();
       final prf = Uint8List.fromList(List.filled(32, 5));
@@ -562,7 +563,13 @@ void main() {
         },
       );
       final core = await start(server.client, passkeys: _Passkeys(credential, prf));
-      final step = await ask(core, 'signInKemlockPasskey', {'server': 'https://kemlock.example.com'});
+      if (typed != null) {
+        // The typed address is another account's, known here and pinned
+        final home = Uri.parse('https://kemlock.example.com');
+        await core.sync.secretKeys().alias(home, typed, '0b0b0b0b-5b7d-4c1e-8a2b-9d4e6f708192');
+        await core.sync.kemlockPins().pinAuthProtocolVersion(home, typed, 2);
+      }
+      final step = await ask(core, 'signInKemlockPasskey', {'server': 'https://kemlock.example.com', 'email': ?typed});
       final bundle = KeyBundle.parse(b64urlDecode(keys['publicBundle']! as String));
       return (core: core, signedOut: server.signedOut, step: step, fingerprint: bundle.fingerprintDigits);
     }
@@ -806,6 +813,14 @@ void main() {
         ]),
         throwsA(isA<CoreFailure>()),
       );
+    });
+
+    test('the pins of a typed address say nothing of another account its passkey signs in', () async {
+      final result = await oldCopy(hasPassword: false, typed: 'sam@example.com');
+      expect(result.step['step'], 'compare');
+      expect(result.step['mayHaveNothing'], isTrue);
+      await result.core.call('cancelSignIn');
+      await pumpEventQueue();
     });
 
     test('an account with a password is not offered to compare with nothing', () async {

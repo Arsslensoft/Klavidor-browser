@@ -972,8 +972,9 @@ class SyncService implements SpacesHost {
       deviceKey: {'protection': DeviceKeyProtection.browser, 'tag': tag},
       // This browser decides whether the sign-in uses a Secret Key, never the server: the one typed, else the one held
       secretKeyV2: given ?? rotating ?? held ?? aside,
-      // Whose the held key is: it is left aside for any other account that turns out to be signing in
-      secretKeyAccountId: given == null && rotating == null && held != null ? userId : null,
+      // Whose the typed address is: its held key and pins say nothing of another account that turns out to be signing in
+      // With no address typed, there is only the key held to speak of
+      secretKeyAccountId: account.isNotEmpty || (given == null && rotating == null && held != null) ? userId : null,
       // Which key version the kept key was proved at: a copy of a higher one is the key that replaced it
       secretKeyKeyVersion: given != null
           ? null

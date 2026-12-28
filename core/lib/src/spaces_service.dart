@@ -51,6 +51,7 @@ import 'package:kemlock_core/features/sync/kemlock/km_files.dart' show KmFileSto
 import 'package:kemlock_core/features/sync/kemlock/km_kinds.dart' show kmDocOf;
 import 'package:kemlock_core/features/sync/kemlock/km_models.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_move.dart' show kmRefusedIds;
+import 'package:kemlock_core/features/sync/kemlock/km_signed_writes.dart' show kmKeepSignedWrites, kmReadKeptSignedWrites;
 import 'package:kemlock_core/features/sync/kemlock/km_space_reports_api.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_sync.dart' show KmAnchors;
 import 'package:kemlock_core/features/sync/removal_guard.dart' show RemovalChoice;
@@ -306,16 +307,17 @@ class SpacesService {
     final key = spaceCacheKey(space);
     final anchors = _host.anchors;
     final signOuts = _signOuts;
-    final cache = KmCacheStore(
-      key,
-      load: (key) => _vault.vault.loadEncryptedValue(key, session),
-      save: (key, value) async {
-        // A run still under way at a sign-out must not put back a cache, or a space key kept in it, that the sign-out removed
-        if (signOuts != _signOuts) throw const CoreFailure(CoreFailure.stale, 'signed out since the run began');
-        await _vault.vault.saveEncryptedValue(key, value, session);
-        await _vault.store.flush();
-      },
-    );
+    Future<Object?> load(String key) => _vault.vault.loadEncryptedValue(key, session);
+    Future<void> save(String key, Object? value) async {
+      // A run still under way at a sign-out must not put back a cache, or a space key kept in it, that the sign-out removed
+      if (signOuts != _signOuts) throw const CoreFailure(CoreFailure.stale, 'signed out since the run began');
+      await _vault.vault.saveEncryptedValue(key, value, session);
+      await _vault.store.flush();
+    }
+
+    // A space that takes signed writes only is kept noted apart from its cache, which a sign-out removes
+    final owner = Owner.space(space).toWire();
+    final cache = KmCacheStore(key, load: load, save: save, owner: owner);
     return KmSpaceSync(
       connection: connection,
       server: connection.server,
@@ -327,6 +329,8 @@ class SpacesService {
       loadCache: cache.read,
       saveCache: cache.write,
       saveSent: cache.writeSent,
+      loadSignedOnly: () => kmReadKeptSignedWrites(load, owner),
+      saveSignedOnly: () => kmKeepSignedWrites(load, save, owner),
       // A file waiting to go up is sent once its item is in the space; the browser keeps no other, so none is fetched
       files: _host.fileStore == null
           ? null
