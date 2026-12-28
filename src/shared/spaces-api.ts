@@ -291,6 +291,8 @@ export interface KeptBackView {
     id: string
     name: string
     rows: HeldRow[]
+    /** The rows, and those of `current`, are left empty until the vault password is given. */
+    withheld?: true
     /** False where this account may not change the item. */
     canSave?: boolean
     /** What the vault holds now, changed after the kept version: saving that one replaces it. */

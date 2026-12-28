@@ -1500,7 +1500,23 @@ describe('audit hardening regressions (Critical / High / Medium)', () => {
       ok: false,
       error: 'repromptRequired',
     })
-    expect(await h.send({ kind: 'keptBack' })).toEqual({
+    h.core.keptBackBy = {
+      notKept: [{ server: 's1', count: 1, items: [{ id: 'orbit', name: 'Orbit Cloud' }] }],
+      lost: [
+        {
+          id: 'l1',
+          name: 'Bank',
+          rows: [{ field: 'password', value: 'old-secret', secret: true }],
+          current: [{ field: 'password', value: 'new-secret', secret: true }],
+        },
+      ],
+    }
+    // The counts and names are told without the password; what the items held is not
+    expect(await h.ok({ kind: 'keptBack' })).toEqual({
+      notKept: h.core.keptBackBy.notKept,
+      lost: [{ id: 'l1', name: 'Bank', rows: [], withheld: true, current: [] }],
+    })
+    expect(await h.send({ kind: 'keptBack', contents: true })).toEqual({
       ok: false,
       error: 'repromptRequired',
     })
@@ -1508,7 +1524,9 @@ describe('audit hardening regressions (Critical / High / Medium)', () => {
       ok: false,
       error: 'repromptRequired',
     })
-    await h.ok({ kind: 'keptBack', password: 'correct horse' })
+    expect(await h.ok({ kind: 'keptBack', contents: true, password: 'correct horse' })).toEqual(
+      h.core.keptBackBy,
+    )
 
     // Sends endpoints: sendCopyLink, sendQr, sendCopyText, sendReadFile
     expect(await h.send({ kind: 'sendCopyLink', id: sendId })).toEqual({

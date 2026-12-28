@@ -789,7 +789,7 @@ const pageSpecs: PageSpecs = {
     shown: req(list(obj({ item: req(text(128, 1)), seen: opt(text(200, 1)) }), 10000)),
   },
   heldUnsignedUnexpected: {},
-  keptBack: { space: opt(text(128, 1)), password: opt(password) },
+  keptBack: { space: opt(text(128, 1)), password: opt(password), contents: opt(bool) },
   saveAgain: {
     item: req(text(128, 1)),
     from: req(oneOf('lost', 'kept')),

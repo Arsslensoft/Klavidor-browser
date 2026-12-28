@@ -9,6 +9,7 @@ import { App } from './app'
 import {
   background,
   button,
+  change,
   choose,
   click,
   installChrome,
@@ -478,6 +479,30 @@ describe('the sync card', () => {
     expect(background.of('saveAgain')).toHaveLength(0)
     await click(button(root, message('en', 'popup_lostReplace')))
     expect(background.of('saveAgain')[0]?.args).toEqual({ item: 'l1', from: 'lost' })
+  })
+
+  it('names what was replaced without the vault password, and asks for it to show what it held', async () => {
+    setUp()
+    status = syncStatus({ place: 'kemlock', account: 'sam@example.com' })
+    background.set({
+      keptBack: ((args: { contents?: boolean; password?: string }) => {
+        if (args.contents !== true)
+          return { notKept: [], lost: [{ id: 'l1', name: 'Bank', rows: [], withheld: true }] }
+        if (args.password === undefined) throw new Error('repromptRequired')
+        return {
+          notKept: [],
+          lost: [{ id: 'l1', name: 'Bank', rows: [{ field: 'username', value: 'old-sam' }] }],
+        }
+      }) as never,
+    })
+    const root = await openSettings()
+    expect(text(root)).toContain('Bank')
+    expect(text(root)).not.toContain('old-sam')
+    await click(button(root, message('en', 'popup_lostShow')))
+    const password = root.querySelector<HTMLInputElement>('.reprompt-overlay input')!
+    await change(password, 'correct horse')
+    await click(button(root, message('en', 'hardening_promptConfirm')))
+    expect(text(root)).toContain('old-sam')
   })
 
   it('asks one question about the unsigned items, and keeps them as they were shown', async () => {

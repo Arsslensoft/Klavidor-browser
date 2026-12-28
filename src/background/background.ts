@@ -63,7 +63,14 @@ import { isOffHere, mirrorPasskeyPrefs } from './passkey-prefs'
 import { syncPasskeyScripts } from './passkey-scripts'
 import { forgetPick, pickedHosts } from './picks'
 import { isNeverSave, mirrorPrefs, readPrefs } from './prefs'
-import { copyRepromptTarget, fillRefsOf, itemHasReprompt, requireReprompt } from './reprompt'
+import {
+  copyRepromptTarget,
+  fillRefsOf,
+  itemHasReprompt,
+  needsReprompt,
+  requireReprompt,
+} from './reprompt'
+import type { KeptBackView } from '../shared/spaces-api'
 import type { Handlers } from './router'
 import { WebIntegrity } from './web-integrity'
 import { frameAddress, type ContentSender, type ExtensionPage, type PageSender } from './senders'
@@ -153,6 +160,20 @@ const backupKey = 'kemlock_backup_used'
 type UsedBackup = Record<string, { code: string; at: number; copied: boolean }>
 const autoFilledKey = 'kemlock_autofilled'
 const unknownMatch = (site: string): SiteMatch => ({ site, logins: [], codes: [] })
+
+/** What a sync could not keep, with its counts and names and none of what the items held. */
+const withholdKept = (kept: KeptBackView): KeptBackView => ({
+  notKept: kept.notKept,
+  lost: kept.lost.map(({ id, name, canSave, current }) => ({
+    id,
+    name,
+    rows: [],
+    withheld: true,
+    ...(canSave === undefined ? {} : { canSave }),
+    // Still there, so saving the version again asks first
+    ...(current === undefined ? {} : { current: [] }),
+  })),
+})
 
 export class Background {
   readonly handlers: Handlers
@@ -1140,9 +1161,12 @@ export class Background {
         await this.requireReprompt({ password })
         return core.heldContent(item)
       },
-      keptBack: async ({ space, password }, sender) => {
+      keptBack: async ({ space, password, contents }, sender) => {
         this.check(sender, pages)
         await this.needOpen()
+        // That something was not kept is told without the password; what it held waits for it
+        if (password === undefined && contents !== true && (await needsReprompt(core)))
+          return withholdKept(await core.keptBack(space))
         await this.requireReprompt({ password })
         return core.keptBack(space)
       },

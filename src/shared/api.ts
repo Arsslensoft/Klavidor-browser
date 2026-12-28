@@ -1644,7 +1644,8 @@ export interface PageApi
   heldContent(args: { item: string; password?: string }): Promise<HeldContentView | null>
   keepAllHeld(args: { shown: { item: string; seen?: string }[] }): Promise<string[]>
   heldUnsignedUnexpected(): Promise<boolean>
-  keptBack(args: { space?: string; password?: string }): Promise<KeptBackView>
+  /** Without the password of a whole-vault re-prompt the names and counts only, unless `contents` asks for the rest. */
+  keptBack(args: { space?: string; password?: string; contents?: boolean }): Promise<KeptBackView>
   saveAgain(args: { item: string; from: SaveAgainFrom; space?: string }): Promise<void>
   forgetLost(args: { item: string; space?: string }): Promise<void>
   forgetNotKept(args: KeptNotice): Promise<void>
