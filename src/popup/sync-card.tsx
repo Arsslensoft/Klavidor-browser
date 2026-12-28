@@ -393,7 +393,15 @@ export function SyncCard() {
 
   const signOut = (choice?: UnsentChoice) =>
     void run(async () => {
-      const waiting = await ask('signOut', choice === undefined ? {} : { choice })
+      const waiting = await withReprompt(
+        (repromptPassword) =>
+          ask('signOut', {
+            ...(choice === undefined ? {} : { choice }),
+            ...(repromptPassword === undefined ? {} : { repromptPassword }),
+          }),
+        'sync',
+      )
+      if (waiting === repromptCancelled) return ask('syncStatus')
       setUnsent(waiting?.length ? waiting : undefined)
       // Still signed in while the question stands
       return waiting?.length ? ask('syncStatus') : null

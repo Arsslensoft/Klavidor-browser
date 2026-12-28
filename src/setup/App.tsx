@@ -1,6 +1,7 @@
 // The setup tab: first run, "Set up again" (#again), "Sign in again" (#signin) and "Remove Klavidor
 // from this browser" (#remove). The steps are flow.ts's; each screen asks the background.
 import { useEffect, useReducer, useRef } from 'preact/hooks'
+import { RepromptHost } from '../popup/reprompt'
 import { isAutomatedBrowser } from '../shared/automation'
 import { holdSignIn } from '../shared/setup-port'
 import { useVaultLock } from '../shared/vault-lock'
@@ -188,6 +189,7 @@ export function App() {
   return (
     <FlowContext.Provider value={state}>
       <Step state={state} dispatch={dispatch} />
+      <RepromptHost />
     </FlowContext.Provider>
   )
 }

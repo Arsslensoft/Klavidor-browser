@@ -1183,3 +1183,80 @@ button:disabled {
 .move-lists .facts li {
   justify-content: space-between;
 }
+
+/* The vault password asked before a sign-in (popup/reprompt.tsx): the shared parts' styles aren't loaded on this page */
+.reprompt-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--scrim);
+}
+
+.reprompt-overlay .confirm {
+  width: 100%;
+  max-width: 420px;
+  padding: 20px;
+  border: 1px solid var(--line-2);
+  border-radius: 18px;
+  background: var(--paper);
+}
+
+.reprompt-overlay form,
+.reprompt-overlay .field {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.reprompt-overlay .title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.reprompt-overlay .box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px 0 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+}
+
+.reprompt-overlay .box input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+}
+
+.reprompt-overlay button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.reprompt-overlay .box button {
+  border: 0;
+}
+
+.reprompt-overlay .actions > button {
+  flex: 1;
+}
+
+.reprompt-overlay .btn.primary {
+  border-color: transparent;
+  background: var(--primary);
+  color: var(--on-primary);
+}

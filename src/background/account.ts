@@ -77,6 +77,8 @@ const accountPageOnly: ReadonlySet<AccountOp> = new Set([
  * controls and therefore require vault-password re-prompt when whole-vault `passwordReprompt` is on.
  */
 const repromptOps: ReadonlySet<AccountOp> = new Set([
+  // A new account takes this vault to it, as a sign-in does
+  'register',
   'approve',
   'signOutDevice',
   'emergencyInvite',

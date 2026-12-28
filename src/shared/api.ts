@@ -1629,12 +1629,12 @@ export interface PageApi
   // Added by item format (end)
 
   syncStatus(): Promise<SyncStatus | null>
-  signInKemlock(args: KemlockSignIn): Promise<SignInStep>
+  signInKemlock(args: KemlockSignIn & { repromptPassword?: string }): Promise<SignInStep>
   forgetServerIdentity(args: { server: string }): Promise<void>
   acceptServedKeys(args: { account: string; fingerprint: string }): Promise<void>
   ownKeys(): Promise<KeyMark | null>
   answerHomeChange(args: { key: string; agree: boolean }): Promise<SyncStatus>
-  signInWebdav(args: WebdavSignIn): Promise<SignInStep>
+  signInWebdav(args: WebdavSignIn & { repromptPassword?: string }): Promise<SignInStep>
   answerStep(args: { answer: StepAnswer }): Promise<SignInStep>
   cancelSignIn(): Promise<void>
   syncNow(): Promise<SyncStatus>
@@ -1655,7 +1655,7 @@ export interface PageApi
   keepRemovals(): Promise<SyncStatus>
   /** The missing sync file's "start it again": see `CoreApi.restartSyncFile`. */
   restartSyncFile(args: { space?: string }): Promise<void>
-  signOut(args: { choice?: UnsentChoice }): Promise<UnsentSpace[] | null>
+  signOut(args: { choice?: UnsentChoice; repromptPassword?: string }): Promise<UnsentSpace[] | null>
   // Added by unlock (begin): the credentials that open the vault. The unlock page is the one that makes and asks them.
   passkeyUnlockInfo(): Promise<PasskeyUnlockInfo>
   passkeyUnlockPrepare(): Promise<PasskeyEnrolOptions>
@@ -1672,12 +1672,14 @@ export interface PageApi
     server: string
     email?: string
     secretKey?: string
+    repromptPassword?: string
   }): Promise<SignInStep>
   /** A passkey or security key (with its PRF, which opens the account). */
   signInKemlockPasskey(args: {
     server: string
     email?: string
     secretKey?: string
+    repromptPassword?: string
   }): Promise<SignInStep>
   // End of added by sign-in
   // Added by account: the account's own calls, one message with the op inside (src/shared/account.ts).

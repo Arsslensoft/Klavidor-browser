@@ -463,10 +463,16 @@ declare module './api' {
       id: string
       email: string
       role: 'owner' | 'admin' | 'member'
+      password?: string
     }): Promise<void>
     spaceResend(args: { id: string; member: string }): Promise<void>
     /** Confirms a member after their `digits` were compared. */
-    spaceConfirm(args: { id: string; member: string; digits: string }): Promise<void>
+    spaceConfirm(args: {
+      id: string
+      member: string
+      digits: string
+      password?: string
+    }): Promise<void>
     spaceRole(args: {
       id: string
       member: string
@@ -478,6 +484,7 @@ declare module './api' {
       collection: string
       member: string
       permission: CollectionPermission | null
+      password?: string
     }): Promise<void>
     spaceHeld(args: { id: string }): Promise<HeldItemView[]>
     spaceHeldContent(args: {
@@ -494,6 +501,7 @@ declare module './api' {
       id: string
       space: string | null
       collection?: string
+      password?: string
     }): Promise<string>
     syncSpaces(): Promise<SpacesView>
     joinDavSpace(args: DavSpaceJoin): Promise<{ id: string; name: string }>

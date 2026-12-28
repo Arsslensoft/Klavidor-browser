@@ -1031,9 +1031,11 @@ export class Background {
         await this.needOpen()
         return core.syncStatus()
       },
-      signInKemlock: async ({ server, email, password, secretKey }, sender) => {
+      // Where the vault syncs is changed only by someone who knows its password, when it asks for that
+      signInKemlock: async ({ server, email, password, secretKey, repromptPassword }, sender) => {
         this.check(sender, pages)
         await this.needOpen()
+        await this.requireReprompt({ password: repromptPassword })
         return this.afterSignIn(
           await core.signInKemlock({
             server,
@@ -1048,9 +1050,10 @@ export class Background {
         await this.needOpen()
         await core.forgetServerIdentity(server)
       },
-      signInKemlockSso: async ({ server, email, secretKey }, sender) => {
+      signInKemlockSso: async ({ server, email, secretKey, repromptPassword }, sender) => {
         this.check(sender, pages)
         await this.needOpen()
+        await this.requireReprompt({ password: repromptPassword })
         if (core.signInKemlockSso === undefined) throw new BackgroundError('unsupported')
         const step = await core.signInKemlockSso({
           server,
@@ -1059,9 +1062,10 @@ export class Background {
         })
         return this.afterSignIn(this.withExtensionId(step))
       },
-      signInKemlockPasskey: async ({ server, email, secretKey }, sender) => {
+      signInKemlockPasskey: async ({ server, email, secretKey, repromptPassword }, sender) => {
         this.check(sender, pages)
         await this.needOpen()
+        await this.requireReprompt({ password: repromptPassword })
         if (core.signInKemlockPasskey === undefined) throw new BackgroundError('unsupported')
         return this.afterSignIn(
           await core.signInKemlockPasskey({
@@ -1071,9 +1075,10 @@ export class Background {
           }),
         )
       },
-      signInWebdav: async ({ folder, username, password }, sender) => {
+      signInWebdav: async ({ folder, username, password, repromptPassword }, sender) => {
         this.check(sender, pages)
         await this.needOpen()
+        await this.requireReprompt({ password: repromptPassword })
         return this.afterSignIn(await core.signInWebdav({ folder, username, password }))
       },
       answerStep: async ({ answer }, sender) => {
@@ -1212,9 +1217,10 @@ export class Background {
         await core.restartSyncFile(space)
         await this.d.sync.showIcon()
       },
-      signOut: async ({ choice }, sender) => {
+      signOut: async ({ choice, repromptPassword }, sender) => {
         this.check(sender, pages)
         await this.needOpen()
+        await this.requireReprompt({ password: repromptPassword })
         const unsent = await core.signOut(choice)
         await this.d.sync.showIcon()
         return unsent

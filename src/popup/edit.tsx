@@ -266,15 +266,15 @@ export function EditLogin(props: {
     setError(undefined)
     try {
       // A new login that was saved but not placed is the one a second try changes, not another copy
-      const saved = await withReprompt(
-        (typed) =>
-          ask('saveLogin', {
-            id: props.id ?? created.current,
-            input,
-            ...(typed === undefined ? {} : { password: typed }),
-          }),
-        'setting',
-      )
+      let typedPassword: string | undefined
+      const saved = await withReprompt((typed) => {
+        typedPassword = typed
+        return ask('saveLogin', {
+          id: props.id ?? created.current,
+          input,
+          ...(typed === undefined ? {} : { password: typed }),
+        })
+      }, 'setting')
       if (saved === repromptCancelled) {
         setBusy(false)
         return
@@ -285,7 +285,17 @@ export function EditLogin(props: {
         created.current = id
         if (space !== placed.current) {
           const target = space === '' ? null : space
-          id = await moveItem({ itemKind: 'login', id, space: target })
+          const moved = await moveItem({
+            itemKind: 'login',
+            id,
+            space: target,
+            password: typedPassword,
+          })
+          if (moved === repromptCancelled) {
+            setBusy(false)
+            return
+          }
+          id = moved
           created.current = id
           placed.current = space
         }

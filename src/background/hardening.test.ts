@@ -6,6 +6,7 @@ import type {
   BackupCodeView,
   CardView,
   CodeView,
+  CoreApi,
   FileFull,
   FileView,
   IdentityView,
@@ -1696,5 +1697,93 @@ describe('audit hardening regressions (Critical / High / Medium)', () => {
       ),
     ).toEqual({ ok: false, error: 'automatedBrowser' })
     expect((await h.core.state()).unlocked).toBe(false)
+  })
+})
+
+describe('master-password re-prompt (who the vault is shared with, and where it syncs)', () => {
+  const server = 'https://sync.example'
+  const refused = { ok: false, error: 'repromptRequired' }
+  const wrong = { ok: false, error: 'wrongPassword' }
+  const step = async () => ({ step: 'firstSync' as const, adds: 0, removes: 0 })
+  /** The core's own steps for each, watched: none may run before the password is given. */
+  const watched = () => {
+    const core = h.core as unknown as CoreApi
+    return {
+      spaceInvite: (core.spaceInvite = vi.fn(async () => undefined)),
+      spaceConfirm: (core.spaceConfirm = vi.fn(async () => undefined)),
+      spaceGrant: (core.spaceGrant = vi.fn(async () => undefined)),
+      moveItem: (core.moveItem = vi.fn(async (_kind: string, id: string) => id)),
+      signOut: (core.signOut = vi.fn(async () => null)),
+      signInKemlock: (core.signInKemlock = vi.fn(step)),
+      signInKemlockSso: (core.signInKemlockSso = vi.fn(step)),
+      signInKemlockPasskey: (core.signInKemlockPasskey = vi.fn(step)),
+      signInWebdav: (core.signInWebdav = vi.fn(step)),
+    }
+  }
+  /** Each message, and the name its vault password goes by (a sign-in already has a `password` of its own). */
+  const messages = [
+    [{ kind: 'spaceInvite', id: 's1', email: 'a@example.com', role: 'member' }, 'password'],
+    [{ kind: 'spaceConfirm', id: 's1', member: 'm1', digits: '11111' }, 'password'],
+    [
+      { kind: 'spaceGrant', id: 's1', collection: 'c1', member: 'm1', permission: 'view' },
+      'password',
+    ],
+    [{ kind: 'moveItem', itemKind: 'login', id: 'l1', space: 's1' }, 'password'],
+    [{ kind: 'signOut' }, 'repromptPassword'],
+    [
+      { kind: 'signInKemlock', server, email: 'a@example.com', password: 'theirs' },
+      'repromptPassword',
+    ],
+    [{ kind: 'signInKemlockSso', server }, 'repromptPassword'],
+    [{ kind: 'signInKemlockPasskey', server }, 'repromptPassword'],
+    [
+      { kind: 'signInWebdav', folder: server, username: 'a', password: 'theirs' },
+      'repromptPassword',
+    ],
+  ] as const
+
+  it.each(messages)('asks for the vault password before $kind', async (message, field) => {
+    const core = watched()[message.kind]
+    await h.ok({ kind: 'saveSettings', settings: { passwordReprompt: true } })
+
+    expect(await h.send(message)).toEqual(refused)
+    expect(await h.send({ ...message, [field]: 'not the password' })).toEqual(wrong)
+    expect(core).not.toHaveBeenCalled()
+
+    await h.ok({ ...message, [field]: 'correct horse' })
+    expect(core).toHaveBeenCalledOnce()
+  })
+
+  it.each(messages)('asks nothing before $kind while the setting is off', async (message) => {
+    const core = watched()[message.kind]
+    await h.ok(message)
+    expect(core).toHaveBeenCalledOnce()
+  })
+
+  it('asks before an item that wants the password itself is moved', async () => {
+    const login = await firstLogin()
+    const { moveItem } = watched()
+    await h.ok({ kind: 'setReprompt', ref: { kind: 'login', id: login.id }, reprompt: true })
+    const move = { kind: 'moveItem', itemKind: 'login', id: login.id, space: 's1' } as const
+
+    expect(await h.send(move)).toEqual(refused)
+    expect(moveItem).not.toHaveBeenCalled()
+    await h.ok({ ...move, password: 'correct horse' })
+    expect(moveItem).toHaveBeenCalledOnce()
+  })
+
+  it('asks before an account is made for this vault', async () => {
+    await h.ok({ kind: 'saveSettings', settings: { passwordReprompt: true } })
+    const account = vi.spyOn(h.core, 'account')
+    const request = {
+      op: 'register',
+      server,
+      email: 'a@example.com',
+      name: 'A',
+      password: 'theirs',
+      lastGroup: 'ABCD',
+    }
+    expect(await h.send({ kind: 'account', request })).toEqual(refused)
+    expect(account).not.toHaveBeenCalled()
   })
 })

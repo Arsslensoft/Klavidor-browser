@@ -279,6 +279,33 @@ describe('the address and the access step', () => {
 })
 
 describe('WebDAV', () => {
+  it('asks the vault password, when the vault wants it, before the folder is signed in to', async () => {
+    await open()
+    await toForm('WebDAV folder', 'https://dav.example/kemlock')
+    handlers.signInWebdav = (args) => {
+      if (args.repromptPassword === undefined) throw new Error('repromptRequired')
+      return { step: 'passphrase' }
+    }
+    handlers.answerStep = () => ({ step: 'firstSync', adds: 1, removes: 0 })
+    await type('Username', 'me')
+    await type('Password (or app password)', 'pw')
+    await type('Sync passphrase', 'secret')
+    await click('Sign in')
+    // The shared parts' words are not among this test's messages: their names stand for them
+    expect(text()).toContain('hardening_promptSync')
+    expect(vi.mocked(ask)).not.toHaveBeenCalledWith('answerStep', expect.anything())
+
+    await type('hardening_promptPasswordLabel', 'vault pw')
+    await click('hardening_promptConfirm')
+    expect(vi.mocked(ask)).toHaveBeenCalledWith('signInWebdav', {
+      folder: 'https://dav.example/kemlock',
+      username: 'me',
+      password: 'pw',
+      repromptPassword: 'vault pw',
+    })
+    expect(heading()).toBe('The first sync')
+  })
+
   it('joins with the passphrase typed on the form, and asks it again when it is wrong', async () => {
     await open()
     await toForm('WebDAV folder', 'https://dav.example/kemlock')

@@ -14,6 +14,8 @@
   "hardening_promptLookAlike": "Saisissez le mot de passe du coffre pour continuer sur ce site sosie.",
   "hardening_promptSend": "Saisissez le mot de passe du coffre avant de créer un envoi à partir de cet élément.",
   "hardening_promptSetting": "Saisissez le mot de passe du coffre pour désactiver cette protection.",
+  "hardening_promptShare": "Saisissez le mot de passe du coffre pour partager ceci.",
+  "hardening_promptSync": "Saisissez le mot de passe du coffre pour changer l’emplacement de synchronisation de ce coffre.",
   "hardening_promptPasswordLabel": "Mot de passe du coffre",
   "hardening_promptConfirm": "Confirmer",
   "hardening_confirmPasswordHint": "Obligatoire avant de remplir sur ce site.",

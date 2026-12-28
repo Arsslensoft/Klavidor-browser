@@ -14,6 +14,8 @@
   "hardening_promptLookAlike": "Enter your vault password to continue on this look-alike site.",
   "hardening_promptSend": "Enter your vault password before creating a Send from this item.",
   "hardening_promptSetting": "Enter your vault password to turn this protection off.",
+  "hardening_promptShare": "Enter your vault password to share this.",
+  "hardening_promptSync": "Enter your vault password to change where this vault syncs.",
   "hardening_promptPasswordLabel": "Vault password",
   "hardening_promptConfirm": "Confirm",
   "hardening_confirmPasswordHint": "Required before filling on this site.",

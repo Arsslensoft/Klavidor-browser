@@ -121,7 +121,8 @@ export function SpacePage(props: {
   const act = async (work: () => Promise<unknown>, done?: string): Promise<boolean> => {
     setBusy(true)
     try {
-      await work()
+      // Nothing was changed when the password was asked and not given
+      if ((await work()) === repromptCancelled) return false
       await props.vault.reload()
       await loaded.reload()
       await davRow.reload()
@@ -510,11 +511,16 @@ export function SpacePage(props: {
                       onClick={() =>
                         void act(
                           () =>
-                            ask('spaceConfirm', {
-                              id: props.id,
-                              member: confirming.id,
-                              digits: confirming.digits ?? '',
-                            }),
+                            withReprompt(
+                              (password) =>
+                                ask('spaceConfirm', {
+                                  id: props.id,
+                                  member: confirming.id,
+                                  digits: confirming.digits ?? '',
+                                  ...(password === undefined ? {} : { password }),
+                                }),
+                              'share',
+                            ),
                           t('spaces_confirmed', confirming.name),
                         ).then((ok) => ok && setConfirming(undefined))
                       }
@@ -536,7 +542,17 @@ export function SpacePage(props: {
                   busy={busy}
                   onInvite={(email, role) =>
                     void act(
-                      () => ask('spaceInvite', { id: props.id, email, role }),
+                      () =>
+                        withReprompt(
+                          (password) =>
+                            ask('spaceInvite', {
+                              id: props.id,
+                              email,
+                              role,
+                              ...(password === undefined ? {} : { password }),
+                            }),
+                          'share',
+                        ),
                       t('spaces_invited'),
                     ).then((ok) => ok && setInviting(false))
                   }
@@ -552,12 +568,17 @@ export function SpacePage(props: {
                   busy={busy}
                   onGrant={(member, permission) =>
                     void act(() =>
-                      ask('spaceGrant', {
-                        id: props.id,
-                        collection: collection.id,
-                        member,
-                        permission,
-                      }),
+                      withReprompt(
+                        (password) =>
+                          ask('spaceGrant', {
+                            id: props.id,
+                            collection: collection.id,
+                            member,
+                            permission,
+                            ...(password === undefined ? {} : { password }),
+                          }),
+                        'share',
+                      ),
                     )
                   }
                 />

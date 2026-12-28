@@ -12,7 +12,8 @@ import { ask } from './send'
 /** Returned by `withReprompt` when the person cancels the password prompt. */
 export const repromptCancelled = Symbol('repromptCancelled')
 
-export type RepromptReason = 'show' | 'copy' | 'fill' | 'lookAlike' | 'send' | 'setting'
+export type RepromptReason =
+  'show' | 'copy' | 'fill' | 'lookAlike' | 'send' | 'setting' | 'share' | 'sync'
 
 const reasonText: Record<RepromptReason, string> = {
   show: 'hardening_promptShow',
@@ -21,6 +22,8 @@ const reasonText: Record<RepromptReason, string> = {
   lookAlike: 'hardening_promptLookAlike',
   send: 'hardening_promptSend',
   setting: 'hardening_promptSetting',
+  share: 'hardening_promptShare',
+  sync: 'hardening_promptSync',
 }
 
 interface PendingPrompt {

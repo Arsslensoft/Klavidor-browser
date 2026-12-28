@@ -1,8 +1,8 @@
 // What the extension's pages ask about shared spaces (docs/plans/add-spaces.md): the handlers of the spaces' `PageApi` methods, over
 // the core's. Only the popup and the setup tab may ask; the vault must be open; a change to a space is a change in the browser, so a
 // sync follows shortly. The core does the work and its checks: who may do what is the verified chain's, never a page's word.
-import type { CoreApi, PageApi, PageRequest } from '../shared/api'
-import type { SpacePageKind } from '../shared/spaces-api'
+import type { CoreApi, ItemKind, ItemRef, PageApi, PageRequest } from '../shared/api'
+import type { SpaceItemKind, SpacePageKind } from '../shared/spaces-api'
 import type { Deps } from './deps'
 import { BackgroundError } from './errors'
 import type { ExtensionPage, PageSender } from './senders'
@@ -13,7 +13,7 @@ export interface SpaceSteps {
   needOpen(): Promise<void>
   touch(): Promise<void>
   changed(): Promise<void>
-  requireReprompt(options: { password?: string }): Promise<void>
+  requireReprompt(options: { refs?: readonly ItemRef[]; password?: string }): Promise<void>
 }
 
 type Impl = {
@@ -24,6 +24,16 @@ type Impl = {
 }
 
 const pages: readonly ExtensionPage[] = ['popup', 'setup']
+
+/** The vault's own name for a kind of entry that moves, so its own re-prompt flag is read. */
+const refKinds: Partial<Record<SpaceItemKind, ItemKind>> = {
+  login: 'login',
+  code: 'otp',
+  backupCodes: 'backup-codes',
+  note: 'note',
+  card: 'card',
+  identity: 'identity',
+}
 
 /** What a core without spaces answers: unsupported. */
 function need<T>(answer: Promise<T> | undefined): Promise<T> {
@@ -106,16 +116,18 @@ export function spacePageHandlers(d: Pick<Deps, 'core'>, steps: SpaceSteps): Imp
       await write(sender)
       await done(core.spaceLeave?.(id))
     },
-    spaceInvite: async ({ id, email, role }, sender) => {
+    spaceInvite: async ({ id, email, role, password }, sender) => {
       await write(sender)
+      await steps.requireReprompt({ password })
       await done(core.spaceInvite?.(id, email, role))
     },
     spaceResend: async ({ id, member }, sender) => {
       await write(sender)
       await need(core.spaceResend?.(id, member))
     },
-    spaceConfirm: async ({ id, member, digits }, sender) => {
+    spaceConfirm: async ({ id, member, digits, password }, sender) => {
       await write(sender)
+      await steps.requireReprompt({ password })
       await done(core.spaceConfirm?.(id, member, digits))
     },
     spaceRole: async ({ id, member, role }, sender) => {
@@ -128,8 +140,9 @@ export function spacePageHandlers(d: Pick<Deps, 'core'>, steps: SpaceSteps): Imp
       await done(core.spaceRemove?.(id, member))
       rerun()
     },
-    spaceGrant: async ({ id, collection, member, permission }, sender) => {
+    spaceGrant: async ({ id, collection, member, permission, password }, sender) => {
       await write(sender)
+      await steps.requireReprompt({ password })
       await done(core.spaceGrant?.(id, collection, member, permission))
       rerun()
     },
@@ -154,8 +167,13 @@ export function spacePageHandlers(d: Pick<Deps, 'core'>, steps: SpaceSteps): Imp
       await read(sender)
       return need(core.ownFingerprint?.())
     },
-    moveItem: async ({ itemKind, id, space, collection }, sender) => {
+    moveItem: async ({ itemKind, id, space, collection, password }, sender) => {
       await write(sender)
+      const kind = refKinds[itemKind]
+      await steps.requireReprompt({
+        refs: kind === undefined ? [] : [{ kind, id }],
+        password,
+      })
       return done(core.moveItem?.(itemKind, id, space, collection))
     },
     syncSpaces: async (_message, sender) => {
