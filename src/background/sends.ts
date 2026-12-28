@@ -91,6 +91,8 @@ export function sendsHandlers(deps: SendsDeps): SendsHandlers {
   const drafts = new Map<string, Held>()
   /** The names of the text Sends the tab has open, by handle: the note made of one is named after it, whatever the page says. */
   const received = new Map<string, string>()
+  /** The received Sends whose file is being read with the vault password already given: it isn't asked for each piece. */
+  const reading = new Set<string>()
   const forgetDrafts = () => {
     for (const held of drafts.values()) clearTimeout(held.timer)
     drafts.clear()
@@ -98,6 +100,7 @@ export function sendsHandlers(deps: SendsDeps): SendsHandlers {
   deps.onLock(() => {
     forgetDrafts()
     received.clear()
+    reading.clear()
   })
 
   const allow = (sender: PageSender, pages: readonly ExtensionPage[]): void => {
@@ -184,7 +187,12 @@ export function sendsHandlers(deps: SendsDeps): SendsHandlers {
     },
     sendReadFile: async ({ handle, index, password }, sender) => {
       await begin(sender, tabOnly)
-      await deps.requireReprompt({ password })
+      // Asked once each time the file is read from its start
+      if (index === 0) reading.delete(handle)
+      if (!reading.has(handle)) {
+        await deps.requireReprompt({ password })
+        if (password !== undefined) reading.add(handle)
+      }
       return core.sendsReadFile(handle, index)
     },
     sendCopyText: async ({ handle, password }, sender) => {
@@ -195,6 +203,7 @@ export function sendsHandlers(deps: SendsDeps): SendsHandlers {
     sendClose: async ({ handle }, sender) => {
       allow(sender, tabOnly)
       received.delete(handle)
+      reading.delete(handle)
       await core.sendsClose(handle)
     },
     sendFromNote: async ({ id, password }, sender): Promise<SendResult<{ token: string }>> => {

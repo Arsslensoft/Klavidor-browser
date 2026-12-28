@@ -67,18 +67,18 @@ function Received(props: { send: ReceivedSendView; onClose: () => void }) {
         setError(sendProblemText(done, true))
         return
       }
-      let verifiedPassword: string | undefined
       let cancelled = false
+      // The background asks for the vault password at the first piece only: it isn't kept here for the rest
       const blob = await readFile(async (index) => {
-        const chunk = await withReprompt((password) => {
-          if (password !== undefined) verifiedPassword = password
-          const pw = password ?? verifiedPassword
-          return ask('sendReadFile', {
-            handle: send.handle,
-            index,
-            ...(pw === undefined ? {} : { password: pw }),
-          })
-        }, 'show')
+        const chunk = await withReprompt(
+          (password) =>
+            ask('sendReadFile', {
+              handle: send.handle,
+              index,
+              ...(password === undefined ? {} : { password }),
+            }),
+          'show',
+        )
         if (chunk === repromptCancelled) {
           cancelled = true
           return ''
