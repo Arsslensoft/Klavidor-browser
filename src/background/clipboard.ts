@@ -157,7 +157,7 @@ export class ClipboardManager {
   private chain: Promise<unknown> = Promise.resolve()
   /** Whether `chrome.storage.session` is known to be restricted to trusted contexts (false on Safari). */
   private trusted = true
-  /** In-memory clipboard record used when `!trusted` so Safari never writes clipboard metadata to `storage.session`. */
+  /** The record of a copy compared by digest when `!trusted`: Safari's `storage.session` gets no digest and no key. */
   private memory: Copied | undefined
   /** Ephemeral per-session HMAC-SHA256 key (kept in memory, and in trusted `storage.session` across worker restarts). */
   private hmacKey: CryptoKey | undefined
@@ -167,13 +167,16 @@ export class ClipboardManager {
     private readonly now: () => number = () => Date.now(),
   ) {}
 
-  /** When false (Safari), keeps clipboard records and HMAC keys in memory only and wipes any session entries. */
+  /**
+   * When false (Safari), keeps digests and HMAC keys in memory only and wipes any session entries of them. A change count is no
+   * secret, so its record stays: the page that unloads must still clear when it wakes.
+   */
   setSessionTrusted(trusted: boolean): Promise<void> {
     return this.serial(async () => {
       this.trusted = trusted
-      if (!trusted) {
-        await chrome.storage.session.remove([recordKey, hmacKeyName]).catch(() => undefined)
-      }
+      if (trusted) return
+      await chrome.storage.session.remove(hmacKeyName).catch(() => undefined)
+      if ((await this.sessionRecord())?.digest !== undefined) await this.removeRecord()
     })
   }
 
@@ -207,26 +210,30 @@ export class ClipboardManager {
     return this.hmacKey
   }
 
-  private async loadRecord(): Promise<Copied | undefined> {
-    if (!this.trusted) return this.memory === undefined ? undefined : { ...this.memory }
+  private async sessionRecord(): Promise<Copied | undefined> {
     return (
       (await chrome.storage.session.get(recordKey).catch(() => ({}))) as Record<string, unknown>
     )[recordKey] as Copied | undefined
   }
 
+  private async loadRecord(): Promise<Copied | undefined> {
+    if (!this.trusted && this.memory !== undefined) return { ...this.memory }
+    return this.sessionRecord()
+  }
+
   private async saveRecord(record: Copied): Promise<void> {
-    if (!this.trusted) {
+    if (!this.trusted && record.token === undefined) {
+      await this.removeRecord()
       this.memory = { ...record }
       return
     }
+    this.memory = undefined
     await chrome.storage.session.set({ [recordKey]: record })
   }
 
   private async removeRecord(): Promise<void> {
     this.memory = undefined
-    if (this.trusted) {
-      await chrome.storage.session.remove(recordKey).catch(() => undefined)
-    }
+    await chrome.storage.session.remove(recordKey).catch(() => undefined)
   }
 
   private async matchesDigest(stored: Copied): Promise<boolean> {
@@ -238,8 +245,8 @@ export class ClipboardManager {
 
   /**
    * Copies, and clears after `seconds` if nothing else was copied meanwhile. Only a keyed HMAC
-   * digest (or the write's token, where the backend gives one) is kept, in trusted session storage
-   * (or memory only on Safari), to compare with later.
+   * digest (or the write's token, where the backend gives one) is kept, in session storage (the digest
+   * in memory only on Safari), to compare with later.
    */
   copy(value: string, seconds: number): Promise<void> {
     return this.serial(async () => {
