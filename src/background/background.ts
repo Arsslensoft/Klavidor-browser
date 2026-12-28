@@ -36,12 +36,7 @@ import {
   idleAlarm,
   beatAlarm,
 } from './autolock'
-import {
-  AutomationState,
-  mirrorAutomationPrefs,
-  probeOffscreenAutomation,
-  readAutomationPrefs,
-} from './automation'
+import { AutomationState, mirrorAutomationPrefs, readAutomationPrefs } from './automation'
 import { AccountManager } from './account'
 import { LiveManager } from './live'
 import { offerForCard, pendingCardOf, saveCard } from './cards'
@@ -286,7 +281,7 @@ export class Background {
     }
     if (!(await readAutomationPrefs()).lockInAutomatedBrowsers) return true
     if (this.d.isAutomated !== undefined || hasWebdriverSignal()) return true
-    const probed = await (this.d.probeAutomation ?? probeOffscreenAutomation)()
+    const probed = (await this.d.probeAutomation?.()) ?? null
     if (probed === true) {
       await this.automation.detected(true)
       await dropPin().catch(() => undefined)
@@ -2533,7 +2528,7 @@ export interface BackgroundOptions {
   clipboard?: ClipboardBackend
   /** Whether the runtime reports browser automation (default `isAutomatedBrowser`). */
   isAutomated?: () => boolean
-  /** Probes `navigator.webdriver` when the service worker lacks it (defaults to offscreen probe). */
+  /** Probes `navigator.webdriver` when the service worker lacks it (Chrome's offscreen probe); answers null by default. */
   probeAutomation?: () => Promise<boolean | null>
   /** Whether the screen is locked, from a browser with no `idle` API to hear it from (Safari). */
   screenLocked?: () => Promise<boolean>

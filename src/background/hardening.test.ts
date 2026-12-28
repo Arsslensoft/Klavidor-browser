@@ -23,9 +23,20 @@ import type { PasskeyPrompt, PasskeyStart } from '../shared/passkeys'
 import type { BackupDetail, DuplicatesView } from '../shared/tools-api'
 import { isAutomatedBrowser } from '../shared/automation'
 import { automatedSessionKey, automationPrefsKey } from './automation'
+import { createBackground } from './background'
+import { FakeCore } from './core/fake'
 import { neverKey } from './vault'
 import { pinSessionKey } from './shell'
-import { content, harness, menuFrame, popup, report, useClock, type Harness } from './test/harness'
+import {
+  content,
+  harness,
+  MemoryClipboard,
+  menuFrame,
+  popup,
+  report,
+  useClock,
+  type Harness,
+} from './test/harness'
 import { assertion, creation } from './test/passkey-kit'
 
 const orbit = 'https://orbit-cloud.com/sign-in'
@@ -1605,6 +1616,18 @@ describe('audit hardening regressions (Critical / High / Medium)', () => {
     mock.offscreenAutomated = false
     const confirmedBg = await harness({ disk, mock, unlocked: false })
     expect((await confirmedBg.core.state()).unlocked).toBe(true)
+  })
+
+  it('asks no offscreen document unless the build gives the probe (Firefox has none)', async () => {
+    const { mock } = h
+    mock.local.set(neverKey, { blob: await h.core.exportSession(), key: 'test-never-key' })
+    mock.session.clear()
+    mock.runtimeMessages.length = 0
+    const core = new FakeCore({ disk: h.core.disk, now: () => Date.now() })
+    await createBackground(core, { now: () => Date.now(), clipboard: new MemoryClipboard() })
+    expect(mock.runtimeMessages).toEqual([])
+    expect(mock.offscreen.created).toBe(0)
+    expect((await core.state()).unlocked).toBe(false)
   })
 
   it('locks and refuses fill when contextTarget/focusTarget or transfer/preview report automated: true (KB-N02)', async () => {

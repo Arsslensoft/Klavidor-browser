@@ -4,6 +4,7 @@
 //
 // Every listener is added here, at the top level and at once, as a worker the browser stopped and
 // woke for an event must have them before it loads anything; each waits for the core.
+import { probeOffscreenAutomation } from './automation'
 import { createBackground, type Background } from './background'
 import { detect } from '../shared/capabilities'
 import { nativeCall, nativeScreenLocked } from './native'
@@ -60,8 +61,18 @@ function clipboardBackend(): ClipboardBackend {
   return can.offscreen ? offscreenBackend() : pageBackend()
 }
 
+/**
+ * Chrome's service worker has no `navigator.webdriver`, so the offscreen document is asked. __BROWSER__ keeps that code out of
+ * the other builds, as for the clipboard above.
+ */
+const probeAutomation = __BROWSER__ === 'chrome' ? probeOffscreenAutomation : undefined
+
 const ready: Promise<Background> = loadBackgroundCore().then((core) =>
-  createBackground(core, { clipboard: clipboardBackend(), screenLocked: screenLocked() }),
+  createBackground(core, {
+    clipboard: clipboardBackend(),
+    screenLocked: screenLocked(),
+    probeAutomation,
+  }),
 )
 // A core that doesn't load answers every message with `failed`, and the console says why
 ready.catch((error: unknown) => console.error('Klavidor: the core did not load', error))

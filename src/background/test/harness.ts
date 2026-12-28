@@ -2,6 +2,7 @@
 // router, so a sender and a parser are in every test.
 import { vi } from 'vitest'
 import type { Answer } from '../../shared/api'
+import { probeOffscreenAutomation } from '../automation'
 import { createBackground, type Background } from '../background'
 import type { ClipboardBackend } from '../clipboard'
 import { FakeCore, type FakeDisk } from '../core/fake'
@@ -80,7 +81,7 @@ export interface HarnessOptions {
   unlocked?: boolean
   /** Override for automation detection (defaults to `isAutomatedBrowser`). */
   isAutomated?: () => boolean
-  /** Override for MV3 service-worker offscreen automation probe. */
+  /** Override for MV3 service-worker offscreen automation probe (default: the Chrome build's). */
   probeAutomation?: () => Promise<boolean | null>
 }
 
@@ -116,7 +117,7 @@ export async function harness(options: HarnessOptions = {}): Promise<Harness> {
     now: () => Date.now(),
     clipboard,
     ...(options.isAutomated === undefined ? {} : { isAutomated: options.isAutomated }),
-    ...(options.probeAutomation === undefined ? {} : { probeAutomation: options.probeAutomation }),
+    probeAutomation: options.probeAutomation ?? probeOffscreenAutomation,
   })
   const h: Harness = {
     mock,
