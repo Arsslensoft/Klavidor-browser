@@ -30,7 +30,8 @@ export function useRunner(): Runner {
     try {
       return await work()
     } catch (error) {
-      if (alive.current) setCode(codeOf(error))
+      const failed = codeOf(error)
+      if (alive.current && failed !== 'repromptCancelled') setCode(failed)
       return undefined
     } finally {
       if (alive.current) setBusy(false)

@@ -80,6 +80,8 @@ export interface HarnessOptions {
   unlocked?: boolean
   /** Override for automation detection (defaults to `isAutomatedBrowser`). */
   isAutomated?: () => boolean
+  /** Override for MV3 service-worker offscreen automation probe. */
+  probeAutomation?: () => Promise<boolean | null>
 }
 
 /** Fake time: the clock the background reads and the timers it sets are the test's. */
@@ -114,6 +116,7 @@ export async function harness(options: HarnessOptions = {}): Promise<Harness> {
     now: () => Date.now(),
     clipboard,
     ...(options.isAutomated === undefined ? {} : { isAutomated: options.isAutomated }),
+    ...(options.probeAutomation === undefined ? {} : { probeAutomation: options.probeAutomation }),
   })
   const h: Harness = {
     mock,

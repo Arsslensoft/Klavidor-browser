@@ -6,6 +6,7 @@
 // while it downloads; a page whose port closes mid-transfer has the handles it made let go, so they do not fill the core's four.
 import type { CoreApi, PageApi, PageRequest } from '../shared/api'
 import { itemFilesKeepAlivePort } from '../shared/item-files'
+import { BackgroundError } from './errors'
 import type { ItemAccess } from './items'
 import { identifySender, type ExtensionPage, type Identity, type PageSender } from './senders'
 
@@ -192,8 +193,12 @@ export function itemFileHandlers(
       await a.changed()
       return note
     },
-    openItemFile: async ({ ref, attachmentId, password }, sender) => {
-      await begin(sender, readers)
+    openItemFile: async ({ ref, attachmentId, password, automated }, sender) => {
+      a.check(sender, readers)
+      if ((await a.checkAutomation?.(automated)) === true)
+        throw new BackgroundError('automatedBrowser')
+      await a.needOpen()
+      await a.touch()
       await a.requireReprompt({ refs: [ref], password })
       const opened = await core.openItemFile(ref, attachmentId)
       handles.openedBy(sender, opened.handle)

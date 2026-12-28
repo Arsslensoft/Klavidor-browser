@@ -80,10 +80,17 @@ export class VaultSession {
   onSessionTrusted: ((trusted: boolean) => Promise<void>) | undefined
   /** True when the vault must stay locked (for example, when the browser reports automation). */
   shouldStayLocked: (() => Promise<boolean>) | undefined
+  /**
+   * Called before auto-unlocking from `neverKey` to confirm the browser is not automated
+   * (handles MV3 service workers where `WorkerNavigator` omits `navigator.webdriver`).
+   */
+  canAutoRestore: (() => Promise<boolean>) | undefined
   /** Called when `restore()` refuses to keep the vault open due to automation (drops session PIN, etc.). */
   onAutomationLock: (() => Promise<void>) | undefined
   /** Said when the vault has locked, as the menus close: the passkey requests that waited for the person end here. */
   afterLock: (() => Promise<void>) | undefined
+  /** Called before `removed()` clears alarms and session storage (e.g. to clear clipboard secrets). */
+  beforeRemove: (() => Promise<void>) | undefined
   /** What the background holds in memory that came out of the vault (the text of a note on its way to the Sends tab): let go on a lock. */
   readonly forgetters = new Set<() => void>()
 
@@ -138,6 +145,11 @@ export class VaultSession {
       (await chrome.storage.local.get(neverKey).catch(() => ({}))) as Record<string, unknown>
     )[neverKey]
     if (isNeverCopy(kept)) {
+      if ((await this.canAutoRestore?.()) === false) {
+        await chrome.storage.session.remove([sessionKey, ...draftStorageKeys])
+        await this.toolbar.setIcon('locked')
+        return
+      }
       try {
         // Where the session can't be kept (Safari), "never" is not offered, and a copy left from before opens nothing
         if (!this.sessionKept) throw new Error('not kept')
@@ -281,6 +293,7 @@ export class VaultSession {
     await this.never.drop()
     await this.autoLock?.locked()
     await this.sync.closed()
+    await this.beforeRemove?.()
     await chrome.alarms.clearAll()
     await dropContentScripts().catch(() => undefined)
     await dropPasskeyScripts().catch(() => undefined)

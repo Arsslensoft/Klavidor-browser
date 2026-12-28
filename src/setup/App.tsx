@@ -3,6 +3,7 @@
 import { useEffect, useReducer, useRef } from 'preact/hooks'
 import { isAutomatedBrowser } from '../shared/automation'
 import { holdSignIn } from '../shared/setup-port'
+import { useVaultLock } from '../shared/vault-lock'
 import { initialState, reduce, type FlowState, type Mode, type ProblemInfo } from './flow'
 import { t } from './i18n'
 import { heldMoveStep, MoveScreen, RegisterScreen } from './accountScreens'
@@ -140,6 +141,13 @@ function Step({ state, dispatch }: { state: FlowState; dispatch: Dispatch }) {
 export function App() {
   const [state, dispatch] = useReducer(reduce, initialState)
   const looked = useRef(false)
+
+  // The vault locked: unmount any active screen (including <EmergencySheet> plaintext Secret Key and QR code) immediately
+  useVaultLock(
+    () => dispatch({ type: 'locked' }),
+    async () =>
+      (await ask('pageState', isAutomatedBrowser() ? { automated: true } : undefined)).unlocked,
+  )
 
   // The background is kept while a sign-in waits: stopped, it would forget it. It is held on the form
   // and on the registration too, where a sign-in runs (SSO may take minutes), so that closing the

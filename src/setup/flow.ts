@@ -127,9 +127,21 @@ function afterUnlock(state: FlowState): FlowState {
 /** The vault locked under a step: what the person chose (place, address) is kept, and the step comes back once it is open. */
 function locked(state: FlowState): FlowState {
   const { screen } = state
-  if (screen.name === 'unlock') return state
-  // Asked again after the unlock: whether access was refused before says nothing then
-  const then: Screen = screen.name === 'access' ? { name: 'access', refused: false } : screen
+  if (
+    screen.name === 'unlock' ||
+    screen.name === 'loading' ||
+    screen.name === 'password' ||
+    screen.name === 'remove' ||
+    screen.name === 'removed'
+  )
+    return state
+  // Asked again after the unlock: whether access was refused before says nothing then, and a Secret Key sheet's plaintext is never retained across a lock
+  const then: Screen =
+    screen.name === 'access'
+      ? { name: 'access', refused: false }
+      : screen.name === 'secretKeySheet' || screen.name === 'register'
+        ? { name: 'form' }
+        : screen
   return withScreen(state, { name: 'unlock', wrongPasswords: 0, then })
 }
 

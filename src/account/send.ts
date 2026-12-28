@@ -3,6 +3,7 @@
 import type { AccountOp, AccountOps, AccountRequest, AccountResult } from '../shared/account'
 import type { Answer, VaultState } from '../shared/api'
 import { isAutomatedBrowser } from '../shared/automation'
+import { repromptCancelled, withReprompt } from '../popup/reprompt'
 
 export class AccountError extends Error {
   readonly code: string
@@ -15,7 +16,28 @@ export class AccountError extends Error {
 
 type ArgsOf<K extends AccountOp> = AccountOps[K]['args']
 
-/** Asks for [op]; an op with no arguments takes none. */
+async function sendAccount<K extends AccountOp>(
+  request: AccountRequest,
+  repromptPassword?: string,
+): Promise<AccountResult<K>> {
+  let answer: Answer<AccountResult<K>> | undefined
+  try {
+    answer = (await chrome.runtime.sendMessage({
+      kind: 'account',
+      request,
+      ...(repromptPassword === undefined ? {} : { repromptPassword }),
+      ...(isAutomatedBrowser() ? { automated: true } : {}),
+    })) as Answer<AccountResult<K>> | undefined
+  } catch {
+    throw new AccountError('failed')
+  }
+  if (answer === undefined || answer === null || typeof answer !== 'object' || !('ok' in answer))
+    throw new AccountError('failed')
+  if (!answer.ok) throw new AccountError(String(answer.error))
+  return answer.value
+}
+
+/** Asks for [op]; an op with no arguments takes none. Prompts for the vault password when required. */
 export async function account<K extends AccountOp>(
   op: K,
   ...args: keyof ArgsOf<K> extends never ? [] : [ArgsOf<K>]
@@ -24,17 +46,20 @@ export async function account<K extends AccountOp>(
     op,
     ...(((args as unknown[])[0] as object | undefined) ?? {}),
   } as AccountRequest
-  let answer: Answer<AccountResult<K>> | undefined
+  let result: AccountResult<K> | typeof repromptCancelled
   try {
-    answer = (await chrome.runtime.sendMessage({ kind: 'account', request })) as
-      Answer<AccountResult<K>> | undefined
-  } catch {
+    result = await withReprompt(
+      (repromptPassword) => sendAccount<K>(request, repromptPassword),
+      'setting',
+    )
+  } catch (error) {
+    if (error instanceof AccountError) throw error
+    if (error instanceof Error && error.message === 'repromptRequired')
+      throw new AccountError('repromptRequired')
     throw new AccountError('failed')
   }
-  if (answer === undefined || answer === null || typeof answer !== 'object' || !('ok' in answer))
-    throw new AccountError('failed')
-  if (!answer.ok) throw new AccountError(String(answer.error))
-  return answer.value
+  if (result === repromptCancelled) throw new AccountError('repromptCancelled')
+  return result
 }
 
 /** The code of whatever was thrown: an AccountError's own, else `failed`. */

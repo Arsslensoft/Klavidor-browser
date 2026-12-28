@@ -59,6 +59,7 @@ export interface ContextTarget {
   rules?: string
   part?: FormPart
   group?: string
+  automated?: boolean
 }
 
 export type Call = <K extends keyof ContentApi>(
@@ -960,6 +961,7 @@ export class Controller {
     if (element === null || !element.isConnected) return null
     if (['hidden', 'checkbox', 'radio', 'file', 'submit', 'button', 'image'].includes(element.type))
       return null
+    const automated = (this.deps.isAutomated ?? isAutomatedBrowser)()
     for (const entry of this.registry.values()) {
       if (entry.kind === 'manual' || !entry.elements.includes(element)) continue
       this.reach = entry.id
@@ -977,6 +979,7 @@ export class Controller {
         ...(rules !== undefined ? { rules } : {}),
         ...(entry.part === undefined ? {} : { part: entry.part }),
         ...(entry.group === undefined ? {} : { group: entry.group }),
+        ...(automated ? { automated: true } : {}),
       }
     }
     // Any other field is a login's, and only a plain input is one
@@ -985,7 +988,12 @@ export class Controller {
     this.manual = { id, kind: 'manual', elements: [element] }
     const kind: FieldKind = element.type === 'password' ? 'password' : 'username'
     const rules = element.type === 'password' ? siteRulesOf([element]) : undefined
-    return { fieldId: id, kind, ...(rules !== undefined ? { rules } : {}) }
+    return {
+      fieldId: id,
+      kind,
+      ...(rules !== undefined ? { rules } : {}),
+      ...(automated ? { automated: true } : {}),
+    }
   }
 
   /* ------------------------------------------------------------------------------------------ */
@@ -1089,8 +1097,9 @@ export class Controller {
       }
       case 'frameIndex': {
         const { token } = message as { token?: unknown }
-        if (this.deps.isTop || typeof token !== 'string') return { at: null }
-        return this.frameIndex(token).then((at) => ({ at }))
+        if (this.deps.isTop || typeof token !== 'string' || !this.isDirectChild())
+          return { at: null, directChild: false }
+        return this.frameIndex(token).then((at) => ({ at, directChild: this.isDirectChild() }))
       }
       case 'frameVisible': {
         const { token, at } = message as { token?: unknown; at?: unknown }
@@ -1127,9 +1136,23 @@ export class Controller {
     return frames.length > 0
   }
 
+  /** Whether this frame is a direct child of the tab's top frame (not a nested grandchild iframe). */
+  private isDirectChild(): boolean {
+    const win = this.doc.defaultView
+    return win !== null && !this.deps.isTop && win.parent === win.top
+  }
+
   /** A message of the page's window: the top frame's challenge, which says which of its iframes this frame is. */
   heardMessage(event: MessageEvent): void {
-    if (this.deps.isTop || !event.isTrusted) return
+    const win = this.doc.defaultView
+    if (
+      this.deps.isTop ||
+      !event.isTrusted ||
+      win === null ||
+      win.parent !== win.top ||
+      event.source !== win.top
+    )
+      return
     const data = event.data as { kemlockFrame?: unknown; at?: unknown } | null
     if (typeof data?.kemlockFrame !== 'string' || typeof data.at !== 'number') return
     // The first one counts: the page reads the token from the same message, and could say another after it

@@ -145,9 +145,11 @@ function Card({
       setNotice(
         error instanceof Error && error.message === 'repromptRequired'
           ? t('menu_reprompt_required')
-          : error instanceof Error && error.message === 'automatedBrowser'
-            ? t('menu_automated_body')
-            : t('passkeys_failed'),
+          : error instanceof Error && error.message === 'elsewhere'
+            ? t('menu_elsewhere')
+            : error instanceof Error && error.message === 'automatedBrowser'
+              ? t('menu_automated_body')
+              : t('passkeys_failed'),
       )
     }
   }

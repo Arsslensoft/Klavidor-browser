@@ -1,7 +1,7 @@
 // The duplicate cleaner, as the app's Duplicates screen has it: the groups of items the vault holds more than once with the reason
 // each matched, Review (what the merge keeps, the newest value preselected), "Not duplicates" with Undo, Check again, and Undo
 // merge for 30 days. With a Klavidor Server account, the switch for server matching, which lets the server suggest groups of logins.
-import { useState } from 'preact/hooks'
+import { useRef, useState } from 'preact/hooks'
 import type { DuplicateGroup, MergePlan } from '../../shared/tools-api'
 import {
   Button,
@@ -245,16 +245,25 @@ export function DuplicateReviewPage(props: { keyText: string; vault: Vault; onBa
   const say = useToast()
   const [kept, setKept] = useState<string | undefined>()
   const [picks, setPicks] = useState<Record<string, string>>({})
+  const verifiedPassword = useRef<string | undefined>(undefined)
   // Asked again with each choice: what the merge drops depends on them
-  const plan = useLoad(
-    () =>
-      ask('duplicateReview', {
+  const plan = useLoad(async () => {
+    const result = await withReprompt((password) => {
+      if (password !== undefined) verifiedPassword.current = password
+      const pw = password ?? verifiedPassword.current
+      return ask('duplicateReview', {
         key: props.keyText,
         ...(kept === undefined ? {} : { keptId: kept }),
         picks,
-      }),
-    [props.keyText, kept, JSON.stringify(picks)],
-  )
+        ...(pw === undefined ? {} : { password: pw }),
+      })
+    }, 'show')
+    if (result === repromptCancelled) {
+      props.onBack()
+      throw new Error('repromptRequired')
+    }
+    return result
+  }, [props.keyText, kept, JSON.stringify(picks)])
   const [busy, setBusy] = useState(false)
   const data: MergePlan | undefined = plan.value
   if (data === undefined)

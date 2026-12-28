@@ -508,7 +508,8 @@ describe('Open a Send', () => {
     ])
     const [blob, name] = vi.mocked(saveBlob).mock.calls[0]!
     expect(name).toBe('scan.txt')
-    expect(blob.type).toBe('text/plain')
+    // Untrusted `send.mime` is never passed to Blob constructor (KB-M04)
+    expect(blob.type).toBe('application/octet-stream')
     expect(blob.size).toBe(bytes.length)
   })
 

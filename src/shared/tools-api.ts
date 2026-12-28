@@ -265,6 +265,7 @@ export interface ToolsPageApi {
     key: string
     keptId?: string
     picks?: Record<string, string>
+    password?: string
   }): Promise<MergePlan>
   duplicateMerge(args: {
     key: string

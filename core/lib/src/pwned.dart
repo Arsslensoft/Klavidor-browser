@@ -47,6 +47,7 @@ class PwnedPasswords {
     final http.Response response;
     try {
       final request = http.Request('GET', Uri.parse('$_range$prefix'))
+        ..followRedirects = false
         // Pads the answer to 800-1,000 lines, so its size says nothing of the prefix
         ..headers['Add-Padding'] = 'true';
       final streamed = await client.send(request).timeout(timeout);

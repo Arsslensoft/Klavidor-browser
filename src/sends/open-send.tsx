@@ -84,7 +84,7 @@ function Received(props: { send: ReceivedSendView; onClose: () => void }) {
           return ''
         }
         return chunk
-      }, send.mime)
+      }, 'application/octet-stream')
       if (cancelled) return
       saveBlob(blob, fileNameOnly(send.name))
       say(t('sends_savedFile'))

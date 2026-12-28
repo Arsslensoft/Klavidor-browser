@@ -286,6 +286,50 @@ describe('the duplicate cleaner', () => {
     expect(await logins()).toHaveLength(2)
   })
 
+  it('enforces whole-vault and per-item password re-prompt on duplicateReview (KB-N04)', async () => {
+    const twin = await login('Orbit Cloud again', 'Orbit-Cloud-7731!')
+    const [group] = (await h.ok<DuplicatesView>({ kind: 'duplicates' })).groups
+
+    // Per-item reprompt on one item in the group gates duplicateReview
+    await h.ok({ kind: 'setReprompt', ref: { kind: 'login', id: twin.id }, reprompt: true })
+    expect(await h.send({ kind: 'duplicateReview', key: group.key })).toEqual({
+      ok: false,
+      error: 'repromptRequired',
+    })
+    expect(await h.send({ kind: 'duplicateReview', key: group.key, password: 'wrong' })).toEqual({
+      ok: false,
+      error: 'wrongPassword',
+    })
+    const plan = await h.ok<MergePlan>({
+      kind: 'duplicateReview',
+      key: group.key,
+      password: 'correct horse',
+    })
+    expect(plan.items).toHaveLength(2)
+
+    // Whole-vault passwordReprompt also gates duplicateReview even without per-item flag
+    await h.ok({
+      kind: 'setReprompt',
+      ref: { kind: 'login', id: twin.id },
+      reprompt: false,
+      password: 'correct horse',
+    })
+    await h.ok({ kind: 'saveSettings', settings: { passwordReprompt: true } })
+    expect(await h.send({ kind: 'duplicateReview', key: group.key })).toEqual({
+      ok: false,
+      error: 'repromptRequired',
+    })
+    expect(
+      (
+        await h.ok<MergePlan>({
+          kind: 'duplicateReview',
+          key: group.key,
+          password: 'correct horse',
+        })
+      ).items,
+    ).toHaveLength(2)
+  })
+
   it('remembers "Not duplicates", and takes it back', async () => {
     await login('Orbit Cloud again', 'Orbit-Cloud-7731!')
     const [group] = (await h.ok<DuplicatesView>({ kind: 'duplicates' })).groups

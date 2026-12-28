@@ -8,9 +8,30 @@
 // script), `kemlock_automated_detected = true` is persisted stickily in `chrome.storage.session` so
 // MV3 worker restarts or subframes sending `automated: undefined` cannot clear detection.
 import type { Settings } from '../shared/api'
+import { detect } from '../shared/capabilities'
+import { ensureOffscreenDocument } from './clipboard'
 
 export const automationPrefsKey = 'kemlock_automation_prefs'
 export const automatedSessionKey = 'kemlock_automated_detected'
+
+/**
+ * Probes `navigator.webdriver` via the MV3 offscreen document (which has a real DOM `Window`).
+ * Returns `true` when automated, `false` when confirmed non-automated, or `null` when unavailable/inconclusive.
+ */
+export async function probeOffscreenAutomation(): Promise<boolean | null> {
+  if (!detect().offscreen) return null
+  try {
+    await ensureOffscreenDocument()
+    const answer = (await chrome.runtime.sendMessage({
+      target: 'offscreen',
+      kind: 'webdriver',
+    })) as { ok?: unknown; automated?: unknown } | undefined
+    if (answer?.ok === true && typeof answer.automated === 'boolean') return answer.automated
+    return null
+  } catch {
+    return null
+  }
+}
 
 export interface AutomationPrefs {
   /** Keep the vault locked and refuse autofill when browser automation is detected (default true). */

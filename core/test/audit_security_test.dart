@@ -1,10 +1,15 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:kemlock_core/crypto/bytes.dart';
+import 'package:kemlock_extension_core/src/core_service.dart';
 import 'package:kemlock_extension_core/src/failure.dart';
 import 'package:kemlock_extension_core/src/item_extras.dart';
 import 'package:kemlock_extension_core/src/matching.dart';
+import 'package:kemlock_extension_core/src/platform.dart';
+import 'package:kemlock_extension_core/src/pwned.dart';
 import 'package:kemlock_extension_core/src/qr.dart';
 import 'package:kemlock_extension_core/src/session_seal.dart';
 import 'package:kemlock_extension_core/src/storage_area.dart';
@@ -135,6 +140,51 @@ void main() {
           reason: bad,
         );
       }
+    });
+  });
+
+  group('KB-M02 HTTP redirects disabled in PwnedPasswords and UsernameTools', () {
+    test('PwnedPasswords.range sets followRedirects = false', () async {
+      final seen = <http.BaseRequest>[];
+      final client = MockClient.streaming((request, _) async {
+        seen.add(request);
+        return http.StreamedResponse(const Stream.empty(), 200);
+      });
+      await PwnedPasswords(client).range('ABCDE');
+      expect(seen, hasLength(1));
+      expect(seen.single.followRedirects, isFalse);
+    });
+
+    test('UsernameTools.generate enforces followRedirects = false on forwarder requests', () async {
+      final seen = <http.BaseRequest>[];
+      final area = MemoryArea();
+      final core = await CoreService.start(
+        fakePlatform(
+          area,
+          clientFor: (_) => MockClient.streaming((request, _) async {
+            seen.add(request);
+            final body = utf8.encode(jsonEncode({'email': 'a.1@simplelogin.co'}));
+            return http.StreamedResponse(Stream.value(body), 201);
+          }),
+        ),
+        const CoreData(publicSuffixList: smallSuffixList, wordList: '11111\talpha\n'),
+      );
+      await core.call('createVault', ['correct horse battery staple']);
+      await core.call('saveUsernameSettings', [
+        {
+          'type': 'forwarded',
+          'forwarder': 'simplelogin',
+          'forwarders': {
+            'simplelogin': {'token': 'sl-secret-token'},
+          },
+        },
+      ]);
+      final made = await core.call('generateUsername', [
+        {'website': 'https://example.com'},
+      ]) as Map<String, Object?>;
+      expect(made['value'], 'a.1@simplelogin.co');
+      expect(seen, isNotEmpty);
+      expect(seen.every((r) => !r.followRedirects), isTrue);
     });
   });
 }

@@ -142,9 +142,16 @@ export function toolsHandlers(c: ToolsContext): ToolsImpl {
       await gate(sender)
       return core.duplicates()
     },
-    duplicateReview: async ({ key, keptId, picks }, sender) => {
-      // It names the copies, and the merge's choices: the popup's page
+    duplicateReview: async ({ key, keptId, picks, password }, sender) => {
+      // It names the copies, and the merge's choices (including note text): enforce password re-prompt
       await gate(sender, popupOnly)
+      const group = (await core.duplicates()).groups.find((candidate) => candidate.key === key)
+      const mapped = group === undefined ? null : duplicateRepromptKind(group.kind)
+      const refs: ItemRef[] =
+        group === undefined || mapped === null
+          ? []
+          : group.items.map((item) => ({ kind: mapped, id: item.id }))
+      await c.requireReprompt({ refs, password })
       return core.duplicateReview(key, keptId, picks)
     },
     duplicateMerge: async ({ key, keptId, picks, password }, sender) => {

@@ -547,23 +547,26 @@ export class Filler {
     const { frameId } = entry
     const origin = originOf(entry.frame.address)
     if (origin === null) return false
-    // When webNavigation is granted, verify the target frame is a direct child of the top frame
-    // (a nested frame-inside-a-frame cannot be verified by the top document alone)
-    try {
-      if (
-        typeof chrome.webNavigation?.getAllFrames === 'function' &&
-        (await chrome.permissions.contains({ permissions: ['webNavigation'] }))
-      ) {
+    // Verify the target frame is a direct child of the top frame (`parentFrameId === 0`), since a nested
+    // grandchild iframe cannot be verified by the top document alone. When `webNavigation` is granted, fail
+    // closed if the lookup fails or `parentFrameId !== 0`; otherwise require the target frame's own isolated
+    // content script to confirm `window.parent === window.top` (`directChild === true`).
+    let verifiedDirectChild = false
+    if (
+      typeof chrome.webNavigation?.getAllFrames === 'function' &&
+      (await chrome.permissions.contains({ permissions: ['webNavigation'] }).catch(() => false))
+    ) {
+      try {
         const frames = await chrome.webNavigation.getAllFrames({ tabId })
-        if (frames !== null && frames !== undefined) {
-          const found = frames.find((frame) => frame.frameId === frameId)
-          if (found === undefined || found.parentFrameId !== 0) return false
-          const liveOrigin = originOf(found.url)
-          if (liveOrigin !== null && liveOrigin !== origin) return false
-        }
+        if (frames === null || frames === undefined) return false
+        const found = frames.find((frame) => frame.frameId === frameId)
+        if (found === undefined || found.parentFrameId !== 0) return false
+        const liveOrigin = originOf(found.url)
+        if (liveOrigin !== null && liveOrigin !== origin) return false
+        verifiedDirectChild = true
+      } catch {
+        return false
       }
-    } catch {
-      // Proceed with top-frame visibility check when webNavigation is unavailable
     }
     const token = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
       byte.toString(16).padStart(2, '0'),
@@ -579,8 +582,10 @@ export class Filler {
           ? { frameId }
           : { frameId, documentId: entry.frame.documentId },
       )
-      const at = (said as { at?: unknown } | undefined)?.at
+      const reply = said as { at?: unknown; directChild?: unknown } | undefined
+      const at = reply?.at
       if (typeof at !== 'number') return false
+      if (!verifiedDirectChild && reply?.directChild !== true) return false
       const answer = await top({ kind: 'frameVisible', origin, token, at })
       return (answer as { ok?: unknown } | undefined)?.ok === true
     } catch {

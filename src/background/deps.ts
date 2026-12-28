@@ -18,6 +18,8 @@ export interface Deps {
   now: () => number
   /** Whether the runtime reports browser automation (default `isAutomatedBrowser`). */
   isAutomated?: () => boolean
+  /** Probes `navigator.webdriver` when the service worker lacks it (defaults to offscreen probe). */
+  probeAutomation?: () => Promise<boolean | null>
   /** Whether the screen is locked, where the browser has no `idle` API to say so (Safari). */
   screenLocked?: () => Promise<boolean>
 }

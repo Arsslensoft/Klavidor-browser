@@ -53,6 +53,8 @@ export interface ItemAccess {
   touch(): Promise<void>
   /** Something changed in the browser: sync follows shortly. */
   changed(): Promise<void>
+  /** True when the browser reports automation and the guard keeps the vault locked. */
+  checkAutomation?(reported?: boolean): Promise<boolean>
   /** Verifies the vault password when whole-vault or per-item re-prompt applies. */
   requireReprompt(options: {
     refs?: readonly ItemRef[]

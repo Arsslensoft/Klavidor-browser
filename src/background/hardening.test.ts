@@ -23,6 +23,7 @@ import type { PasskeyPrompt, PasskeyStart } from '../shared/passkeys'
 import type { BackupDetail, DuplicatesView } from '../shared/tools-api'
 import { isAutomatedBrowser } from '../shared/automation'
 import { automatedSessionKey, automationPrefsKey } from './automation'
+import { neverKey } from './vault'
 import { pinSessionKey } from './shell'
 import { content, harness, menuFrame, popup, report, useClock, type Harness } from './test/harness'
 import { assertion, creation } from './test/passkey-kit'
@@ -1569,6 +1570,90 @@ describe('audit hardening regressions (Critical / High / Medium)', () => {
     })
     h = await h.restart()
     expect(h.mock.session.has(pinSessionKey)).toBe(false)
+    expect((await h.core.state()).unlocked).toBe(false)
+  })
+
+  it('probes offscreen navigator.webdriver before restoring neverKey in MV3 service workers (KB-N02)', async () => {
+    // Seed a `neverKey` copy on disk (equivalent to an earlier unlocked session with "Never lock" enabled)
+    const blob = await h.core.exportSession()
+    const disk = h.core.disk
+    const mock = h.mock
+    mock.local.set(neverKey, { blob, key: 'test-never-key' })
+
+    // Case 1: offscreen probe reports automated === true -> stays locked and marks session automated
+    mock.session.clear()
+    mock.offscreenAutomated = true
+    const automatedBg = await harness({ disk, mock, unlocked: false })
+    expect((await automatedBg.core.state()).unlocked).toBe(false)
+    expect(mock.session.get(automatedSessionKey)).toBe(true)
+    expect(mock.local.has(neverKey)).toBe(true)
+
+    // Case 2: probe is inconclusive (null, e.g. offscreen unavailable) -> defers auto-unlock without deleting neverKey
+    mock.session.clear()
+    mock.offscreenAutomated = false
+    const deferredBg = await harness({
+      disk,
+      mock,
+      unlocked: false,
+      probeAutomation: async () => null,
+    })
+    expect((await deferredBg.core.state()).unlocked).toBe(false)
+    expect(mock.local.has(neverKey)).toBe(true)
+
+    // Case 3: offscreen probe confirms non-automated (false) -> neverKey auto-unlock succeeds
+    mock.session.clear()
+    mock.offscreenAutomated = false
+    const confirmedBg = await harness({ disk, mock, unlocked: false })
+    expect((await confirmedBg.core.state()).unlocked).toBe(true)
+  })
+
+  it('locks and refuses fill when contextTarget/focusTarget or transfer/preview report automated: true (KB-N02)', async () => {
+    // 1. Right-click contextTarget reporting automated: true refuses fill and locks vault
+    h.mock.tabs.set(7, { id: 7, url: orbit, active: true, windowId: 1 })
+    h.mock.tabReply = (sent) => {
+      const { kind } = sent.message as { kind: string }
+      return kind === 'contextTarget'
+        ? { fieldId: 'u', kind: 'username', automated: true }
+        : undefined
+    }
+    await h.bg.onMenuClicked(
+      {
+        menuItemId: 'kemlock-fill-login',
+        pageUrl: orbit,
+        frameId: 0,
+      } as chrome.contextMenus.OnClickData,
+      h.mock.tabs.get(7) as chrome.tabs.Tab,
+    )
+    expect(fills(h)).toHaveLength(0)
+    expect((await h.core.state()).unlocked).toBe(false)
+
+    // 2. transferExportInfo & openItemFile reporting automated: true lock vault and refuse with automatedBrowser
+    h.done()
+    h = await harness({ unlocked: true, isAutomated: () => false })
+    const transferTab = {
+      id: 'kemlockid',
+      url: 'chrome-extension://kemlockid/src/transfer/index.html',
+      origin: 'chrome-extension://kemlockid',
+    }
+    expect(await h.send({ kind: 'transferExportInfo', automated: true }, transferTab)).toEqual({
+      ok: false,
+      error: 'automatedBrowser',
+    })
+    expect((await h.core.state()).unlocked).toBe(false)
+
+    h.done()
+    h = await harness({ unlocked: true, isAutomated: () => false })
+    const previewTab = {
+      id: 'kemlockid',
+      url: 'chrome-extension://kemlockid/src/preview/index.html',
+      origin: 'chrome-extension://kemlockid',
+    }
+    expect(
+      await h.send(
+        { kind: 'openItemFile', ref: { kind: 'file', id: 'f1' }, automated: true },
+        previewTab,
+      ),
+    ).toEqual({ ok: false, error: 'automatedBrowser' })
     expect((await h.core.state()).unlocked).toBe(false)
   })
 })

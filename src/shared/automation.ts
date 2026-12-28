@@ -14,3 +14,14 @@ export function isAutomatedBrowser(nav?: AutomationNavigator): boolean {
   const target = nav ?? (typeof navigator === 'undefined' ? undefined : navigator)
   return target?.webdriver === true
 }
+
+/**
+ * True when the current context can authoritatively report `navigator.webdriver` (a DOM Window context
+ * where `webdriver` is a boolean). Chromium/Edge MV3 service workers have `typeof window === 'undefined'`
+ * and omit `navigator.webdriver` on `WorkerNavigator`, so this returns `false` there.
+ */
+export function hasWebdriverSignal(nav?: AutomationNavigator): boolean {
+  if (nav === undefined && typeof window === 'undefined') return false
+  const target = nav ?? (typeof navigator === 'undefined' ? undefined : navigator)
+  return typeof target?.webdriver === 'boolean'
+}

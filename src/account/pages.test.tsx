@@ -20,6 +20,7 @@ import { lockChannel, type LockChannel } from '../shared/vault-lock-testing'
 import { flushFrames, frameStubs, makeGetMessage } from '../setup/testkit'
 import { App } from './App'
 import { account, AccountError } from './send'
+import { withReprompt } from '../popup/reprompt'
 
 vi.mock('./send', async (original) => ({
   ...(await original<typeof SendModule>()),
@@ -1571,5 +1572,34 @@ describe('replacing the vault key', () => {
       password: fakePassword,
       page: expect.any(String),
     })
+  })
+
+  it('mounts RepromptHost so whole-vault password re-prompt dialogs work on the account page (KB-N01)', async () => {
+    await open('approvals')
+    const submitted: string[] = []
+    let calls = 0
+    const pending = withReprompt(async (pw) => {
+      calls += 1
+      if (pw === undefined) throw new Error('repromptRequired')
+      submitted.push(pw)
+      return 'verified'
+    }, 'setting')
+    await settle()
+    const overlay = container.querySelector('.reprompt-overlay')
+    expect(overlay).not.toBeNull()
+    const input = overlay!.querySelector<HTMLInputElement>('input[type="password"]')!
+    await act(() => {
+      input.value = 'correct horse'
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(() => {
+      overlay!
+        .querySelector('form')!
+        .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+    await settle()
+    expect(await pending).toBe('verified')
+    expect(calls).toBe(2)
+    expect(submitted).toEqual(['correct horse'])
   })
 })

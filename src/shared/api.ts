@@ -1347,7 +1347,7 @@ export interface CoreApi
   /** Drops an opened file. */
   transferCancel(token: string): Promise<void>
   /** What an export of the open vault could hold. */
-  transferExportInfo(): Promise<ExportInfo>
+  transferExportInfo(args?: { automated?: boolean }): Promise<ExportInfo>
   /** An export file, after the vault's own password. */
   transferExport(request: ExportRequest): Promise<ExportedFile>
   /** The vault's codes as QR codes, after the vault's own password. */
@@ -1618,7 +1618,12 @@ export interface PageApi
     password?: string
   }): Promise<NoteFull>
   /** Opens a File item's file or a note's attachment, to be read with `readOpened`. Popup and files tab. */
-  openItemFile(args: { ref: ItemRef; attachmentId?: string; password?: string }): Promise<Opened>
+  openItemFile(args: {
+    ref: ItemRef
+    attachmentId?: string
+    password?: string
+    automated?: boolean
+  }): Promise<Opened>
   readOpened(args: { handle: string; index: number }): Promise<string>
   closeOpened(args: { handle: string }): Promise<void>
   // Added by item format (end)
@@ -1675,7 +1680,11 @@ export interface PageApi
   }): Promise<SignInStep>
   // End of added by sign-in
   // Added by account: the account's own calls, one message with the op inside (src/shared/account.ts).
-  account(args: { request: AccountRequest }): Promise<AccountResult>
+  account(args: {
+    request: AccountRequest
+    repromptPassword?: string
+    automated?: boolean
+  }): Promise<AccountResult>
   // End of added by account
 
   settings(): Promise<Settings>
@@ -1775,6 +1784,7 @@ export interface PageApi
     token: string
     action: PasskeyAction
     passkeyId?: string
+    tracked?: boolean
   }): Promise<void>
   /** A passkey picked in a field's menu, for the page's conditional request in that frame. */
   passkeyChoose(args: {
@@ -1783,6 +1793,7 @@ export interface PageApi
     fieldId: string
     passkeyId: string
     token: string
+    tracked?: boolean
   }): Promise<void>
   // Added by passkeys (end)
   // Added by transfer (begin): what the transfer tab asks (no other page may).
@@ -1801,7 +1812,7 @@ export interface PageApi
   transferPlan(args: { token: string; options: TransferOptions }): Promise<TransferPlan>
   transferApply(args: { token: string; options: TransferOptions }): Promise<TransferResult>
   transferCancel(args: { token: string }): Promise<void>
-  transferExportInfo(): Promise<ExportInfo>
+  transferExportInfo(args?: { automated?: boolean }): Promise<ExportInfo>
   transferExport(args: ExportRequest): Promise<ExportedFile>
   transferExportQr(args: QrExportRequest): Promise<QrExport>
   // End of added by transfer

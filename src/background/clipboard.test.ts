@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clipboardAlarm, ClipboardManager, offscreenBackend } from './clipboard'
 import { installChromeMock, type ChromeMock } from './test/chrome-mock'
-import { MemoryClipboard, start, until, useClock } from './test/harness'
+import { harness, MemoryClipboard, popup, start, until, useClock } from './test/harness'
 
 let mock: ChromeMock
 beforeEach(() => {
@@ -38,10 +38,45 @@ describe('ClipboardManager', () => {
     expect(backend.writes).toEqual(['482913'])
   })
 
-  it('keeps no copy of the value, only a digest, in session storage', async () => {
+  it('keeps no copy of the value and keys its digest with HMAC-SHA256 rather than unsalted SHA-256 (KB-M01)', async () => {
     const manager = new ClipboardManager(new MemoryClipboard())
     await manager.copy('secret-value', 10)
-    expect(JSON.stringify([...mock.session.entries()])).not.toContain('secret-value')
+    const raw = JSON.stringify([...mock.session.entries()])
+    expect(raw).not.toContain('secret-value')
+    const unsalted = Array.from(
+      new Uint8Array(
+        await crypto.subtle.digest('SHA-256', new TextEncoder().encode('secret-value')),
+      ),
+      (b) => b.toString(16).padStart(2, '0'),
+    ).join('')
+    expect(raw).not.toContain(unsalted)
+    const stored = mock.session.get('kemlock_clipboard') as { digest?: string }
+    expect(stored.digest).toMatch(/^[0-9a-f]{64}$/)
+    expect(stored.digest).not.toBe(unsalted)
+  })
+
+  it('keeps clipboard state strictly in memory when sessionTrusted is false (Safari, KB-M01)', async () => {
+    const backend = new MemoryClipboard()
+    const manager = new ClipboardManager(backend)
+    await manager.setSessionTrusted(false)
+    await manager.copy('safari-secret', 10)
+    expect(mock.session.has('kemlock_clipboard')).toBe(false)
+    expect(mock.session.has('kemlock_clipboard_key')).toBe(false)
+    expect(backend.text).toBe('safari-secret')
+    await manager.clearNow()
+    expect(backend.text).toBe('')
+  })
+
+  it('clears the clipboard before wiping alarms and session storage on vault removal (KB-M01)', async () => {
+    const h = await harness({ mock, unlocked: true })
+    const login = (await h.ok<{ id: string }[]>({ kind: 'logins' }))[0]!
+    await h.ok({ kind: 'copy', what: 'password', id: login.id }, popup)
+    expect(h.clipboard.text).not.toBe('')
+    await h.ok({ kind: 'removeVault' }, popup)
+    expect(h.clipboard.text).toBe('')
+    expect(mock.session.size).toBe(0)
+    expect(mock.alarms.size).toBe(0)
+    h.done()
   })
 
   it('clears from the alarm when the worker was stopped meanwhile', async () => {
@@ -97,6 +132,28 @@ describe('ClipboardManager', () => {
     await vi.advanceTimersByTimeAsync(60_000)
     await until(() => !mock.session.has('kemlock_clipboard'))
     expect(permanent.text).toBe('x')
+  })
+
+  it('rotates and re-persists the clipboard HMAC key after clearNow and session.clear across worker restart', async () => {
+    const backend = new MemoryClipboard()
+    const manager = new ClipboardManager(backend)
+    await manager.copy('first-vault-secret', 10)
+    expect(mock.session.has('kemlock_clipboard_key')).toBe(true)
+
+    // Simulate vault removal: clearNow() followed by chrome.storage.session.clear()
+    await manager.clearNow()
+    mock.session.clear()
+    expect(backend.text).toBe('')
+
+    // Second vault copies a secret in the same worker lifetime
+    await manager.copy('second-vault-secret', 10)
+    expect(mock.session.has('kemlock_clipboard_key')).toBe(true)
+
+    // Simulate MV3 service-worker restart (fresh ClipboardManager sharing session storage, no old timer)
+    vi.clearAllTimers()
+    vi.setSystemTime(start + 11_000)
+    await new ClipboardManager(backend).alarm(clipboardAlarm)
+    expect(backend.text).toBe('')
   })
 })
 

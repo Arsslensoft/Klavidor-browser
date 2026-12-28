@@ -45,6 +45,7 @@ async function load(
         ask('openItemFile', {
           ...argsOf(target),
           ...(password === undefined ? {} : { password }),
+          ...(isAutomatedBrowser() ? { automated: true } : {}),
         }),
       'show',
     )
@@ -154,8 +155,23 @@ export function PreviewTab() {
   }, [])
 
   useEffect(() => {
-    if (target === null) setShown({ phase: 'bad' })
-    else void run(target)
+    if (target === null) {
+      if (isAutomatedBrowser()) {
+        void ask('pageState', { automated: true })
+          .then((state) =>
+            setShown(
+              !state.unlocked && state.automatedBrowser === true
+                ? { phase: 'automated' }
+                : { phase: 'bad' },
+            ),
+          )
+          .catch(() => setShown({ phase: 'bad' }))
+      } else {
+        setShown({ phase: 'bad' })
+      }
+    } else {
+      void run(target)
+    }
   }, [target, run])
 
   const name =

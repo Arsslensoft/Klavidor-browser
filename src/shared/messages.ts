@@ -137,6 +137,7 @@ export interface ContextTarget {
   rules?: string
   part?: FormPart
   group?: string
+  automated?: boolean
 }
 
 export const fieldKinds: readonly FieldKind[] = [
@@ -745,7 +746,12 @@ const pageSpecs: PageSpecs = {
   releaseStaged: { handle: req(itemFileHandle) },
   addAttachments: { noteId: req(id), files: req(list(stagedFile, 100)), password: opt(password) },
   removeAttachment: { noteId: req(id), attachmentId: req(id), password: opt(password) },
-  openItemFile: { ref: req(itemRef), attachmentId: opt(id), password: opt(password) },
+  openItemFile: {
+    ref: req(itemRef),
+    attachmentId: opt(id),
+    password: opt(password),
+    automated: opt(bool),
+  },
   // A file is at most 50 MiB: 50 pieces
   readOpened: { handle: req(itemFileHandle), index: req(int(0, 100)) },
   closeOpened: { handle: req(itemFileHandle) },
@@ -902,6 +908,7 @@ const pageSpecs: PageSpecs = {
     token: req(text(64, 1)),
     action: req(oneOf('save', 'use', 'other', 'cancel', 'never', 'dismiss')),
     passkeyId: opt(id),
+    tracked: opt(bool),
   },
   passkeyChoose: {
     tabId: req(browserId),
@@ -909,6 +916,7 @@ const pageSpecs: PageSpecs = {
     fieldId: req(fieldId),
     passkeyId: req(id),
     token: req(menuToken),
+    tracked: opt(bool),
   },
   // Added by transfer (begin)
   transferUnlock: { password: req(password), automated: opt(bool) },
@@ -927,7 +935,7 @@ const pageSpecs: PageSpecs = {
   transferPlan: { token: req(transferToken), options: req(transferOptions) },
   transferApply: { token: req(transferToken), options: req(transferOptions) },
   transferCancel: { token: req(transferToken) },
-  transferExportInfo: {},
+  transferExportInfo: { automated: opt(bool) },
   transferExport: {
     format: req(oneOf('encrypted', 'plain', 'csv', 'links', 'bitwarden', 'cxf')),
     password: req(password),
@@ -942,7 +950,11 @@ const pageSpecs: PageSpecs = {
   },
   // End of added by transfer
   // The account's own calls: each op's own fields are checked by src/shared/account.ts
-  account: { request: req((value) => parseAccountRequest(value) ?? bad) },
+  account: {
+    request: req((value) => parseAccountRequest(value) ?? bad),
+    repromptPassword: opt(password),
+    automated: opt(bool),
+  },
 }
 
 const maxGroupLength = 32
@@ -1094,6 +1106,7 @@ export function parseContextTarget(raw: unknown): ContextTarget | null {
     rules: opt(text(maxRulesLength)),
     part: opt(formPart),
     group: opt(text(maxGroupLength, 1)),
+    automated: opt(bool),
   })
   if (target === bad || (target.boxes !== undefined && target.kind !== 'code')) return null
   if (!partFits(target)) return null

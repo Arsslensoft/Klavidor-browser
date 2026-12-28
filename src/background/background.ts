@@ -28,7 +28,7 @@ import {
   type ContextTarget,
   type ToContent,
 } from '../shared/messages'
-import { isAutomatedBrowser } from '../shared/automation'
+import { hasWebdriverSignal, isAutomatedBrowser } from '../shared/automation'
 import {
   chromeAutoLockHost,
   defaultAutoLockSettings,
@@ -36,7 +36,12 @@ import {
   idleAlarm,
   beatAlarm,
 } from './autolock'
-import { AutomationState, mirrorAutomationPrefs, readAutomationPrefs } from './automation'
+import {
+  AutomationState,
+  mirrorAutomationPrefs,
+  probeOffscreenAutomation,
+  readAutomationPrefs,
+} from './automation'
 import { AccountManager } from './account'
 import { LiveManager } from './live'
 import { offerForCard, pendingCardOf, saveCard } from './cards'
@@ -186,7 +191,9 @@ export class Background {
   constructor(private readonly d: Deps) {
     this.automation = new AutomationState(d.isAutomated ?? isAutomatedBrowser)
     d.vault.shouldStayLocked = () => this.shouldStayLocked()
+    d.vault.canAutoRestore = () => this.canAutoRestore()
     d.vault.onAutomationLock = () => dropPin().catch(() => undefined)
+    d.vault.beforeRemove = () => d.clipboard.clearNow().catch(() => undefined)
     this.filler = new Filler(d)
     // Locking clears clipboard immediately if it still holds a Klavidor secret, drops backup/image caches, and ends pending passkey prompts
     d.vault.afterLock = async () => {
@@ -205,8 +212,15 @@ export class Background {
       changed: () => this.changed(),
       checkAutomation: (reported) => this.checkAutomation(reported),
     })
-    d.vault.onSessionTrusted = (trusted) => this.passkeys.requests.setSessionTrusted(trusted)
-    this.account = new AccountManager(d, () => this.checkAutomation())
+    d.vault.onSessionTrusted = async (trusted) => {
+      await this.passkeys.requests.setSessionTrusted(trusted)
+      await d.clipboard.setSessionTrusted(trusted)
+    }
+    this.account = new AccountManager(
+      d,
+      (reported) => this.checkAutomation(reported),
+      (options) => this.requireReprompt(options),
+    )
     this.web = new WebIntegrity({
       verify: (input) => d.core.verifyWebManifest(input),
       // A page of the extension, which the server has no hand in, beside the tab that shows its web vault
@@ -257,6 +271,28 @@ export class Background {
       if (settings !== undefined) return settings.lockInAutomatedBrowsers !== false
     }
     return (await readAutomationPrefs()).lockInAutomatedBrowsers
+  }
+
+  /**
+   * Confirms whether `neverKey` auto-unlock is allowed on startup. In Chromium/Edge MV3 service
+   * workers `WorkerNavigator` omits `navigator.webdriver`, so when `lockInAutomatedBrowsers` is
+   * enabled we probe via the offscreen document (which has a real DOM Window) and defer auto-unlock
+   * unless confirmed non-automated.
+   */
+  private async canAutoRestore(): Promise<boolean> {
+    if (await this.shouldStayLocked()) {
+      await dropPin().catch(() => undefined)
+      return false
+    }
+    if (!(await readAutomationPrefs()).lockInAutomatedBrowsers) return true
+    if (this.d.isAutomated !== undefined || hasWebdriverSignal()) return true
+    const probed = await (this.d.probeAutomation ?? probeOffscreenAutomation)()
+    if (probed === true) {
+      await this.automation.detected(true)
+      await dropPin().catch(() => undefined)
+      return false
+    }
+    return probed === false
   }
 
   /**
@@ -789,6 +825,7 @@ export class Background {
           needOpen: () => this.needOpen(),
           touch: () => this.touch(),
           changed: () => this.changed(),
+          checkAutomation: (reported) => this.checkAutomation(reported),
           requireReprompt: (options) => this.requireReprompt(options),
         },
         this.fileHandles,
@@ -833,9 +870,16 @@ export class Background {
         // A pick is the person using Klavidor, whatever opened the list
         await this.touch()
         // Without IntersectionObserver v2 (Firefox, Safari) nothing can tell that the page drew nothing over the menu, so a
-        // confirmation made there counts for nothing: it fills only what the site is offered, and never a card or an identity
+        // confirmation made there counts for nothing: it fills only what the site is offered, and never a card or an identity.
+        // Safari additionally lacks closed-shadow-root inspection, so untracked in-page menu clicks cannot release existing logins or codes either.
         const unchecked = fromMenu && message.tracked !== true
         if (unchecked && (message.cardId !== undefined || message.identityId !== undefined))
+          throw new BackgroundError('elsewhere')
+        if (
+          unchecked &&
+          !this.d.vault.sessionTrusted &&
+          (message.loginId !== undefined || message.codeId !== undefined)
+        )
           throw new BackgroundError('elsewhere')
         const refs = fillRefsOf(message)
         if (refs.length > 0)
@@ -1156,7 +1200,8 @@ export class Background {
         await this.d.sync.showIcon()
         return unsent
       },
-      account: ({ request }, sender) => this.account.handle(request, sender),
+      account: ({ request, repromptPassword, automated }, sender) =>
+        this.account.handle(request, sender, { repromptPassword, automated }),
 
       settings: async (_message, sender) => {
         this.check(sender, pages)
@@ -1374,16 +1419,16 @@ export class Background {
         this.authorizeTab(sender, tabId)
         return this.passkeys.prompt(tabId, token)
       },
-      passkeyAnswer: async ({ tabId, token, action, passkeyId }, sender) => {
+      passkeyAnswer: async ({ tabId, token, action, passkeyId, tracked }, sender) => {
         this.check(sender, menuOnly)
         this.authorizeTab(sender, tabId)
-        await this.passkeys.answer(tabId, token, action, passkeyId)
+        await this.passkeys.answer(tabId, token, action, passkeyId, tracked)
       },
-      passkeyChoose: async ({ tabId, frameId, fieldId, passkeyId, token }, sender) => {
+      passkeyChoose: async ({ tabId, frameId, fieldId, passkeyId, token, tracked }, sender) => {
         this.check(sender, menuOnly)
         await this.authorizeMenu(sender, tabId, frameId, fieldId, token)
         const documentId = (await tabs.get(tabId)).frames[frameId]?.documentId
-        await this.passkeys.choose(tabId, frameId, documentId, passkeyId)
+        await this.passkeys.choose(tabId, frameId, documentId, passkeyId, tracked)
         await this.revokeMenu(tabId, token)
       },
       // Added by transfer: the transfer tab's import and export (transfer.ts)
@@ -2215,13 +2260,16 @@ export class Background {
           frameId,
         }),
       )
+    let target: ContextTarget | null
     try {
-      return await ask()
+      target = await ask()
     } catch {
       // No script in the frame yet: the click gave the tab to activeTab, so it goes in now
       await injectContentScript(tabId, [frameId])
-      return ask()
+      target = await ask()
     }
+    if (target?.automated === true) await this.automation.reportTab(tabId, true)
+    return target
   }
 
   /**
@@ -2279,6 +2327,7 @@ export class Background {
     if (await this.checkAutomation()) return
     const target = await this.askTarget(tabId, frameId)
     if (target === null) return
+    if (await this.checkAutomation(target.automated)) return
     await this.applyTarget(action, tabId, frameId, url, target)
   }
 
@@ -2290,6 +2339,7 @@ export class Background {
     url: string | undefined,
     target: ContextTarget,
   ): Promise<void> {
+    if (await this.checkAutomation(target.automated)) return
     const { core, tabs } = this.d
     const address = url === undefined ? null : frameAddress({ url, origin: null })
     // The frame knows this field now, so a fill may name it
@@ -2434,6 +2484,7 @@ export class Background {
         focused.target,
       )
     // No field in focus: the page's own form, when the vault has one item for the site; else the person chooses in the popup
+    if (await this.checkAutomation()) return
     const match = await siteMatch(core, tab.url ?? null)
     const ids = action === 'login' ? match.logins : match.codes
     if (ids.length === 1) {
@@ -2482,6 +2533,8 @@ export interface BackgroundOptions {
   clipboard?: ClipboardBackend
   /** Whether the runtime reports browser automation (default `isAutomatedBrowser`). */
   isAutomated?: () => boolean
+  /** Probes `navigator.webdriver` when the service worker lacks it (defaults to offscreen probe). */
+  probeAutomation?: () => Promise<boolean | null>
   /** Whether the screen is locked, from a browser with no `idle` API to hear it from (Safari). */
   screenLocked?: () => Promise<boolean>
 }
@@ -2531,6 +2584,7 @@ export async function createBackground(
     vault,
     now,
     ...(options.isAutomated === undefined ? {} : { isAutomated: options.isAutomated }),
+    ...(options.probeAutomation === undefined ? {} : { probeAutomation: options.probeAutomation }),
     ...(options.screenLocked === undefined ? {} : { screenLocked: options.screenLocked }),
   })
   await bg.init()

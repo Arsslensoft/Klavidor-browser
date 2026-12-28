@@ -7,6 +7,7 @@ import { act } from 'preact/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import { ask } from './send'
+import { lockChannel, type LockChannel } from '../shared/vault-lock-testing'
 import { flushFrames, frameStubs, makeGetMessage } from './testkit'
 
 vi.mock('./send', () => ({ ask: vi.fn() }))
@@ -28,6 +29,7 @@ let handlers: Record<string, Handler>
 let container: HTMLElement
 let request: ReturnType<typeof vi.fn>
 let createTab: ReturnType<typeof vi.fn>
+let channel: LockChannel
 
 const existing = { exists: true, unlocked: true, wrongPasswords: 0 }
 
@@ -62,11 +64,13 @@ beforeEach(() => {
   }) as never)
   request = vi.fn(() => Promise.resolve(true))
   createTab = vi.fn()
+  channel = lockChannel('kemlockid')
   vi.stubGlobal('chrome', {
     i18n: { getMessage: makeGetMessage(messages), getUILanguage: () => 'en' },
     permissions: { request },
     tabs: { create: createTab },
     action: { openPopup: vi.fn(() => Promise.resolve()) },
+    runtime: channel.runtime,
     // The browser's sign-in window, which SSO and a passkey go through (Safari has none: see the Safari test below)
     identity: {
       launchWebAuthFlow: vi.fn(),
@@ -620,7 +624,10 @@ describe('Klavidor Server, by SSO or a passkey', () => {
   it('offers replacing the vault key when an old copy of it opened the vault', async () => {
     vi.stubGlobal('chrome', {
       ...(globalThis as { chrome: object }).chrome,
-      runtime: { getURL: (path: string) => `chrome-extension://klavidor/${path}` },
+      runtime: {
+        ...channel.runtime,
+        getURL: (path: string) => `chrome-extension://klavidor/${path}`,
+      },
     })
     await toKemlockForm()
     handlers.signInKemlock = () => ({
@@ -944,5 +951,30 @@ describe('a sign-in the background forgot', () => {
     handlers.answerStep = forgotten
     await click('Not now')
     expect(heading()).toBe('Where does your phone sync?')
+  })
+})
+
+describe('vault lock during setup (KB-N03)', () => {
+  it('immediately unmounts the Emergency Sheet and shows unlock when the vault locks', async () => {
+    await open()
+    await toForm('Klavidor Server', 'https://km.example')
+    handlers.signInKemlock = () => ({
+      step: 'secretKeySheet',
+      server: 'https://km.example',
+      email: 'me@km.example',
+      secretKey: 'KL2-PLAIN-SECRET-SHEET',
+      qr: { size: 1, modules: '1' },
+    })
+    await type('Email', 'me@km.example')
+    await type('Master password', 'pw')
+    await click('Sign in')
+    expect(text()).toContain('KL2-PLAIN-SECRET-SHEET')
+
+    await act(() => {
+      channel.lock()
+    })
+    await flushFrames()
+    expect(text()).not.toContain('KL2-PLAIN-SECRET-SHEET')
+    expect(heading()).toBe("Unlock this browser's vault")
   })
 })

@@ -93,7 +93,12 @@ export function toolsPageSpecs(p: Primitives): ToolsPageSpecs {
     setNoBackupCodes: { codeId: req(id), none: req(bool) },
 
     duplicates: {},
-    duplicateReview: { key: req(text(200_000, 1)), keptId: opt(id), picks: opt(picks) },
+    duplicateReview: {
+      key: req(text(200_000, 1)),
+      keptId: opt(id),
+      picks: opt(picks),
+      password: opt(text(4096)),
+    },
     duplicateMerge: {
       key: req(text(200_000, 1)),
       keptId: req(id),

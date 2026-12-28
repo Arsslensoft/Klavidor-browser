@@ -91,7 +91,13 @@ export function App() {
 
   const load = useCallback(async () => {
     try {
-      setGate({ name: 'ready', info: await ask('transferExportInfo') })
+      setGate({
+        name: 'ready',
+        info: await ask(
+          'transferExportInfo',
+          isAutomatedBrowser() ? { automated: true } : undefined,
+        ),
+      })
     } catch (failure) {
       const code = failure instanceof AskError ? failure.code : 'failed'
       if (code === 'automatedBrowser') setGate({ name: 'automated' })

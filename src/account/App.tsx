@@ -6,6 +6,7 @@ import { Wordmark } from '../shared/brand/brand'
 import { Button, Notice, Tabs } from '../shared/ui/components'
 import { t } from '../shared/ui/i18n'
 import { useVaultLock } from '../shared/vault-lock'
+import { RepromptHost } from '../popup/reprompt'
 import { ApprovalsPanel } from './approvals'
 import { DevicesPanel } from './devices'
 import { EmergencyPanel } from './emergency'
@@ -191,6 +192,7 @@ export function App() {
           </>
         )}
       </main>
+      <RepromptHost />
     </div>
   )
 }

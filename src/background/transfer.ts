@@ -97,8 +97,11 @@ export function transferHandlers(host: TransferHost): TransferImpl {
       // A locked vault has dropped the file already
       if ((await core.state()).unlocked) await core.transferCancel(token)
     },
-    transferExportInfo: async (_message, sender) => {
-      await use(sender)
+    transferExportInfo: async ({ automated }, sender) => {
+      check(sender)
+      if (await host.checkAutomation(automated)) throw new BackgroundError('automatedBrowser')
+      await host.needOpen()
+      await host.touch()
       return core.transferExportInfo()
     },
     transferExport: async (request, sender) => {

@@ -399,3 +399,88 @@ describe('the page address', () => {
     expect(start).toBeGreaterThan(0)
   })
 })
+
+describe('whole-vault passwordReprompt enforcement (KB-N01)', () => {
+  it('refuses sensitive account ops without valid repromptPassword and accepts them with it', async () => {
+    await h.ok({ kind: 'saveSettings', settings: { passwordReprompt: true } })
+    const sensitive: AccountRequest[] = [
+      { op: 'approve', id: 'request-1', words: fakePhrase },
+      { op: 'emergencyInvite', email: 'ally@example.com', kind: 'view', waitDays: 7 },
+      { op: 'emergencyConfirm', id: 'g1', fingerprint: '00000' },
+      { op: 'emergencyStep', id: 'g1', step: 'approve' },
+      { op: 'kitMake' },
+      { op: 'kitKeep', piece: 'BMCKIT1-AAA' },
+      { op: 'kitRemove', proof: '123456' },
+      { op: 'recoveryCode' },
+      { op: 'totpBegin' },
+      { op: 'totpConfirm', code: '123456' },
+      { op: 'totpOff', password: 'server-password' },
+      { op: 'emailConfirm', address: 'a@b.c', code: '123456' },
+      { op: 'emailOff', proof: '123456' },
+      { op: 'securityKeyAdd', name: 'Key' },
+      { op: 'securityKeyRemove', slot: 1, password: 'server-password' },
+      { op: 'passkeyAdd', name: 'Key' },
+      { op: 'passkeyRemove', id: 'p1' },
+      { op: 'vaultKeyStart', password: 'server-password' },
+      { op: 'vaultKeyResume', password: 'server-password' },
+      { op: 'vaultKeySpaces', password: 'server-password' },
+      { op: 'secretKeyStart' },
+      { op: 'secretKeyAdd', lastGroup: 'ABCDE' },
+      { op: 'secretKeyUse' },
+      { op: 'deviceRequests', allow: false },
+      { op: 'changePassword', current: 'server-password', next: 'new-server-password' },
+      { op: 'emailChange', newEmail: 'new@example.com', password: 'server-password' },
+      { op: 'deleteAccount', typed: 'sam@example.com', password: 'server-password' },
+    ]
+    for (const request of sensitive) {
+      expect(
+        await h.send({ kind: 'account', request }, accountPage),
+        `${request.op} missing`,
+      ).toEqual({
+        ok: false,
+        error: 'repromptRequired',
+      })
+      expect(
+        await h.send({ kind: 'account', request, repromptPassword: 'wrong password' }, accountPage),
+        `${request.op} wrong`,
+      ).toEqual({
+        ok: false,
+        error: 'wrongPassword',
+      })
+    }
+    expect(h.core.accounts.asked).toEqual([])
+
+    // Non-sensitive reads / polls still succeed without re-prompt
+    await ask({ op: 'approvals' })
+    await ask({ op: 'devices' })
+    await ask({ op: 'profile' })
+    await ask({ op: 'vaultKeyState' })
+
+    // Supplying the valid vault repromptPassword succeeds without colliding with server `password`
+    const invited = await h.ok<{ granteeEmail: string }>(
+      {
+        kind: 'account',
+        request: { op: 'emergencyInvite', email: 'ally@example.com', kind: 'view', waitDays: 7 },
+        repromptPassword: 'correct horse',
+      },
+      accountPage,
+    )
+    expect(invited.granteeEmail).toBe('ally@example.com')
+    const kit = await h.ok<{ pieces: string[] }>(
+      {
+        kind: 'account',
+        request: { op: 'kitMake' },
+        repromptPassword: 'correct horse',
+      },
+      accountPage,
+    )
+    expect(kit.pieces.length).toBeGreaterThan(0)
+  })
+
+  it('locks and refuses account calls when automated: true is reported (KB-N02)', async () => {
+    expect(
+      await h.send({ kind: 'account', request: { op: 'approvals' }, automated: true }, accountPage),
+    ).toEqual({ ok: false, error: 'automatedBrowser' })
+    expect((await h.core.state()).unlocked).toBe(false)
+  })
+})

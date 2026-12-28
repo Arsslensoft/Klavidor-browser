@@ -3,6 +3,7 @@
 import '../shared/fonts.css'
 import '../shared/tokens.css'
 import '../shared/ui/ui.css'
+import '../popup/fill.css'
 import './account.css'
 import { render } from 'preact'
 import { ToastProvider } from '../shared/ui/components'
