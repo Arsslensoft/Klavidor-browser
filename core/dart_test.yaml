@@ -1,0 +1,2 @@
+# Some tests stretch real keys several times, which a busy runner may need more than the usual 30 s for
+timeout: 2m
