@@ -68,6 +68,8 @@ export interface LaunchOptions {
   siteAccess: string[]
   headless: boolean
   slowMo: number
+  /** Leaves `navigator.webdriver` true, as the driver sets it, for the spec of the guard that refuses such a browser. */
+  automated?: boolean
 }
 
 /** A running browser with the extension in it. */
@@ -142,6 +144,8 @@ export class Kemlock {
         '--no-first-run',
         '--no-default-browser-check',
         '--disable-search-engine-choice-screen',
+        // Klavidor stays locked where navigator.webdriver is true, which a driven browser sets: the tests stand for a person's
+        ...(this.options.automated ? [] : ['--disable-blink-features=AutomationControlled']),
       ],
     })
     await this.context.grantPermissions(['clipboard-read', 'clipboard-write'])
@@ -511,7 +515,7 @@ export function menuItem(menu: Frame, name: string | RegExp) {
 export const GATE_MS = 700
 
 export const test = base.extend<
-  { kemlock: Kemlock; allSites: boolean; siteAccess: string[] },
+  { kemlock: Kemlock; allSites: boolean; siteAccess: string[]; automated: boolean },
   { site: SiteServer }
 >({
   site: [
@@ -526,11 +530,17 @@ export const test = base.extend<
   ],
   allSites: [true, { option: true }],
   siteAccess: [[], { option: true }],
-  kemlock: async ({ site, allSites, siteAccess, headless, launchOptions }, use, testInfo) => {
+  automated: [false, { option: true }],
+  kemlock: async (
+    { site, allSites, siteAccess, automated, headless, launchOptions },
+    use,
+    testInfo,
+  ) => {
     site.dav.reset()
     site.posts.length = 0
     const slowMo = launchOptions.slowMo ?? 0
-    const kemlock = await Kemlock.launch(site, { allSites, siteAccess, headless, slowMo }, testInfo)
+    const options = { allSites, siteAccess, automated, headless, slowMo }
+    const kemlock = await Kemlock.launch(site, options, testInfo)
     await use(kemlock)
     await kemlock.close()
   },
