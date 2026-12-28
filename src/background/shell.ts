@@ -11,6 +11,7 @@ import { pinMaxTries, type PinResult, type PinStatus } from '../shared/ui-api'
 import { sleepGap } from './autolock'
 import type { Deps } from './deps'
 import { BackgroundError } from './errors'
+import { itemHasReprompt } from './reprompt'
 import type { ExtensionPage, PageSender } from './senders'
 
 const popupOnly: readonly ExtensionPage[] = ['popup']
@@ -85,7 +86,14 @@ const isRecord = (value: unknown): value is PinRecord =>
   typeof (value as PinRecord).until === 'number' &&
   typeof (value as PinRecord).seen === 'number'
 
-type Kind = 'changePassword' | 'pinStatus' | 'pinSet' | 'pinRemove' | 'pinUnlock' | 'updatePasskey'
+type Kind =
+  | 'changePassword'
+  | 'pinStatus'
+  | 'pinSet'
+  | 'pinRemove'
+  | 'pinUnlock'
+  | 'updatePasskey'
+  | 'setReprompt'
 
 export type ShellHandlers = {
   [K in Kind]: (
@@ -102,6 +110,8 @@ export interface ShellContext {
   changed(): Promise<void>
   /** What opening the vault does besides the core's (the session, the idle time, the icon, the first sync). */
   opened(): Promise<void>
+  /** True when the browser reports automation and the guard keeps the vault locked. */
+  checkAutomation(reported?: boolean): Promise<boolean>
 }
 
 export function shellHandlers(d: Deps, context: ShellContext): ShellHandlers {
@@ -163,19 +173,20 @@ export function shellHandlers(d: Deps, context: ShellContext): ShellHandlers {
         return status()
       })
     },
-    pinUnlock: ({ pin }, sender): Promise<PinResult> => {
+    pinUnlock: async ({ pin, automated }, sender): Promise<PinResult> => {
       context.check(sender, popupOnly)
-      return serial(async (): Promise<PinResult> => {
+      if (await context.checkAutomation(automated)) throw new BackgroundError('automatedBrowser')
+      const outcome = await serial(async (): Promise<{ result: PinResult; opened?: boolean }> => {
         const state = await core.state()
         if (!state.exists) throw new BackgroundError('noVault')
-        if (state.unlocked) return { ok: true }
+        if (state.unlocked) return { result: { ok: true } }
         const record = await read()
         // No PIN, or it was wiped: the password is what is asked
-        if (record === undefined) return { ok: false, wiped: true }
+        if (record === undefined) return { result: { ok: false, wiped: true } }
         // A worker stopped in the middle of the last try leaves the count at the limit: there is no sixth
         if (record.tries >= pinMaxTries) {
           await removePin()
-          return { ok: false, wiped: true }
+          return { result: { ok: false, wiped: true } }
         }
         const tries = record.tries + 1
         // Written before the answer is checked, so a try can't be taken back by stopping the worker
@@ -187,15 +198,18 @@ export function shellHandlers(d: Deps, context: ShellContext): ShellHandlers {
           await chrome.storage.session.set({
             [pinSessionKey]: { ...record, tries: 0 } satisfies PinRecord,
           })
-          await context.opened()
-          return { ok: true }
+          return { result: { ok: true }, opened: true }
         }
         if (tries >= pinMaxTries || result.reason === 'stale') {
           await removePin()
-          return { ok: false, wiped: true }
+          return { result: { ok: false, wiped: true } }
         }
-        return { ok: false, left: pinMaxTries - tries }
+        return { result: { ok: false, left: pinMaxTries - tries } }
       })
+      // Re-check automation outside `serial` so `dropPin()` never deadlocks against the PIN queue
+      if (await context.checkAutomation()) throw new BackgroundError('automatedBrowser')
+      if (outcome.opened === true) await context.opened()
+      return outcome.result
     },
     updatePasskey: async ({ id, label, note }, sender) => {
       context.check(sender, popupOnly)
@@ -207,6 +221,16 @@ export function shellHandlers(d: Deps, context: ShellContext): ShellHandlers {
       })
       await context.changed()
       return view
+    },
+    setReprompt: async ({ ref, reprompt, password }, sender) => {
+      context.check(sender, popupOnly)
+      await context.needOpen()
+      await context.touch()
+      if (!reprompt && (await itemHasReprompt(core, ref))) {
+        if (password === undefined || password === '') throw new BackgroundError('repromptRequired')
+      }
+      await core.setItemReprompt(ref, reprompt, password)
+      await context.changed()
     },
   }
 }

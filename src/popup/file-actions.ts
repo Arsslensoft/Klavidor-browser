@@ -7,6 +7,7 @@ import { readFile, saveBlob } from '../sends/files'
 import { fileNameOnly } from '../sends/links'
 import { errorMessage, hasMessage, t } from '../shared/ui/i18n'
 import { hashOf, previewKind, type PreviewTarget } from '../preview/kind'
+import { repromptCancelled, withReprompt } from './reprompt'
 import { ask } from './send'
 import { useSyncStatus } from './sync-state'
 
@@ -90,10 +91,17 @@ export async function downloadItemFile(
 ): Promise<void> {
   const release = holdBackground()
   try {
-    const opened = await ask(
-      'openItemFile',
-      attachmentId === undefined ? { ref } : { ref, attachmentId },
+    const openedResult = await withReprompt(
+      (password) =>
+        ask('openItemFile', {
+          ref,
+          ...(attachmentId === undefined ? {} : { attachmentId }),
+          ...(password === undefined ? {} : { password }),
+        }),
+      'show',
     )
+    if (openedResult === repromptCancelled) return
+    const opened = openedResult
     try {
       const blob = await readFile((index) => ask('readOpened', { handle: opened.handle, index }))
       saveBlob(blob, fileNameOnly(opened.name === '' ? fallbackName : opened.name))

@@ -10,7 +10,13 @@ import 'package:kemlock_core/models/vault_file.dart';
 
 /// [note] as a `NoteView`: its title, never its text. [order] is its place in the vault's list. [fields] are its custom fields as
 /// `fieldViews` gives them (no hidden value) and [links] how many items it is linked to.
-Map<String, Object?> noteView(SecureNote note, {required int order, List<Map<String, Object?>> fields = const [], int links = 0}) => {
+Map<String, Object?> noteView(
+  SecureNote note, {
+  required int order,
+  List<Map<String, Object?>> fields = const [],
+  int links = 0,
+  bool reprompt = false,
+}) => {
   'id': note.id,
   'title': note.title,
   'tags': note.tags ?? const <String>[],
@@ -21,6 +27,7 @@ Map<String, Object?> noteView(SecureNote note, {required int order, List<Map<Str
   'fields': fields,
   'links': links,
   if (note.piv != null) 'keyNote': true,
+  if (reprompt) 'reprompt': true,
 };
 
 /// [file] as an `AttachmentView`: what it is called and how big, never its key. `onServer` says whether the server holds its bytes.
@@ -34,8 +41,14 @@ Map<String, Object?> attachmentView(NoteAttachment file) => {
 };
 
 /// [note] as a `NoteFull`: the text, and the files it holds (their keys never leave the core).
-Map<String, Object?> noteFull(SecureNote note, {required int order, List<Map<String, Object?>> fields = const [], int links = 0}) => {
-  ...noteView(note, order: order, fields: fields, links: links),
+Map<String, Object?> noteFull(
+  SecureNote note, {
+  required int order,
+  List<Map<String, Object?>> fields = const [],
+  int links = 0,
+  bool reprompt = false,
+}) => {
+  ...noteView(note, order: order, fields: fields, links: links, reprompt: reprompt),
   'text': note.text,
   'attachments': [for (final file in note.files) attachmentView(file)],
 };
@@ -47,6 +60,7 @@ Map<String, Object?> cardView(
   required DateTime now,
   List<Map<String, Object?>> fields = const [],
   int links = 0,
+  bool reprompt = false,
 }) => {
   'id': card.id,
   'name': card.name,
@@ -68,6 +82,7 @@ Map<String, Object?> cardView(
   'changedAt': card.changedAt,
   'fields': fields,
   'links': links,
+  if (reprompt) 'reprompt': true,
 };
 
 /// [card] as a `CardFull`: its view and the number, security code and PIN.
@@ -77,8 +92,9 @@ Map<String, Object?> cardFull(
   required DateTime now,
   List<Map<String, Object?>> fields = const [],
   int links = 0,
+  bool reprompt = false,
 }) => {
-  ...cardView(card, order: order, now: now, fields: fields, links: links),
+  ...cardView(card, order: order, now: now, fields: fields, links: links, reprompt: reprompt),
   'number': card.number ?? '',
   'code': card.code ?? '',
   'pin': card.pin ?? '',
@@ -111,6 +127,7 @@ Map<String, Object?> _identity(
   required bool withNumbers,
   required List<Map<String, Object?>> fields,
   required int links,
+  required bool reprompt,
 }) => {
   'id': identity.id,
   'name': identity.name,
@@ -133,6 +150,7 @@ Map<String, Object?> _identity(
   'changedAt': identity.changedAt,
   'fields': fields,
   'links': links,
+  if (reprompt) 'reprompt': true,
 };
 
 /// [identity] as an `IdentityView`: its details and address, its documents without their numbers.
@@ -142,7 +160,8 @@ Map<String, Object?> identityView(
   required DateTime now,
   List<Map<String, Object?>> fields = const [],
   int links = 0,
-}) => _identity(identity, order: order, now: now, withNumbers: false, fields: fields, links: links);
+  bool reprompt = false,
+}) => _identity(identity, order: order, now: now, withNumbers: false, fields: fields, links: links, reprompt: reprompt);
 
 /// [identity] as an `IdentityFull`: its view with the number of each document.
 Map<String, Object?> identityFull(
@@ -151,7 +170,8 @@ Map<String, Object?> identityFull(
   required DateTime now,
   List<Map<String, Object?>> fields = const [],
   int links = 0,
-}) => _identity(identity, order: order, now: now, withNumbers: true, fields: fields, links: links);
+  bool reprompt = false,
+}) => _identity(identity, order: order, now: now, withNumbers: true, fields: fields, links: links, reprompt: reprompt);
 
 /// [value] unless it is empty or blank, so the views never carry an empty string for a field that isn't set.
 String? _text(String? value) => value == null || value.trim().isEmpty ? null : value;

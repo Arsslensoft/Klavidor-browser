@@ -7,6 +7,7 @@ import { fillRefused, type FieldReport, type ToContent } from '../shared/message
 import { BackgroundError } from './errors'
 import { formValues } from './forms'
 import { rememberPick } from './picks'
+import { needsFillReprompt } from './reprompt'
 import { refuseHidden } from './spaces'
 import { checkFrames, pingFrame } from './liveness'
 import { injectContentScript } from './site-access'
@@ -90,9 +91,17 @@ export class Filler {
    * Fills. `confirmed` is the person's own pick after seeing the address (the menu's or the popup's confirmation), which may
    * fill an item the site doesn't match; otherwise the item must be one the frame's site offers, and a login or a code is not
    * put on an `http` page (`insecure`), as a card and an identity never are. `onLoad` is the fill on page load: it puts no
-   * hidden custom field on the page either.
+   * hidden custom field on the page either. `repromptVerified` says the background already verified the vault password when
+   * password re-prompt is required (defense-in-depth so no caller can fill a protected item without verification).
    */
-  async fill(args: FillArgs, confirmed: boolean, onLoad = false): Promise<void> {
+  async fill(
+    args: FillArgs,
+    confirmed: boolean,
+    onLoad = false,
+    repromptVerified = false,
+  ): Promise<void> {
+    if (!repromptVerified && (await needsFillReprompt(this.d.core, args)))
+      throw new BackgroundError('repromptRequired')
     if (args.newPassword !== undefined) await this.fillNewPassword(args, confirmed)
     else if (args.newUsername !== undefined) await this.fillNewUsername(args)
     else if (args.cardId !== undefined || args.identityId !== undefined)
@@ -538,23 +547,26 @@ export class Filler {
     const { frameId } = entry
     const origin = originOf(entry.frame.address)
     if (origin === null) return false
-    // When webNavigation is granted, verify the target frame is a direct child of the top frame
-    // (a nested frame-inside-a-frame cannot be verified by the top document alone)
-    try {
-      if (
-        typeof chrome.webNavigation?.getAllFrames === 'function' &&
-        (await chrome.permissions.contains({ permissions: ['webNavigation'] }))
-      ) {
+    // Verify the target frame is a direct child of the top frame (`parentFrameId === 0`), since a nested
+    // grandchild iframe cannot be verified by the top document alone. When `webNavigation` is granted, fail
+    // closed if the lookup fails or `parentFrameId !== 0`; otherwise require the target frame's own isolated
+    // content script to confirm `window.parent === window.top` (`directChild === true`).
+    let verifiedDirectChild = false
+    if (
+      typeof chrome.webNavigation?.getAllFrames === 'function' &&
+      (await chrome.permissions.contains({ permissions: ['webNavigation'] }).catch(() => false))
+    ) {
+      try {
         const frames = await chrome.webNavigation.getAllFrames({ tabId })
-        if (frames !== null && frames !== undefined) {
-          const found = frames.find((frame) => frame.frameId === frameId)
-          if (found === undefined || found.parentFrameId !== 0) return false
-          const liveOrigin = originOf(found.url)
-          if (liveOrigin !== null && liveOrigin !== origin) return false
-        }
+        if (frames === null || frames === undefined) return false
+        const found = frames.find((frame) => frame.frameId === frameId)
+        if (found === undefined || found.parentFrameId !== 0) return false
+        const liveOrigin = originOf(found.url)
+        if (liveOrigin !== null && liveOrigin !== origin) return false
+        verifiedDirectChild = true
+      } catch {
+        return false
       }
-    } catch {
-      // Proceed with top-frame visibility check when webNavigation is unavailable
     }
     const token = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
       byte.toString(16).padStart(2, '0'),
@@ -570,8 +582,10 @@ export class Filler {
           ? { frameId }
           : { frameId, documentId: entry.frame.documentId },
       )
-      const at = (said as { at?: unknown } | undefined)?.at
+      const reply = said as { at?: unknown; directChild?: unknown } | undefined
+      const at = reply?.at
       if (typeof at !== 'number') return false
+      if (!verifiedDirectChild && reply?.directChild !== true) return false
       const answer = await top({ kind: 'frameVisible', origin, token, at })
       return (answer as { ok?: unknown } | undefined)?.ok === true
     } catch {

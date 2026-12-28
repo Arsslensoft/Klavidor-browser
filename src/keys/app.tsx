@@ -2,11 +2,13 @@
 // the password is typed; this page has no lock screen of its own).
 import { useCallback, useEffect, useState } from 'preact/hooks'
 import type { VaultState } from '../shared/api'
+import { isAutomatedBrowser } from '../shared/automation'
 import { KemlockIcon } from '../shared/brand/brand'
 import { Button, Notice } from '../shared/ui/components'
 import { errorMessage, t } from '../shared/ui/i18n'
 import { KeysScreen } from '../popup/keys'
 import { routeFromHash } from '../popup/keys/route'
+import { RepromptHost } from '../popup/reprompt'
 import { ask, lockedEvent } from '../popup/send'
 import { useVaultLock } from '../shared/vault-lock'
 
@@ -16,7 +18,7 @@ export function KeysTab() {
 
   const refresh = useCallback(async () => {
     try {
-      setState(await ask('keysState'))
+      setState(await ask('keysState', isAutomatedBrowser() ? { automated: true } : undefined))
       setError(undefined)
     } catch (failure) {
       setError(errorMessage(failure))
@@ -29,7 +31,8 @@ export function KeysTab() {
       setState((previous) => (previous === undefined ? previous : { ...previous, unlocked: false }))
       void refresh()
     },
-    async () => (await ask('keysState')).unlocked,
+    async () =>
+      (await ask('keysState', isAutomatedBrowser() ? { automated: true } : undefined)).unlocked,
   )
 
   useEffect(() => {
@@ -55,8 +58,18 @@ export function KeysTab() {
     return (
       <main class="screen pad keys-locked">
         <KemlockIcon size={36} />
-        <h1>{t('keys_tabLockedTitle')}</h1>
-        <p class="muted">{state.exists ? t('keys_tabLocked') : t('keys_tabNoVault')}</p>
+        <h1>
+          {state.automatedBrowser === true
+            ? t('hardening_automatedTitle')
+            : t('keys_tabLockedTitle')}
+        </h1>
+        <p class="muted">
+          {state.automatedBrowser === true
+            ? t('hardening_automatedLocked')
+            : state.exists
+              ? t('keys_tabLocked')
+              : t('keys_tabNoVault')}
+        </p>
         <Button kind="primary" onClick={() => void refresh()}>
           {t('keys_tabTryAgain')}
         </Button>
@@ -64,5 +77,10 @@ export function KeysTab() {
     )
   }
 
-  return <KeysScreen start={routeFromHash(location.hash)} />
+  return (
+    <>
+      <KeysScreen start={routeFromHash(location.hash)} />
+      <RepromptHost />
+    </>
+  )
 }

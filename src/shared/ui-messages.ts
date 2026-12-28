@@ -7,13 +7,19 @@ import { passwordMinLength, pinMaxLength, pinMinLength } from './ui-api'
 export type UiPageSpecs = { [K in keyof UiPageApi]: Record<string, ToolsField> }
 
 export function uiPageSpecs(p: Primitives): UiPageSpecs {
-  const { text, id, req, opt } = p
+  const { text, id, bool, oneOf, obj, req, opt } = p
+  const repromptKind = oneOf('login', 'otp', 'backup-codes', 'note', 'card', 'identity')
   return {
     changePassword: { current: req(text(4096, 1)), next: req(text(4096, passwordMinLength)) },
     pinStatus: {},
     pinSet: { password: req(text(4096, 1)), pin: req(text(pinMaxLength, pinMinLength)) },
     pinRemove: {},
-    pinUnlock: { pin: req(text(pinMaxLength, 1)) },
+    pinUnlock: { pin: req(text(pinMaxLength, 1)), automated: opt(bool) },
     updatePasskey: { id: req(id), label: opt(text(200)), note: opt(text(10_000)) },
+    setReprompt: {
+      ref: req(obj({ kind: req(repromptKind), id: req(text(100, 1)) })),
+      reprompt: req(bool),
+      password: opt(text(4096)),
+    },
   }
 }

@@ -146,7 +146,11 @@ describe('what the popup asks before it fills', () => {
   const topSees = (ok: boolean) => {
     h.mock.tabReply = (sent) => {
       const { kind } = sent.message as { kind: string }
-      return kind === 'frameIndex' ? { at: 0 } : kind === 'frameVisible' ? { ok } : undefined
+      return kind === 'frameIndex'
+        ? { at: 0, directChild: true }
+        : kind === 'frameVisible'
+          ? { ok }
+          : undefined
     }
   }
 
@@ -267,7 +271,11 @@ describe('what the popup asks before it fills', () => {
     })
     h.mock.tabReply = (sent) => {
       const { kind } = sent.message as { kind: string }
-      return kind === 'frameIndex' ? { at: 0 } : kind === 'frameVisible' ? { ok: true } : undefined
+      return kind === 'frameIndex'
+        ? { at: 0, directChild: true }
+        : kind === 'frameVisible'
+          ? { ok: true }
+          : undefined
     }
     await h.ok(
       {

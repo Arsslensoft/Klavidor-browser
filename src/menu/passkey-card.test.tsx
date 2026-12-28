@@ -126,7 +126,7 @@ describe('saving a passkey', () => {
     await vi.waitFor(() => expect(channel.close).toHaveBeenCalledWith(false))
     expect(channel.permit).toHaveBeenCalledTimes(1)
     expect(sent('passkeyAnswer')).toEqual([
-      { kind: 'passkeyAnswer', tabId: 4, token: 'tok', action: 'save' },
+      { kind: 'passkeyAnswer', tabId: 4, token: 'tok', action: 'save', tracked: true },
     ])
   })
 
@@ -200,7 +200,14 @@ describe('signing in with a passkey', () => {
     press(rows()[1]!)
     await vi.waitFor(() => expect(channel.close).toHaveBeenCalledWith(false))
     expect(sent('passkeyAnswer')).toEqual([
-      { kind: 'passkeyAnswer', tabId: 4, token: 'tok', action: 'use', passkeyId: 'p2' },
+      {
+        kind: 'passkeyAnswer',
+        tabId: 4,
+        token: 'tok',
+        action: 'use',
+        passkeyId: 'p2',
+        tracked: true,
+      },
     ])
   })
 
@@ -245,7 +252,7 @@ describe('signing in with a passkey', () => {
     await vi.waitFor(() => expect(channel.close).toHaveBeenCalledWith(false))
     expect(channel.permit).toHaveBeenCalledTimes(1)
     expect(sent('passkeyAnswer')).toEqual([
-      { kind: 'passkeyAnswer', tabId: 4, token: 'tok', action: 'other' },
+      { kind: 'passkeyAnswer', tabId: 4, token: 'tok', action: 'other', tracked: true },
     ])
   })
 })
@@ -330,7 +337,7 @@ describe('a credential the vault holds', () => {
     press(button(en.passkeys_close))
     await vi.waitFor(() => expect(channel.close).toHaveBeenCalledWith(false))
     expect(sent('passkeyAnswer')).toEqual([
-      { kind: 'passkeyAnswer', tabId: 4, token: 'tok', action: 'dismiss' },
+      { kind: 'passkeyAnswer', tabId: 4, token: 'tok', action: 'dismiss', tracked: true },
     ])
   })
 })
@@ -448,7 +455,15 @@ describe('a field’s menu for a conditional request', () => {
     rows()[0]!.click()
     await vi.waitFor(() => expect(channel.close).toHaveBeenCalledWith(true, true))
     expect(sent('passkeyChoose')).toEqual([
-      { kind: 'passkeyChoose', tabId: 4, frameId: 0, fieldId: 'f1', passkeyId: 'p1', token: 'tok' },
+      {
+        kind: 'passkeyChoose',
+        tabId: 4,
+        frameId: 0,
+        fieldId: 'f1',
+        passkeyId: 'p1',
+        token: 'tok',
+        tracked: true,
+      },
     ])
   })
 

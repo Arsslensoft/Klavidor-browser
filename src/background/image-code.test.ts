@@ -2,7 +2,7 @@
 // popup (or the transfer tab) while the vault is locked.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ImageCodeTaken } from '../shared/fill-api'
-import { imageMenuId, isPrivateHost } from './image-code'
+import { fetchImage, imageMenuId, isPrivateHost, longestImage } from './image-code'
 import { content, harness, popup, start, useClock, type Harness } from './test/harness'
 
 let h: Harness
@@ -141,6 +141,67 @@ describe('an image that holds an MFA code', () => {
     expect(isPrivateHost('cdn.example.net')).toBe(false)
     expect(isPrivateHost('8.8.8.8')).toBe(false)
     expect(isPrivateHost('172.32.0.1')).toBe(false)
+  })
+
+  it('blocks extended IPv6 transition/multicast/non-canonical ranges, refuses http://, and caps streaming responses (KB-L01)', async () => {
+    for (const host of [
+      '[64:ff9b::127.0.0.1]',
+      '[64:ff9b::7f00:1]',
+      '[64:ff9b:1::1]',
+      '[::127.0.0.1]',
+      '[::7f00:1]',
+      '[2002:7f00:1::1]',
+      '[2001:0:4136:e378::1]',
+      '[ff02::1]',
+      '[0:0:0:0:0:0:0:1]',
+      '[0000:0000:0000:0000:0000:0000:0000:0000]',
+      '[0:0:0:0:0:ffff:7f00:1]',
+      '[fe80::1%eth0]',
+    ]) {
+      expect(isPrivateHost(host), host).toBe(true)
+    }
+    expect(isPrivateHost('[2606:4700:4700::1111]')).toBe(false)
+
+    // `fetchImage` refuses plaintext http:// even on public hosts
+    const fetcher = vi.fn(
+      async () =>
+        new Response(new Uint8Array([1, 2, 3]), {
+          status: 200,
+          headers: { 'content-type': 'image/png' },
+        }),
+    )
+    vi.stubGlobal('fetch', fetcher)
+    expect(await fetchImage('http://cdn.example.net/qr.png')).toBeNull()
+    expect(fetcher).not.toHaveBeenCalled()
+
+    // Streaming response exceeding `longestImage` is cancelled early without buffering unbounded bytes
+    let cancelled = false
+    let pulled = 0
+    const chunk = new Uint8Array(1024 * 1024)
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1
+        controller.enqueue(chunk)
+        if (pulled > 100) controller.close()
+      },
+      cancel() {
+        cancelled = true
+      },
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(stream, {
+            status: 200,
+            headers: { 'content-type': 'image/png' },
+          }),
+      ),
+    )
+    expect(await fetchImage('https://cdn.example.net/huge.png')).toBeNull()
+    expect(cancelled).toBe(true)
+    expect(pulled).toBeLessThan(20)
+    expect(longestImage).toBeGreaterThan(0)
   })
 
   it('is not kept past a lock', async () => {

@@ -2,12 +2,14 @@
 // without opening with two pieces of its Recovery Kit, and the move of a vault off WebDAV into Klavidor Server.
 import { useEffect, useState } from 'preact/hooks'
 import { useMove, problemName } from '../account/move-run'
-import { account } from '../account/send'
+import { account, codeOf } from '../account/send'
+import { repromptCancelled } from '../popup/reprompt'
 import type { SecretKeySheet, SignInStep } from '../shared/api'
 import { EmergencySheet } from '../shared/ui/emergency-sheet'
 import { t as word } from '../shared/ui/i18n'
 import type { FlowState } from './flow'
 import { t, tCount } from './i18n'
+import { askSignIn } from './gated'
 import { ask } from './send'
 import { canMakeVault, useStrength } from './strength'
 import {
@@ -82,14 +84,21 @@ export function RegisterScreen({ state, dispatch }: Props) {
     event.preventDefault()
     if (busy || !ready || lastGroup.trim() === '') return
     void run(async () => {
-      const step = await account('register', {
-        server: state.address,
-        email: email.trim(),
-        name: name.trim(),
-        password,
-        lastGroup: lastGroup.trim(),
-        ...(invited && token.trim() !== '' ? { inviteToken: token.trim() } : {}),
-      })
+      let step: SignInStep
+      try {
+        step = await account('register', {
+          server: state.address,
+          email: email.trim(),
+          name: name.trim(),
+          password,
+          lastGroup: lastGroup.trim(),
+          ...(invited && token.trim() !== '' ? { inviteToken: token.trim() } : {}),
+        })
+      } catch (error) {
+        // The vault password was asked and not given: the sheet stays, nothing was made
+        if (codeOf(error) === 'repromptCancelled') return
+        throw error
+      }
       // A group typed wrong is typed again, against the same sheet
       if (step.step === 'error' && step.problem === 'secretKeyNotTyped') {
         dispatch({ type: 'step', step })
@@ -118,11 +127,12 @@ export function RegisterScreen({ state, dispatch }: Props) {
   const signIn = () => {
     if (busy || email.trim() === '' || password === '') return
     void run(async () => {
-      const step = await ask('signInKemlock', {
+      const step = await askSignIn('signInKemlock', {
         server: state.address,
         email: email.trim(),
         password,
       })
+      if (step === repromptCancelled) return
       setPassword('')
       setConfirm('')
       setTaken(false)

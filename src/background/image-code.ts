@@ -44,10 +44,63 @@ export function base64Of(bytes: Uint8Array): string {
   return btoa(text)
 }
 
+function isPrivateIpv4Octets(a: number, b: number): boolean {
+  return (
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    (a === 100 && b >= 64 && b <= 127) ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    a >= 224
+  )
+}
+
+/** Parses an IPv6 literal (with optional `::` compression and embedded dotted-quad IPv4) into eight 16-bit groups. */
+function parseIpv6(raw: string): number[] | null {
+  // Strip zone index (e.g. `fe80::1%eth0`)
+  const zone = raw.indexOf('%')
+  const addr = zone >= 0 ? raw.slice(0, zone) : raw
+  const halves = addr.split('::')
+  if (halves.length > 2) return null
+
+  const parsePart = (part: string, allowIpv4Tail: boolean): number[] | null => {
+    if (part === '') return []
+    const tokens = part.split(':')
+    const out: number[] = []
+    for (let i = 0; i < tokens.length; i += 1) {
+      const token = tokens[i]!
+      if (allowIpv4Tail && i === tokens.length - 1 && token.includes('.')) {
+        const octets = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(token)
+        if (octets === null) return null
+        const nums = [Number(octets[1]), Number(octets[2]), Number(octets[3]), Number(octets[4])]
+        if (nums.some((n) => n > 255)) return null
+        out.push((nums[0]! << 8) | nums[1]!, (nums[2]! << 8) | nums[3]!)
+      } else {
+        if (!/^[0-9a-f]{1,4}$/.test(token)) return null
+        out.push(Number.parseInt(token, 16))
+      }
+    }
+    return out
+  }
+
+  if (halves.length === 1) {
+    const groups = parsePart(halves[0]!, true)
+    return groups !== null && groups.length === 8 ? groups : null
+  }
+  const head = parsePart(halves[0]!, false)
+  const tail = parsePart(halves[1]!, true)
+  if (head === null || tail === null) return null
+  const missing = 8 - (head.length + tail.length)
+  if (missing < 1) return null
+  return [...head, ...Array<number>(missing).fill(0), ...tail]
+}
+
 /**
  * Whether [host] (a URL's `hostname`) is this machine's or a private network's: `localhost`, a name that only a local network
- * resolves, a loopback, private, link-local or carrier-grade address (IPv4, IPv6 and IPv4-mapped IPv6). An image there is never fetched
- * from the background, which could be made to reach what a page of a site can't.
+ * resolves, a loopback, private, link-local, multicast, transition or carrier-grade address (IPv4 and IPv6). An image there is
+ * never fetched from the background, which could be made to reach what a page of a site can't.
  */
 export function isPrivateHost(host: string): boolean {
   const name = host
@@ -62,39 +115,99 @@ export function isPrivateHost(host: string): boolean {
     /\.(?:localhost|local|internal|lan|home|corp|intranet)$/.test(name)
   )
     return true
-  const v4 = /^(?:::ffff:)?(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(name)
+  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(name)
   if (v4 !== null) {
-    const [a, b] = [Number(v4[1]), Number(v4[2])]
-    return (
-      a === 0 ||
-      a === 10 ||
-      a === 127 ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      a >= 224
-    )
+    const nums = [Number(v4[1]), Number(v4[2]), Number(v4[3]), Number(v4[4])]
+    if (nums.some((n) => n > 255)) return true
+    return isPrivateIpv4Octets(nums[0]!, nums[1]!)
   }
   if (name.includes(':')) {
-    // IPv6: the unspecified and loopback addresses, unique-local (fc00::/7), link-local (fe80::/10), and IPv4-mapped in hex
+    const g = parseIpv6(name)
+    // Unparseable IPv6-like host: fail closed
+    if (g === null) return true
+    const [g0, g1, g2, g3, g4, g5] = g as [number, number, number, number, number, number]
+    const zeroPrefix6 = g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0
+    const ipv4Mapped = g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0xffff
+    const ipv4Translated = g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0xffff && g5 === 0
+    const nat64WellKnown =
+      g0 === 0x0064 && g1 === 0xff9b && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0
+    const nat64Local = g0 === 0x0064 && g1 === 0xff9b && g2 === 0x0001
+    const discard = g0 === 0x0100 && g1 === 0 && g2 === 0 && g3 === 0
+    const teredo = g0 === 0x2001 && g1 === 0x0000
+    const documentation = g0 === 0x2001 && g1 === 0x0db8
+    const sixToFour = g0 === 0x2002
+    const uniqueLocal = (g0 & 0xfe00) === 0xfc00
+    const linkLocal = (g0 & 0xffc0) === 0xfe80
+    const siteLocal = (g0 & 0xffc0) === 0xfec0
+    const multicast = (g0 & 0xff00) === 0xff00
     return (
-      name === '::' ||
-      name === '::1' ||
-      /^f[cd][0-9a-f]{2}:/.test(name) ||
-      /^fe[89ab][0-9a-f]:/.test(name) ||
-      /^::ffff:[0-9a-f]{1,4}:[0-9a-f]{1,4}$/.test(name)
+      zeroPrefix6 ||
+      ipv4Mapped ||
+      ipv4Translated ||
+      nat64WellKnown ||
+      nat64Local ||
+      discard ||
+      teredo ||
+      documentation ||
+      sixToFour ||
+      uniqueLocal ||
+      linkLocal ||
+      siteLocal ||
+      multicast
     )
   }
   // A bare number or a hex address (http://2130706433/) is an IPv4 address written another way
   return /^(?:0x[0-9a-f]+|\d+)$/.test(name)
 }
 
-/** The picture at an `http(s)` address as a data URL, or null when it can't be had, isn't a bitmap or is too long. */
+/** Maximum raw image bytes before base64 expansion exceeds `longestImage`. */
+const maxImageBytes = Math.floor(longestImage / 1.4)
+
+/** Reads at most [limit] bytes from [response], cancelling the stream early when exceeded. */
+async function readBounded(response: Response, limit: number): Promise<Uint8Array | null> {
+  const declared = Number(response.headers.get('content-length'))
+  if (Number.isFinite(declared) && declared > limit) {
+    await response.body?.cancel().catch(() => undefined)
+    return null
+  }
+  if (response.body === null) {
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    return bytes.length === 0 || bytes.length > limit ? null : bytes
+  }
+  const reader = response.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (value === undefined || value.byteLength === 0) continue
+      total += value.byteLength
+      if (total > limit) {
+        await reader.cancel().catch(() => undefined)
+        return null
+      }
+      chunks.push(value)
+    }
+  } finally {
+    reader.releaseLock()
+  }
+  if (total === 0) return null
+  const out = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    out.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return out
+}
+
+/** The picture at an `https` address as a data URL, or null when it can't be had, isn't a bitmap or is too long. */
 export async function fetchImage(address: string): Promise<string | null> {
   try {
     const url = new URL(address)
-    if (isPrivateHost(url.hostname)) return null
+    // Only fetch over HTTPS from the background; `http:` falls back to `viaPage` / visible screenshot
+    if (url.protocol !== 'https:' || isPrivateHost(url.hostname)) return null
     // A redirect is refused: it could lead anywhere, the private network included
     const response = await fetch(address, {
       credentials: 'omit',
@@ -103,9 +216,12 @@ export async function fetchImage(address: string): Promise<string | null> {
     })
     if (!response.ok) return null
     const type = (response.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
-    if (!type.startsWith('image/') || type.includes('svg')) return null
-    const bytes = new Uint8Array(await response.arrayBuffer())
-    if (bytes.length === 0 || bytes.length * 1.4 > longestImage) return null
+    if (!type.startsWith('image/') || type.includes('svg')) {
+      await response.body?.cancel().catch(() => undefined)
+      return null
+    }
+    const bytes = await readBounded(response, maxImageBytes)
+    if (bytes === null) return null
     return `data:${type};base64,${base64Of(bytes)}`
   } catch {
     return null

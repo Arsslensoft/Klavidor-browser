@@ -132,6 +132,9 @@ const keyExtensionPendingRenames = 'backmycodes_extension_pending_renames';
 /// kept until nothing names the first, since an entry of a space waits until a run has checked the space.
 const keyExtensionPendingLinks = 'backmycodes_extension_pending_links';
 
+/// Per-item vault-password re-prompt flags (`["kind:id", ...]`), sealed in the vault and never synced.
+const keyExtensionReprompt = 'backmycodes_extension_reprompt';
+
 /// [held] followed by [next], old id to new: an id renamed twice goes from the first to the last, and one that got its old id back
 /// is not renamed. Nothing in the answer needs following further.
 Map<String, String> composedRenames(Map<String, String> held, Map<String, String> next) =>
@@ -148,6 +151,8 @@ Map<String, Object?> defaultSettings() => {
   'passkeys': true,
   'fillOnLoad': false,
   'clipboardSeconds': 30,
+  'passwordReprompt': false,
+  'lockInAutomatedBrowsers': true,
 };
 
 /// The settings [raw] holds on top of the defaults, with each value held to the type and values the extension takes.
@@ -159,7 +164,17 @@ Map<String, Object?> readSettings(Object? raw, [Map<String, Object?>? base]) {
   if (minutes is int && const [1, 5, 15, 60, 240, 480, 0, -1].contains(minutes)) settings['autoLockMinutes'] = minutes;
   final seconds = raw['clipboardSeconds'];
   if (seconds is int && seconds >= 1 && seconds <= 3600) settings['clipboardSeconds'] = seconds;
-  for (final name in const ['lockOnSleep', 'codeAfterPassword', 'buttonsOnPages', 'listOnFocus', 'offerToSave', 'passkeys', 'fillOnLoad']) {
+  for (final name in const [
+    'lockOnSleep',
+    'codeAfterPassword',
+    'buttonsOnPages',
+    'listOnFocus',
+    'offerToSave',
+    'passkeys',
+    'fillOnLoad',
+    'passwordReprompt',
+    'lockInAutomatedBrowsers',
+  ]) {
     final value = raw[name];
     if (value is bool) settings[name] = value;
   }
@@ -209,6 +224,13 @@ class PartialSave implements Exception {
 
 /// The order [raw] holds: login ids, each once; anything else in it is dropped.
 List<String> readOrder(Object? raw) => raw is List<Object?> ? raw.whereType<String>().toSet().toList() : <String>[];
+
+/// The per-item re-prompt keys (`"kind:id"`) [raw] holds; anything else in it is dropped.
+Set<String> readReprompt(Object? raw) => {
+  if (raw is List<Object?>)
+    for (final value in raw.whereType<String>())
+      if (value.contains(':')) value,
+};
 
 /// A code's secret as it is compared: upper case, with no spaces, dashes or '=' padding, as the app's otpauth parsing reads it.
 String comparableSecret(String secret) => normalizeSecret(secret).replaceAll('=', '');
@@ -302,6 +324,7 @@ class VaultService {
   Map<String, List<String>> _picks = {};
   Map<String, List<String>> _exclusions = {};
   List<String> _loginOrder = [];
+  Set<String> _reprompt = {};
   Lists _lists = const Lists();
   Map<String, Object?> _settings = defaultSettings();
   var _revision = 0;
@@ -650,6 +673,7 @@ class VaultService {
       _picks = readPicks(await vault.loadEncryptedValue(keyExtensionPicks, session));
       _exclusions = readExclusions(await vault.loadEncryptedValue(keyExtensionExclusions, session));
       _loginOrder = readOrder(await vault.loadEncryptedValue(keyExtensionLoginOrder, session));
+      _reprompt = readReprompt(await vault.loadEncryptedValue(keyExtensionReprompt, session));
       // Generated passwords are kept a month, and until a login holds them, usernames three; a value that won't open doesn't keep the vault shut
       final stored = await vault
           .loadGenerated(session)
@@ -676,6 +700,7 @@ class VaultService {
     _picks = {};
     _exclusions = {};
     _loginOrder = [];
+    _reprompt = {};
     _lists = const Lists();
     _settings = defaultSettings();
     _health = LoginHealth.empty;
@@ -1135,6 +1160,7 @@ class VaultService {
       lent: links == 0 ? null : lentWebsites(live, account, account: accountOwner?.call()),
       fields: fieldViews(account.fields),
       links: links,
+      reprompt: itemHasReprompt('otp', account.id),
     );
   }
 
@@ -1360,6 +1386,7 @@ class VaultService {
           fields: fieldViews(login.fields),
           links: linkCount(login.id),
           codeId: _codeLinks().codeOf[login.id],
+          reprompt: itemHasReprompt('login', login.id),
         ),
     ];
   }
@@ -1477,6 +1504,7 @@ class VaultService {
     final failures = refs == null
         ? const <String>[]
         : await VaultLinks(this).setLinksOf('login', saved.id, VaultLinks(this).rebaseLinks('login', saved.id, refs, input['linksBase']));
+    if (input['reprompt'] is bool) await setItemReprompt('login', saved.id, input['reprompt']! as bool);
     final index = live.logins.indexWhere((login) => login.id == saved.id);
     // Deleted since the write: the person is told so, not handed a view of nothing
     if (index < 0) throw const CoreFailure(CoreFailure.notFound, 'no such login');
@@ -1492,6 +1520,7 @@ class VaultService {
         fields: fieldViews(stored.fields),
         links: linkCount(stored.id),
         codeId: _codeLinks().codeOf[stored.id],
+        reprompt: itemHasReprompt('login', stored.id),
       ),
       if (failures.isNotEmpty) 'linkFailures': failures,
     };
@@ -1627,6 +1656,17 @@ class VaultService {
       await vault.saveEncryptedValue(keyExtensionLoginOrder, next, session);
       _loginOrder = next;
     }
+    if (_reprompt.any((entry) {
+      final sep = entry.indexOf(':');
+      return sep > 0 && ids.containsKey(entry.substring(sep + 1));
+    })) {
+      final next = <String>{
+        for (final entry in _reprompt)
+          if (entry.indexOf(':') case final sep when sep > 0) '${entry.substring(0, sep)}:${to(entry.substring(sep + 1))}',
+      };
+      await vault.saveEncryptedValue(keyExtensionReprompt, next.toList()..sort(), session);
+      _reprompt = next;
+    }
     bool namesOne(Map<String, HealthIgnoreEntry> found) => found[FindingKind.reused]?.context.split(',').any(ids.containsKey) ?? false;
     if (_deviceIgnores.keys.any(ids.containsKey) || _deviceIgnores.values.any(namesOne)) {
       // The ids of the group, sorted, each once, as the report engine writes them
@@ -1744,6 +1784,33 @@ class VaultService {
       }
       await vault.saveEncryptedValue(keyExtensionExclusions, next, session);
       _exclusions = next;
+      await store.flush();
+    });
+  }
+
+  // ─── Per-item password re-prompt ─────────────────────────────────────
+
+  static const _repromptKinds = {'login', 'otp', 'backup-codes', 'note', 'card', 'identity'};
+
+  /// Whether the item [kind]/[id] requires vault-password re-prompt.
+  bool itemHasReprompt(String kind, String id) => _reprompt.contains('$kind:$id');
+
+  /// Turns per-item vault-password re-prompt on or off for [kind]/[id]. Sealed with the vault.
+  Future<void> setItemReprompt(String kind, String id, bool on) async {
+    requireSession();
+    if (!_repromptKinds.contains(kind) || id.isEmpty) throw const CoreFailure(CoreFailure.invalid, 'invalid item ref');
+    final key = '$kind:$id';
+    await _locked(() async {
+      final session = requireSession();
+      final next = {..._reprompt};
+      final changed = on ? next.add(key) : next.remove(key);
+      if (!changed) return;
+      if (next.isEmpty) {
+        vault.removeEncryptedValue(keyExtensionReprompt);
+      } else {
+        await vault.saveEncryptedValue(keyExtensionReprompt, next.toList()..sort(), session);
+      }
+      _reprompt = next;
       await store.flush();
     });
   }

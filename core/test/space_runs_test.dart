@@ -1,8 +1,10 @@
 // A run that follows a change reads the server spaces it touched, and leaves the others (`SpacesService.runAll`).
 import 'package:kemlock_core/features/spaces/space_runs.dart';
 import 'package:kemlock_core/features/spaces/space_types.dart';
+import 'package:kemlock_core/features/sync/kemlock/km_cache.dart';
+import 'package:kemlock_core/features/sync/kemlock/km_signed_writes.dart';
 import 'package:kemlock_core/features/sync/sync_merge.dart';
-import 'package:kemlock_extension_core/src/spaces_service.dart' show SpacesService;
+import 'package:kemlock_extension_core/src/spaces_service.dart' show SpacesService, spaceCacheKey;
 import 'package:kemlock_extension_core/src/vault_service.dart';
 import 'package:test/test.dart';
 
@@ -12,6 +14,31 @@ import 'space_server_kit.dart';
 void main() {
   late SpaceWorld world;
   setUpAll(() async => world = await SpaceWorld.make());
+
+  test('a space that takes signed writes only is kept noted apart from its cache, and a new cache takes it from there', () async {
+    final rig = await world.newRig();
+    final (:core, :spaces, host: _) = await world.over(rig);
+    final owner = 'space:${SpaceWorld.space}';
+    final key = spaceCacheKey(SpaceWorld.space);
+    final session = core.vault.session!;
+    Future<Object?> load(String key) => core.vault.vault.loadEncryptedValue(key, session);
+    Future<KmCache> cache() async => KmCache.fromJson(await load(key));
+    Future<void> run() async {
+      spaces.startSync();
+      expect(await spaces.runAll(), isFalse);
+      expect(spaces.problems, isEmpty);
+    }
+
+    // A cache that says so, as a run that asked the server leaves it
+    await core.vault.vault.saveEncryptedValue(key, KmCache(extra: {kmSignedOnlyKey: true}).toJson(), session);
+    await run();
+    expect(await load(keyKemlockSignedWrites), {owner: true});
+
+    // As after a sign-out: the cache is gone, and the note of it is not
+    core.vault.vault.removeEncryptedValue(key);
+    await run();
+    expect((await cache()).extra[kmSignedOnlyKey], isTrue);
+  });
 
   test('after a change a space is read when it changed, here or there, and not otherwise', () async {
     final rig = await world.newRig();

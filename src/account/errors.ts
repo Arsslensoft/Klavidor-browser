@@ -8,10 +8,12 @@ export const gateCodes: ReadonlySet<string> = new Set([
   'noVault',
   'notKemlock',
   'sessionEnded',
+  'automatedBrowser',
 ])
 
 /** The words for [code], from `account_error_<code>`; a code the page has no words for says that something went wrong. */
 export function describe(code: string): string {
+  if (code === 'automatedBrowser') return t('hardening_automatedLocked')
   const name = `account_error_${code}`
   return hasMessage(name) ? t(name) : t('account_error_failed')
 }

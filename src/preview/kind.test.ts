@@ -10,10 +10,9 @@ import {
 } from './kind'
 
 describe('previewKind', () => {
-  it('previews images, PDFs and plain text, by the media type or the extension', () => {
+  it('previews raster images, PDFs and plain text, by the media type or the extension', () => {
     expect(previewKind({ name: 'a.png', type: 'image/png' })).toBe('image')
     expect(previewKind({ name: 'photo.JPG' })).toBe('image')
-    expect(previewKind({ name: 'logo.svg', type: 'image/svg+xml' })).toBe('image')
     expect(previewKind({ name: 'scan', type: 'image/webp' })).toBe('image')
     expect(previewKind({ name: 'lease.pdf', type: 'application/pdf' })).toBe('pdf')
     expect(previewKind({ name: 'LEASE.PDF' })).toBe('pdf')
@@ -22,7 +21,10 @@ describe('previewKind', () => {
     expect(previewKind({ name: 'notes.md', type: 'application/octet-stream' })).toBe('text')
   })
 
-  it('leaves out anything else, HTML and scripts included', () => {
+  it('leaves out anything else, including SVG, HTML and scripts (KB-M04)', () => {
+    expect(previewKind({ name: 'logo.svg', type: 'image/svg+xml' })).toBeNull()
+    expect(previewKind({ name: 'logo.svg' })).toBeNull()
+    expect(previewKind({ name: 'vector', type: 'image/svg+xml' })).toBeNull()
     expect(previewKind({ name: 'page.html', type: 'text/html' })).toBeNull()
     expect(previewKind({ name: 'run.js', type: 'text/javascript' })).toBeNull()
     expect(previewKind({ name: 'archive.zip', type: 'application/zip' })).toBeNull()
@@ -39,9 +41,10 @@ describe('blobType', () => {
     expect(blobType('text', { name: 'a.txt', type: 'text/html' })).toBe('text/plain;charset=utf-8')
   })
 
-  it('gives an image one of the listed image types, never one that would run', () => {
+  it('gives an image one of the listed raster image types, never SVG or one that would run', () => {
     expect(blobType('image', { name: 'a.png', type: 'image/gif' })).toBe('image/gif')
-    expect(blobType('image', { name: 'a.svg', type: 'text/html' })).toBe('image/svg+xml')
+    expect(blobType('image', { name: 'a.svg', type: 'image/svg+xml' })).toBe('image/png')
+    expect(blobType('image', { name: 'a.svg', type: 'text/html' })).toBe('image/png')
     expect(blobType('image', { name: 'a.jpeg' })).toBe('image/jpeg')
     expect(blobType('image', { name: 'unknown', type: 'image/x-weird' })).toBe('image/png')
   })

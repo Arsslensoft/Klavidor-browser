@@ -71,7 +71,7 @@ export function toolsPageSpecs(p: Primitives): ToolsPageSpecs {
     setPinned: { itemKind: req(oneOf('code', 'login')), id: req(id), pinned: req(bool) },
     reorder: { itemKind: req(oneOf('code', 'login')), ids: req(list(id, 5000)) },
 
-    backupDetail: { serviceId: req(id) },
+    backupDetail: { serviceId: req(id), password: opt(text(4096)) },
     parseBackupCodes: { text: req(codesText) },
     addBackupService: { name: req(text(200, 1)), text: req(codesText) },
     editBackupService: {
@@ -93,8 +93,18 @@ export function toolsPageSpecs(p: Primitives): ToolsPageSpecs {
     setNoBackupCodes: { codeId: req(id), none: req(bool) },
 
     duplicates: {},
-    duplicateReview: { key: req(text(200_000, 1)), keptId: opt(id), picks: opt(picks) },
-    duplicateMerge: { key: req(text(200_000, 1)), keptId: req(id), picks: req(picks) },
+    duplicateReview: {
+      key: req(text(200_000, 1)),
+      keptId: opt(id),
+      picks: opt(picks),
+      password: opt(text(4096)),
+    },
+    duplicateMerge: {
+      key: req(text(200_000, 1)),
+      keptId: req(id),
+      picks: req(picks),
+      password: opt(text(4096)),
+    },
     duplicateDismiss: { key: req(text(200_000, 1)) },
     duplicateRestore: { key: req(text(200_000, 1)) },
     duplicateUndo: { recordId: req(id), overwrite: opt(bool) },

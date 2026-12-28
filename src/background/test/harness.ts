@@ -2,6 +2,7 @@
 // router, so a sender and a parser are in every test.
 import { vi } from 'vitest'
 import type { Answer } from '../../shared/api'
+import { probeOffscreenAutomation } from '../automation'
 import { createBackground, type Background } from '../background'
 import type { ClipboardBackend } from '../clipboard'
 import { FakeCore, type FakeDisk } from '../core/fake'
@@ -78,6 +79,10 @@ export interface HarnessOptions {
   sample?: boolean
   /** Opens the vault with its password. */
   unlocked?: boolean
+  /** Override for automation detection (defaults to `isAutomatedBrowser`). */
+  isAutomated?: () => boolean
+  /** Override for MV3 service-worker offscreen automation probe (default: the Chrome build's). */
+  probeAutomation?: () => Promise<boolean | null>
 }
 
 /** Fake time: the clock the background reads and the timers it sets are the test's. */
@@ -108,7 +113,12 @@ export async function harness(options: HarnessOptions = {}): Promise<Harness> {
     now: () => Date.now(),
   })
   const clipboard = new MemoryClipboard()
-  const bg = await createBackground(core, { now: () => Date.now(), clipboard })
+  const bg = await createBackground(core, {
+    now: () => Date.now(),
+    clipboard,
+    ...(options.isAutomated === undefined ? {} : { isAutomated: options.isAutomated }),
+    probeAutomation: options.probeAutomation ?? probeOffscreenAutomation,
+  })
   const h: Harness = {
     mock,
     core,
@@ -121,7 +131,13 @@ export async function harness(options: HarnessOptions = {}): Promise<Harness> {
       if (!answer.ok) throw new Error(`answered ${answer.error} to ${JSON.stringify(message)}`)
       return answer.value as never
     },
-    restart: () => harness({ disk: core.disk, mock, sample: false }),
+    restart: () =>
+      harness({
+        disk: core.disk,
+        mock,
+        sample: false,
+        ...(options.isAutomated === undefined ? {} : { isAutomated: options.isAutomated }),
+      }),
     done: () => mock.uninstall(),
   }
   if (options.unlocked === true) await h.ok({ kind: 'unlock', password: 'correct horse' })

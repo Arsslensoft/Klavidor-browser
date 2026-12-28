@@ -534,6 +534,7 @@ class CoreService {
     'saveNote',
     'saveSettings',
     'setBackupCodeUsed',
+    'setItemReprompt',
     'setLinks',
     'setNoBackupCodes',
     'setPinned',
@@ -770,8 +771,13 @@ class CoreService {
         return vault.settings();
       case 'saveSettings':
         final patch = _object(args, 0);
-        // "Never lock" keeps the vault's key on this device: whoever sits at an open browser doesn't get to turn it on without the password
-        if (patch['autoLockMinutes'] == -1 && vault.settings()['autoLockMinutes'] != -1) {
+        final current = vault.settings();
+        // Weakening lock, re-prompt, or automation protection requires verifying the vault password.
+        final weakens =
+            (patch['autoLockMinutes'] == -1 && current['autoLockMinutes'] != -1) ||
+            (patch['passwordReprompt'] == false && current['passwordReprompt'] == true) ||
+            (patch['lockInAutomatedBrowsers'] == false && current['lockInAutomatedBrowsers'] != false);
+        if (weakens) {
           vault.requireSession();
           final typed = args.length > 1 ? args[1] : null;
           if (typed is! String || typed.isEmpty) throw const CoreFailure(CoreFailure.invalid, 'the password is missing');

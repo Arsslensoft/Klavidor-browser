@@ -9,6 +9,7 @@ import type {
   CoreApi,
   FormGate,
   GeneratedPassword,
+  ItemRef,
   LoginView,
   MenuLogin,
   MenuView,
@@ -27,6 +28,7 @@ import {
   type ContextTarget,
   type ToContent,
 } from '../shared/messages'
+import { hasWebdriverSignal, isAutomatedBrowser } from '../shared/automation'
 import {
   chromeAutoLockHost,
   defaultAutoLockSettings,
@@ -34,6 +36,7 @@ import {
   idleAlarm,
   beatAlarm,
 } from './autolock'
+import { AutomationState, mirrorAutomationPrefs, readAutomationPrefs } from './automation'
 import { AccountManager } from './account'
 import { LiveManager } from './live'
 import { offerForCard, pendingCardOf, saveCard } from './cards'
@@ -60,6 +63,14 @@ import { isOffHere, mirrorPasskeyPrefs } from './passkey-prefs'
 import { syncPasskeyScripts } from './passkey-scripts'
 import { forgetPick, pickedHosts } from './picks'
 import { isNeverSave, mirrorPrefs, readPrefs } from './prefs'
+import {
+  copyRepromptTarget,
+  fillRefsOf,
+  itemHasReprompt,
+  needsReprompt,
+  requireReprompt,
+} from './reprompt'
+import type { KeptBackView } from '../shared/spaces-api'
 import type { Handlers } from './router'
 import { WebIntegrity } from './web-integrity'
 import { frameAddress, type ContentSender, type ExtensionPage, type PageSender } from './senders'
@@ -150,6 +161,20 @@ type UsedBackup = Record<string, { code: string; at: number; copied: boolean }>
 const autoFilledKey = 'kemlock_autofilled'
 const unknownMatch = (site: string): SiteMatch => ({ site, logins: [], codes: [] })
 
+/** What a sync could not keep, with its counts and names and none of what the items held. */
+const withholdKept = (kept: KeptBackView): KeptBackView => ({
+  notKept: kept.notKept,
+  lost: kept.lost.map(({ id, name, canSave, current }) => ({
+    id,
+    name,
+    rows: [],
+    withheld: true,
+    ...(canSave === undefined ? {} : { canSave }),
+    // Still there, so saving the version again asks first
+    ...(current === undefined ? {} : { current: [] }),
+  })),
+})
+
 export class Background {
   readonly handlers: Handlers
   private readonly filler: Filler
@@ -176,11 +201,19 @@ export class Background {
   private readonly loading = new Set<number>()
   /** In-memory backup code fallback when `storage.session` is not restricted to trusted contexts (Safari). */
   private backupMemory: UsedBackup | undefined
+  /** Browser automation detection state across worker and reported tabs. */
+  private readonly automation: AutomationState
 
   constructor(private readonly d: Deps) {
+    this.automation = new AutomationState(d.isAutomated ?? isAutomatedBrowser)
+    d.vault.shouldStayLocked = () => this.shouldStayLocked()
+    d.vault.canAutoRestore = () => this.canAutoRestore()
+    d.vault.onAutomationLock = () => dropPin().catch(() => undefined)
+    d.vault.beforeRemove = () => d.clipboard.clearNow().catch(() => undefined)
     this.filler = new Filler(d)
-    // Locking ends every request that waits for the person and clears backup code cache and held image codes
+    // Locking clears clipboard immediately if it still holds a Klavidor secret, drops backup/image caches, and ends pending passkey prompts
     d.vault.afterLock = async () => {
+      await d.clipboard.clearNow().catch(() => undefined)
       await chrome.storage.session.remove(backupKey).catch(() => undefined)
       await this.images.drop()
       // Last: it tells the pages that asked, and a frozen one never answers
@@ -193,9 +226,17 @@ export class Background {
       needOpen: () => this.needOpen(),
       touch: () => this.touch(),
       changed: () => this.changed(),
+      checkAutomation: (reported) => this.checkAutomation(reported),
     })
-    d.vault.onSessionTrusted = (trusted) => this.passkeys.requests.setSessionTrusted(trusted)
-    this.account = new AccountManager(d)
+    d.vault.onSessionTrusted = async (trusted) => {
+      await this.passkeys.requests.setSessionTrusted(trusted)
+      await d.clipboard.setSessionTrusted(trusted)
+    }
+    this.account = new AccountManager(
+      d,
+      (reported) => this.checkAutomation(reported),
+      (options) => this.requireReprompt(options),
+    )
     this.web = new WebIntegrity({
       verify: (input) => d.core.verifyWebManifest(input),
       // A page of the extension, which the server has no hand in, beside the tab that shows its web vault
@@ -237,8 +278,63 @@ export class Background {
     if (!allowed.includes(sender.page)) throw new BackgroundError('refused')
   }
 
+  /** True when browser automation is detected and the guard is enabled. */
+  private async shouldStayLocked(reported?: boolean): Promise<boolean> {
+    if (!(await this.automation.detected(reported))) return false
+    const state = await this.d.core.state()
+    if (state.unlocked) {
+      const settings = await this.d.core.settings().catch(() => undefined)
+      if (settings !== undefined) return settings.lockInAutomatedBrowsers !== false
+    }
+    return (await readAutomationPrefs()).lockInAutomatedBrowsers
+  }
+
+  /**
+   * Confirms whether `neverKey` auto-unlock is allowed on startup. In Chromium/Edge MV3 service
+   * workers `WorkerNavigator` omits `navigator.webdriver`, so when `lockInAutomatedBrowsers` is
+   * enabled we probe via the offscreen document (which has a real DOM Window) and defer auto-unlock
+   * unless confirmed non-automated.
+   */
+  private async canAutoRestore(): Promise<boolean> {
+    if (await this.shouldStayLocked()) {
+      await dropPin().catch(() => undefined)
+      return false
+    }
+    if (!(await readAutomationPrefs()).lockInAutomatedBrowsers) return true
+    if (this.d.isAutomated !== undefined || hasWebdriverSignal()) return true
+    const probed = (await this.d.probeAutomation?.()) ?? null
+    if (probed === true) {
+      await this.automation.detected(true)
+      await dropPin().catch(() => undefined)
+      return false
+    }
+    return probed === false
+  }
+
+  /**
+   * Enforces the automated-browser guard: drops any session PIN, locks the vault immediately if it
+   * was unlocked, and returns true when access must be refused.
+   */
+  private async checkAutomation(reported?: boolean): Promise<boolean> {
+    if (!(await this.shouldStayLocked(reported))) return false
+    await dropPin().catch(() => undefined)
+    if ((await this.d.core.state()).unlocked) await this.d.vault.lock()
+    return true
+  }
+
+  /** Verifies vault password re-prompt when required by whole-vault or per-item settings. */
+  private requireReprompt(options: {
+    refs?: readonly ItemRef[]
+    password?: string
+    allowPassword?: boolean
+    always?: boolean
+  }): Promise<void> {
+    return requireReprompt(this.d.core, options)
+  }
+
   /** The vault must be open to go on. */
   private async needOpen(): Promise<void> {
+    if (await this.checkAutomation()) throw new BackgroundError('automatedBrowser')
     const state = await this.d.core.state()
     if (!state.exists) throw new BackgroundError('noVault')
     if (!state.unlocked) throw new BackgroundError('locked')
@@ -270,11 +366,14 @@ export class Background {
 
   /** What opening the vault does besides the core's. */
   private async opened(): Promise<void> {
+    // Re-check automation right before persisting session keys so concurrent automation signals never leave the vault open
+    if (await this.checkAutomation()) throw new BackgroundError('automatedBrowser')
     await this.d.vault.opened()
     const settings = await this.d.core.settings()
     // Copies in the clear for the content scripts: a full disk keeps the ones of before, and the vault open
     await mirrorPrefs(settings).catch(() => undefined)
     await mirrorPasskeyPrefs(settings).catch(() => undefined)
+    await mirrorAutomationPrefs(settings).catch(() => undefined)
     await syncPasskeyScripts().catch(() => false)
     // A contact may have asked for access while the vault was locked: not waited for, the server may be slow
     void this.account.checkRecovery().catch(() => undefined)
@@ -578,6 +677,10 @@ export class Background {
     return {
       popup: async (message, sender): Promise<PopupView> => {
         this.check(sender, pages)
+        if (await this.checkAutomation(message.automated)) {
+          const locked = await core.state()
+          return { state: { ...locked, unlocked: false, automatedBrowser: true } }
+        }
         const state = await core.state()
         if (!state.unlocked) return { state }
         // A page that asks again because the tab in front changed is not Klavidor being used
@@ -593,23 +696,32 @@ export class Background {
         return tab === undefined ? { state } : { state, tab }
       },
 
-      pageState: async (_message, sender) => {
+      pageState: async (message, sender) => {
         this.check(sender, stateAskers)
+        if (await this.checkAutomation(message.automated)) {
+          const locked = await core.state()
+          return { ...locked, unlocked: false, automatedBrowser: true }
+        }
         return core.state()
       },
 
-      createVault: async ({ password }, sender) => {
+      createVault: async ({ password, automated }, sender) => {
         this.check(sender, pages)
+        if (await this.checkAutomation(automated)) throw new BackgroundError('automatedBrowser')
         await core.createVault(password)
+        if (await this.checkAutomation()) throw new BackgroundError('automatedBrowser')
         if (!(await core.state()).unlocked && !(await core.unlock(password)).ok)
           throw new BackgroundError('failed')
+        if (await this.checkAutomation()) throw new BackgroundError('automatedBrowser')
         await this.opened()
       },
       // Never the menu: it is framed by web pages, and the vault password is typed in Klavidor's own windows only
-      unlock: async ({ password }, sender) => {
+      unlock: async ({ password, automated }, sender) => {
         this.check(sender, pages)
+        if (await this.checkAutomation(automated)) throw new BackgroundError('automatedBrowser')
         if (!(await core.state()).exists) throw new BackgroundError('noVault')
         const result = await core.unlock(password)
+        if (await this.checkAutomation()) throw new BackgroundError('automatedBrowser')
         if (result.ok) {
           await this.opened()
           await this.touch()
@@ -632,15 +744,27 @@ export class Background {
         await this.touch()
         return core.codes()
       },
-      liveCodes: async ({ ids }, sender) => {
+      liveCodes: async ({ ids, password }, sender) => {
         this.check(sender, pages)
         await this.needOpen()
+        if (password !== undefined && password !== '') {
+          await this.requireReprompt({ always: true, password })
+          return core.liveCodes(ids, now())
+        }
+        // Without password proof, redact codes protected by whole-vault or per-item re-prompt
+        if ((await core.settings()).passwordReprompt === true) return []
+        const protectedIds = new Set(
+          (await core.codes()).filter((code) => code.reprompt === true).map((code) => code.id),
+        )
+        const allowed = protectedIds.size === 0 ? ids : ids.filter((id) => !protectedIds.has(id))
+        if (allowed.length === 0) return []
         // No touch: a page that shows codes asks every second, which is not the person using Klavidor
-        return core.liveCodes(ids, now())
+        return core.liveCodes(allowed, now())
       },
-      nextHotp: async ({ id }, sender) => {
+      nextHotp: async ({ id, password }, sender) => {
         this.check(sender, pages)
         await this.needOpen()
+        await this.requireReprompt({ refs: [{ kind: 'otp', id }], password })
         const code = await core.nextHotp(id)
         await this.changed()
         return code
@@ -652,9 +776,15 @@ export class Background {
         await this.touch()
         return core.logins()
       },
-      saveLogin: async ({ id, input }, sender) => {
+      saveLogin: async ({ id, input, password }, sender) => {
         this.check(sender, pages)
         await this.needOpen()
+        if (
+          id !== null &&
+          input.reprompt === false &&
+          (await itemHasReprompt(core, { kind: 'login', id }))
+        )
+          await this.requireReprompt({ always: true, password })
         const saved = await core.saveLogin(id, input)
         await this.forgetRecent(input.password)
         await this.changed()
@@ -666,11 +796,12 @@ export class Background {
         await core.deleteLogin(id)
         await this.changed()
       },
-      showPassword: async ({ id }, sender) => {
+      showPassword: async ({ id, password }, sender) => {
         this.check(sender, pages)
         await this.needOpen()
         await this.touch()
         await refuseHidden(core, id)
+        await this.requireReprompt({ refs: [{ kind: 'login', id }], password })
         return (await core.revealLogin(id)).password
       },
       backupCodes: async (_message, sender) => {
@@ -685,9 +816,10 @@ export class Background {
         await this.touch()
         return core.generate(options)
       },
-      recentPasswords: async (_message, sender) => {
+      recentPasswords: async ({ password }, sender) => {
         this.check(sender, pages)
         await this.needOpen()
+        await this.requireReprompt({ password })
         return this.recent()
       },
 
@@ -698,6 +830,7 @@ export class Background {
         needOpen: () => this.needOpen(),
         touch: () => this.touch(),
         changed: () => this.changed(),
+        requireReprompt: (options) => this.requireReprompt(options),
       }),
 
       // File items and note attachments (item-files.ts)
@@ -708,22 +841,25 @@ export class Background {
           needOpen: () => this.needOpen(),
           touch: () => this.touch(),
           changed: () => this.changed(),
+          checkAutomation: (reported) => this.checkAutomation(reported),
+          requireReprompt: (options) => this.requireReprompt(options),
         },
         this.fileHandles,
       ),
 
-      copy: async ({ what, id, value, documentId, ref, index, key }, sender) => {
+      copy: async ({ what, id, value, documentId, ref, index, key, password }, sender) => {
         // A custom field of a contact, a secret of a contact's earlier version and a decrypted message are copied from the keys tab too
         const fromKeys = what === 'field' || what === 'history' || what === 'decrypted'
         this.check(sender, fromKeys ? [...pages, 'keys'] : pages)
         await this.needOpen()
         await this.touch()
+        if (what === 'password') await refuseHidden(core, id)
+        const sensitiveRefs = copyRepromptTarget({ what, id, ref })
+        if (sensitiveRefs !== null) await this.requireReprompt({ refs: sensitiveRefs, password })
         let text: string | undefined
         if (what === 'username') text = (await core.revealLogin(id)).username
-        else if (what === 'password') {
-          await refuseHidden(core, id)
-          text = (await core.revealLogin(id)).password
-        } else if (what === 'code') text = (await core.liveCodes([id], now()))[0]?.code
+        else if (what === 'password') text = (await core.revealLogin(id)).password
+        else if (what === 'code') text = (await core.liveCodes([id], now()))[0]?.code
         else if (what === 'backupCode') text = (await this.backupCode(id, 'copy')).code
         else if (itemCopies.has(what))
           text = await copyText(core, what, id, documentId, {
@@ -750,10 +886,24 @@ export class Background {
         // A pick is the person using Klavidor, whatever opened the list
         await this.touch()
         // Without IntersectionObserver v2 (Firefox, Safari) nothing can tell that the page drew nothing over the menu, so a
-        // confirmation made there counts for nothing: it fills only what the site is offered, and never a card or an identity
+        // confirmation made there counts for nothing: it fills only what the site is offered, and never a card or an identity.
+        // Safari additionally lacks closed-shadow-root inspection, so untracked in-page menu clicks cannot release existing logins or codes either.
         const unchecked = fromMenu && message.tracked !== true
         if (unchecked && (message.cardId !== undefined || message.identityId !== undefined))
           throw new BackgroundError('elsewhere')
+        if (
+          unchecked &&
+          !this.d.vault.sessionTrusted &&
+          (message.loginId !== undefined || message.codeId !== undefined)
+        )
+          throw new BackgroundError('elsewhere')
+        const refs = fillRefsOf(message)
+        if (refs.length > 0)
+          await this.requireReprompt({
+            refs,
+            password: message.password,
+            allowPassword: !fromMenu,
+          })
         const filling = this.filler.fill(
           {
             tabId: message.tabId,
@@ -775,6 +925,8 @@ export class Background {
             (sender.page === 'popup' &&
               message.confirmed === true &&
               message.shownOrigin !== undefined),
+          false,
+          true,
         )
         try {
           await filling
@@ -824,13 +976,24 @@ export class Background {
           ...(preview.existing === null ? {} : { existing: preview.existing }),
         }
       },
-      nextCodes: async ({ ids }, sender) => {
+      nextCodes: async ({ ids, password }, sender) => {
         this.check(sender, pages)
         await this.needOpen()
+        let allowed = ids
+        if (password !== undefined && password !== '') {
+          await this.requireReprompt({ always: true, password })
+        } else {
+          if ((await core.settings()).passwordReprompt === true) return []
+          const protectedIds = new Set(
+            (await core.codes()).filter((code) => code.reprompt === true).map((code) => code.id),
+          )
+          allowed = protectedIds.size === 0 ? ids : ids.filter((id) => !protectedIds.has(id))
+          if (allowed.length === 0) return []
+        }
         // What each code will show once its own period has gone by
         const periods = new Map((await core.codes()).map((code) => [code.id, code.period]))
         const byPeriod = new Map<number, string[]>()
-        for (const id of ids) {
+        for (const id of allowed) {
           const period = periods.get(id)
           if (period !== undefined) byPeriod.set(period, [...(byPeriod.get(period) ?? []), id])
         }
@@ -868,9 +1031,11 @@ export class Background {
         await this.needOpen()
         return core.syncStatus()
       },
-      signInKemlock: async ({ server, email, password, secretKey }, sender) => {
+      // Where the vault syncs is changed only by someone who knows its password, when it asks for that
+      signInKemlock: async ({ server, email, password, secretKey, repromptPassword }, sender) => {
         this.check(sender, pages)
         await this.needOpen()
+        await this.requireReprompt({ password: repromptPassword })
         return this.afterSignIn(
           await core.signInKemlock({
             server,
@@ -885,9 +1050,10 @@ export class Background {
         await this.needOpen()
         await core.forgetServerIdentity(server)
       },
-      signInKemlockSso: async ({ server, email, secretKey }, sender) => {
+      signInKemlockSso: async ({ server, email, secretKey, repromptPassword }, sender) => {
         this.check(sender, pages)
         await this.needOpen()
+        await this.requireReprompt({ password: repromptPassword })
         if (core.signInKemlockSso === undefined) throw new BackgroundError('unsupported')
         const step = await core.signInKemlockSso({
           server,
@@ -896,9 +1062,10 @@ export class Background {
         })
         return this.afterSignIn(this.withExtensionId(step))
       },
-      signInKemlockPasskey: async ({ server, email, secretKey }, sender) => {
+      signInKemlockPasskey: async ({ server, email, secretKey, repromptPassword }, sender) => {
         this.check(sender, pages)
         await this.needOpen()
+        await this.requireReprompt({ password: repromptPassword })
         if (core.signInKemlockPasskey === undefined) throw new BackgroundError('unsupported')
         return this.afterSignIn(
           await core.signInKemlockPasskey({
@@ -908,9 +1075,10 @@ export class Background {
           }),
         )
       },
-      signInWebdav: async ({ folder, username, password }, sender) => {
+      signInWebdav: async ({ folder, username, password, repromptPassword }, sender) => {
         this.check(sender, pages)
         await this.needOpen()
+        await this.requireReprompt({ password: repromptPassword })
         return this.afterSignIn(await core.signInWebdav({ folder, username, password }))
       },
       answerStep: async ({ answer }, sender) => {
@@ -992,14 +1160,19 @@ export class Background {
         await this.needOpen()
         return core.heldUnsignedUnexpected()
       },
-      heldContent: async ({ item }, sender) => {
+      heldContent: async ({ item, password }, sender) => {
         this.check(sender, pages)
         await this.needOpen()
+        await this.requireReprompt({ password })
         return core.heldContent(item)
       },
-      keptBack: async ({ space }, sender) => {
+      keptBack: async ({ space, password, contents }, sender) => {
         this.check(sender, pages)
         await this.needOpen()
+        // That something was not kept is told without the password; what it held waits for it
+        if (password === undefined && contents !== true && (await needsReprompt(core)))
+          return withholdKept(await core.keptBack(space))
+        await this.requireReprompt({ password })
         return core.keptBack(space)
       },
       saveAgain: async ({ item, from, space }, sender) => {
@@ -1044,14 +1217,16 @@ export class Background {
         await core.restartSyncFile(space)
         await this.d.sync.showIcon()
       },
-      signOut: async ({ choice }, sender) => {
+      signOut: async ({ choice, repromptPassword }, sender) => {
         this.check(sender, pages)
         await this.needOpen()
+        await this.requireReprompt({ password: repromptPassword })
         const unsent = await core.signOut(choice)
         await this.d.sync.showIcon()
         return unsent
       },
-      account: ({ request }, sender) => this.account.handle(request, sender),
+      account: ({ request, repromptPassword, automated }, sender) =>
+        this.account.handle(request, sender, { repromptPassword, automated }),
 
       settings: async (_message, sender) => {
         this.check(sender, pages)
@@ -1064,9 +1239,20 @@ export class Background {
         // "Never lock" leaves a copy of the vault's key on this device, which a browser that keeps nothing across a restart can't make safe
         if (settings.autoLockMinutes === -1 && !this.d.vault.sessionTrusted)
           throw new BackgroundError('unsupported')
+        const current = await core.settings()
+        const disablingReprompt =
+          settings.passwordReprompt === false && current.passwordReprompt === true
+        const disablingAutomationLock =
+          settings.lockInAutomatedBrowsers === false && current.lockInAutomatedBrowsers !== false
+        if (
+          (disablingReprompt || disablingAutomationLock) &&
+          (password === undefined || password === '')
+        )
+          throw new BackgroundError('repromptRequired')
         const saved = await core.saveSettings(settings, password)
         await mirrorPrefs(saved)
         await mirrorPasskeyPrefs(saved)
+        await mirrorAutomationPrefs(saved)
         await syncPasskeyScripts()
         // "Never" keeps the vault's key on this device, and any other time takes it away
         await this.d.vault.keepOnDisk()
@@ -1154,6 +1340,7 @@ export class Background {
         touch: () => this.touch(),
         changed: () => this.changed(),
         opened: () => this.opened(),
+        checkAutomation: (reported) => this.checkAutomation(reported),
       }),
       // Added by unlock: the credentials that open the vault beside its password
       ...passkeyUnlockHandlers(this.d, {
@@ -1161,6 +1348,7 @@ export class Background {
         needOpen: () => this.needOpen(),
         touch: () => this.touch(),
         opened: () => this.opened(),
+        checkAutomation: (reported) => this.checkAutomation(reported),
       }),
       // Shared spaces (docs/plans/add-spaces.md)
       ...spacePageHandlers(this.d, {
@@ -1168,6 +1356,7 @@ export class Background {
         needOpen: () => this.needOpen(),
         touch: () => this.touch(),
         changed: () => this.changed(),
+        requireReprompt: (options) => this.requireReprompt(options),
       }),
       // Added by tools: docs/plans/add-vault-tools.md
       ...toolsHandlers({
@@ -1176,6 +1365,7 @@ export class Background {
         needOpen: () => this.needOpen(),
         touch: () => this.touch(),
         changed: () => this.changed(),
+        requireReprompt: (options) => this.requireReprompt(options),
       }),
       // The username generator (src/background/username.ts)
       ...usernameHandlers({
@@ -1217,6 +1407,7 @@ export class Background {
         onLock: (forget) => {
           this.d.vault.forgetters.add(forget)
         },
+        requireReprompt: (options) => this.requireReprompt(options),
       }),
       // Added by sends (end)
       // Keys, contacts and the PGP tools (keys.ts)
@@ -1224,6 +1415,8 @@ export class Background {
         needOpen: () => this.needOpen(),
         touch: () => this.touch(),
         changed: () => this.changed(),
+        checkAutomation: (reported) => this.checkAutomation(reported),
+        requireReprompt: (options) => this.requireReprompt(options),
       }),
       // Passkeys (docs/plans/add-passkeys.md)
       passkeys: async (_message, sender) => {
@@ -1270,6 +1463,7 @@ export class Background {
         touch: () => this.touch(),
         opened: () => this.opened(),
         changed: () => this.changed(),
+        checkAutomation: (reported) => this.checkAutomation(reported),
       }),
     }
   }
@@ -1287,13 +1481,24 @@ export class Background {
     if (frame === undefined || field === undefined) throw new BackgroundError('unknownField')
     // A menu the page's focus opened by itself is not the person using Klavidor: it must not keep an idle vault from locking
     if (via === 'click' || via === 'key') await this.touch()
-    const state = await core.state()
     const kind = { kind: field.kind }
     const host = frame.address === null ? null : hostOf(frame.address)
+    if (await this.checkAutomation()) {
+      const locked = await core.state()
+      return {
+        state: { ...locked, unlocked: false, automatedBrowser: true },
+        match: unknownMatch(host ?? ''),
+        logins: [],
+        codes: [],
+        field: kind,
+      }
+    }
+    const state = await core.state()
     if (!state.unlocked || frame.address === null)
       return { state, match: unknownMatch(host ?? ''), logins: [], codes: [], field: kind }
+    const reprompt = (await core.settings()).passwordReprompt === true
     if (field.kind === 'card' || field.kind === 'identity')
-      return this.formView(tabId, frameId, frame.address, state, kind, field.kind)
+      return this.formView(tabId, frameId, frame.address, state, kind, field.kind, reprompt)
     const match = await siteMatch(core, frame.address)
     const [allLogins, allCodes] = await Promise.all([core.logins(), core.codes()])
     const offered = match.logins.length + match.codes.length > 0
@@ -1310,7 +1515,15 @@ export class Background {
       : allCodes
     const url = new URL(frame.address)
     const page = { host: url.host, origin: url.origin, secure: url.protocol === 'https:' }
-    const view: MenuView = { state, match, page, logins, codes, field: kind }
+    const view: MenuView = {
+      state,
+      match,
+      page,
+      logins,
+      codes,
+      field: kind,
+      ...(reprompt ? { reprompt: true } : {}),
+    }
     if (state.sync?.problem === 'sessionEnded') view.signInAgain = true
     await this.passkeys.addTo(view, tabId, frameId, frame.documentId)
     if (field.kind === 'newPassword') {
@@ -1334,6 +1547,7 @@ export class Background {
     state: VaultState,
     kind: MenuView['field'],
     which: 'card' | 'identity',
+    reprompt = false,
   ): Promise<MenuView> {
     const { core } = this.d
     const url = new URL(address)
@@ -1355,6 +1569,7 @@ export class Background {
       codes: [],
       field: kind,
       form,
+      ...(reprompt ? { reprompt: true } : {}),
     }
     const first = <T extends { pinned: boolean; order: number }>(items: T[]): T[] =>
       [...items].sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.order - b.order)
@@ -1369,6 +1584,7 @@ export class Background {
         expired: card.expired,
         cardholder: card.cardholder,
         pinned: card.pinned,
+        ...(card.reprompt === true ? { reprompt: true } : {}),
       }))
     else
       view.identities = first(await core.identities()).map((identity) => ({
@@ -1378,6 +1594,7 @@ export class Background {
         email: identity.email,
         company: identity.company,
         pinned: identity.pinned,
+        ...(identity.reprompt === true ? { reprompt: true } : {}),
       }))
     return view
   }
@@ -1391,7 +1608,9 @@ export class Background {
     return {
       frame: async (_message, sender) => ({ tabId: sender.tabId, frameId: sender.frameId }),
 
-      fields: async ({ fields, asked }, sender) => {
+      fields: async ({ fields, asked, automated }, sender) => {
+        await this.automation.reportTab(sender.tabId, automated)
+        if (await this.checkAutomation(automated)) return { buttons: false, listOnFocus: false }
         const address = frameAddress(sender)
         await tabs.update(sender.tabId, (state) => {
           // Another document in the frame: a menu opened on the one before answers nothing about this one
@@ -1428,6 +1647,7 @@ export class Background {
       },
 
       sent: async ({ username, password, newPassword }, sender) => {
+        if (await this.checkAutomation()) return
         const address = frameAddress(sender)
         const host = address === null ? null : hostOf(address)
         // A sign-up sends its new password alone; a sign-in in two steps sends the username, then the
@@ -1472,6 +1692,7 @@ export class Background {
       },
 
       cardSent: async (sent, sender) => {
+        if (await this.checkAutomation()) return
         const address = frameAddress(sender)
         const host = address === null ? null : hostOf(address)
         if (address === null || host === null) return
@@ -1492,6 +1713,7 @@ export class Background {
       },
 
       identitySent: async (sent, sender) => {
+        if (await this.checkAutomation()) return
         const address = frameAddress(sender)
         const host = address === null ? null : hostOf(address)
         if (address === null || host === null) return
@@ -1510,6 +1732,7 @@ export class Background {
       },
 
       openMenu: async ({ fieldId, via }, sender) => {
+        if (await this.checkAutomation()) throw new BackgroundError('automatedBrowser')
         const state = await tabs.get(sender.tabId)
         if (!state.frames[sender.frameId]?.fields.some((field) => field.id === fieldId))
           throw new BackgroundError('unknownField')
@@ -1547,7 +1770,11 @@ export class Background {
       },
 
       // Passkeys (docs/plans/add-passkeys.md)
-      passkeyBegin: async (message, sender) => this.passkeys.begin(sender, message),
+      passkeyBegin: async (message, sender) => {
+        await this.automation.reportTab(sender.tabId, message.automated)
+        if (await this.checkAutomation(message.automated)) return { outcome: 'fallback' }
+        return this.passkeys.begin(sender, message)
+      },
       passkeyCancel: async ({ id }, sender) => this.passkeys.cancel(sender, id),
       passkeyStatus: async (_message, sender) => ({ active: await this.passkeys.status(sender) }),
     }
@@ -1590,7 +1817,10 @@ export class Background {
         return
       }
       const { core } = this.d
-      if (!(await core.state()).unlocked || (await core.settings()).fillOnLoad !== true) return
+      if (await this.checkAutomation()) return
+      if (!(await core.state()).unlocked) return
+      const settings = await core.settings()
+      if (settings.fillOnLoad !== true || settings.passwordReprompt === true) return
       const host = hostOf(address)
       if (host === null || (await isExcludedAnywhere(host))) return
       // The login's own rule, not what "Always suggest here" added: exactly one login matches
@@ -1598,6 +1828,7 @@ export class Background {
       const loginId = match.logins[0]
       if (match.lookAlikeOf !== undefined || match.logins.length !== 1 || loginId === undefined)
         return
+      if (await itemHasReprompt(core, { kind: 'login', id: loginId })) return
       const tab = await chrome.tabs.get(sender.tabId).catch(() => undefined)
       if (tab?.active !== true) return
       filling = true
@@ -1994,6 +2225,7 @@ export class Background {
 
   async onTabRemoved(tabId: number): Promise<void> {
     this.loading.delete(tabId)
+    this.automation.forgetTab(tabId)
     await this.forgetAutoFilled(tabId)
     await this.d.tabs.remove(tabId)
     await this.passkeys.forgetTab(tabId)
@@ -2053,13 +2285,16 @@ export class Background {
           frameId,
         }),
       )
+    let target: ContextTarget | null
     try {
-      return await ask()
+      target = await ask()
     } catch {
       // No script in the frame yet: the click gave the tab to activeTab, so it goes in now
       await injectContentScript(tabId, [frameId])
-      return ask()
+      target = await ask()
     }
+    if (target?.automated === true) await this.automation.reportTab(tabId, true)
+    return target
   }
 
   /**
@@ -2114,8 +2349,10 @@ export class Background {
     frameId: number,
     url: string | undefined,
   ): Promise<void> {
+    if (await this.checkAutomation()) return
     const target = await this.askTarget(tabId, frameId)
     if (target === null) return
+    if (await this.checkAutomation(target.automated)) return
     await this.applyTarget(action, tabId, frameId, url, target)
   }
 
@@ -2127,6 +2364,7 @@ export class Background {
     url: string | undefined,
     target: ContextTarget,
   ): Promise<void> {
+    if (await this.checkAutomation(target.automated)) return
     const { core, tabs } = this.d
     const address = url === undefined ? null : frameAddress({ url, origin: null })
     // The frame knows this field now, so a fill may name it
@@ -2199,6 +2437,7 @@ export class Background {
     if (action === undefined) return
     try {
       if (action === 'lock') return await this.d.vault.lock()
+      if (await this.checkAutomation()) return
       const target = tab ?? (await chrome.tabs.query({ active: true, currentWindow: true }))[0]
       const tabId = target?.id
       if (tabId === undefined) return
@@ -2270,6 +2509,7 @@ export class Background {
         focused.target,
       )
     // No field in focus: the page's own form, when the vault has one item for the site; else the person chooses in the popup
+    if (await this.checkAutomation()) return
     const match = await siteMatch(core, tab.url ?? null)
     const ids = action === 'login' ? match.logins : match.codes
     if (ids.length === 1) {
@@ -2316,6 +2556,10 @@ export interface BackgroundOptions {
   now?: () => number
   /** Where the clipboard is: the offscreen document (Chrome, Edge) unless told otherwise (Firefox). */
   clipboard?: ClipboardBackend
+  /** Whether the runtime reports browser automation (default `isAutomatedBrowser`). */
+  isAutomated?: () => boolean
+  /** Probes `navigator.webdriver` when the service worker lacks it (Chrome's offscreen probe); answers null by default. */
+  probeAutomation?: () => Promise<boolean | null>
   /** Whether the screen is locked, from a browser with no `idle` API to hear it from (Safari). */
   screenLocked?: () => Promise<boolean>
 }
@@ -2364,6 +2608,8 @@ export async function createBackground(
     autoLock,
     vault,
     now,
+    ...(options.isAutomated === undefined ? {} : { isAutomated: options.isAutomated }),
+    ...(options.probeAutomation === undefined ? {} : { probeAutomation: options.probeAutomation }),
     ...(options.screenLocked === undefined ? {} : { screenLocked: options.screenLocked }),
   })
   await bg.init()

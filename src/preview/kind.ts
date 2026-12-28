@@ -4,7 +4,7 @@
 
 export type PreviewKind = 'image' | 'pdf' | 'text'
 
-/** The image types that are shown, by file extension. An SVG is shown through an image, which runs none of its scripts. */
+/** The raster image types that are shown, by file extension. SVGs are download-only because an SVG blob opened in a new tab renders `<foreignObject>` HTML/CSS on the extension origin. */
 const imageByExtension: ReadonlyMap<string, string> = new Map([
   ['png', 'image/png'],
   ['jpg', 'image/jpeg'],
@@ -13,7 +13,6 @@ const imageByExtension: ReadonlyMap<string, string> = new Map([
   ['webp', 'image/webp'],
   ['bmp', 'image/bmp'],
   ['avif', 'image/avif'],
-  ['svg', 'image/svg+xml'],
 ])
 
 const imageTypes = new Set(imageByExtension.values())

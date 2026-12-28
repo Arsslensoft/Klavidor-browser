@@ -1,8 +1,9 @@
 // What a held item holds, and the changes a sync could not keep: for the own vault (the sync card) and for a server space.
-import { useState } from 'preact/hooks'
+import { useEffect, useState } from 'preact/hooks'
 import type { HeldContentView, HeldItemView, HeldRow, KeptBackView } from '../shared/spaces-api'
 import { Button, Confirm, Group, Notice, useLoad, useToast } from '../shared/ui/components'
 import { errorMessage, t, tCount } from '../shared/ui/i18n'
+import { repromptCancelled, withReprompt } from './reprompt'
 import { ask } from './send'
 
 /** The words for a value of a held item: a field this page knows, or the name it has in the item. */
@@ -96,8 +97,15 @@ export function KeptBack(props: { space?: string; lastSync?: number }) {
   const [replacing, setReplacing] = useState<KeptBackView['lost'][number]>()
   const at = props.space === undefined ? {} : { space: props.space }
   const found = useLoad<KeptBackView>(() => ask('keptBack', at), [props.space, props.lastSync])
+  // The contents the vault password was given for, until a sync may have changed them
+  const [opened, setOpened] = useState<KeptBackView>()
+  useEffect(() => setOpened(undefined), [props.space, props.lastSync])
   const notKept = (found.value?.notKept ?? []).filter((change) => change.count > 0)
-  const lost = found.value?.lost ?? []
+  const lost = (found.value?.lost ?? []).map((version) =>
+    version.withheld === true
+      ? (opened?.lost.find((other) => other.id === version.id) ?? version)
+      : version,
+  )
   if (notKept.length === 0 && lost.length === 0) return null
   const act = async (work: () => Promise<unknown>) => {
     try {
@@ -106,6 +114,22 @@ export function KeptBack(props: { space?: string; lastSync?: number }) {
       say(errorMessage(error))
     }
     await found.reload()
+  }
+  const show = async () => {
+    try {
+      const full = await withReprompt(
+        (password) =>
+          ask('keptBack', {
+            ...at,
+            contents: true,
+            ...(password === undefined ? {} : { password }),
+          }),
+        'show',
+      )
+      if (full !== repromptCancelled) setOpened(full)
+    } catch (error) {
+      say(errorMessage(error))
+    }
   }
   return (
     <div class="removal-guard" role="group">
@@ -179,8 +203,14 @@ export function KeptBack(props: { space?: string; lastSync?: number }) {
       {lost.map((version) => (
         <Group pad key={version.id}>
           <p>{t('popup_lost', version.name || version.id.slice(0, 8))}</p>
-          <HeldRows rows={version.rows} />
-          {version.current !== undefined && (
+          {version.withheld === true ? (
+            <div class="actions start">
+              <Button onClick={() => void show()}>{t('popup_lostShow')}</Button>
+            </div>
+          ) : (
+            <HeldRows rows={version.rows} />
+          )}
+          {version.withheld !== true && version.current !== undefined && (
             <>
               <p class="strong">{t('popup_lostCurrent')}</p>
               <HeldRows rows={version.current} />

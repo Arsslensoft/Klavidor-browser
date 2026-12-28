@@ -56,5 +56,10 @@
   "menu_update": "Update",
   "menu_not_now": "Not now",
   "menu_never": "Never for this site",
-  "menu_hide_here": "Hide Klavidor’s button on this site"
+  "menu_hide_here": "Hide Klavidor’s button on this site",
+  "menu_reprompt_title": "Vault password required",
+  "menu_reprompt_body": "Klavidor asks for your vault password in its own window, never in a page. Open Klavidor from its toolbar button to confirm.",
+  "menu_reprompt_required": "Confirm your vault password in Klavidor’s own window to fill this item.",
+  "menu_automated_title": "Automated browser detected",
+  "menu_automated_body": "Klavidor stays locked and refuses autofill in browsers driven by automation. Do not unlock Klavidor in a browser controlled by an outside agent."
 }

@@ -608,6 +608,7 @@ export function Home(props: {
                       key={code.id}
                       code={code}
                       live={live}
+                      reprompt={vault.settings.passwordReprompt === true}
                       onEdit={(id) => props.onRoute({ name: 'codeEdit', id })}
                     />
                   ))}

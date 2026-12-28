@@ -281,14 +281,33 @@ describe('the top frame vouching for a frame', () => {
     expect(ask(make(true, beside))).toEqual({ ok: false })
   })
 
-  it('tells the frame being filled which iframe it is, by the first challenge that reaches it', async () => {
+  it('tells the frame being filled which iframe it is, by the first challenge that reaches it from window.top', async () => {
     const c = make(false)
-    const said = (data: unknown, isTrusted = true) =>
-      c.heardMessage({ isTrusted, data } as MessageEvent)
-    said({ kemlockFrame: token, at: 3 }, false)
+    const said = (data: unknown, isTrusted = true, source: unknown = window.top) =>
+      c.heardMessage({ isTrusted, data, source } as MessageEvent)
+    // Untrusted and non-top sources (e.g. a visible child iframe relaying to a hidden grandchild) are ignored (KB-M03)
+    said({ kemlockFrame: token, at: 3 }, false, window.top)
+    said({ kemlockFrame: token, at: 9 }, true, {} as Window)
     const asked = c.handle({ kind: 'frameIndex', token })
     said({ kemlockFrame: token, at: 1 })
     said({ kemlockFrame: token, at: 2 })
-    await expect(asked).resolves.toEqual({ at: 1 })
+    await expect(asked).resolves.toEqual({ at: 1, directChild: true })
+  })
+
+  it('refuses frameIndex and ignores challenges in a nested grandchild iframe (window.parent !== window.top) (KB-M03)', async () => {
+    const originalParent = Object.getOwnPropertyDescriptor(window, 'parent')
+    const fakeParent = {} as Window
+    Object.defineProperty(window, 'parent', { value: fakeParent, configurable: true })
+    try {
+      const c = make(false)
+      c.heardMessage({
+        isTrusted: true,
+        source: window.top,
+        data: { kemlockFrame: token, at: 0 },
+      } as MessageEvent)
+      expect(c.handle({ kind: 'frameIndex', token })).toEqual({ at: null, directChild: false })
+    } finally {
+      if (originalParent !== undefined) Object.defineProperty(window, 'parent', originalParent)
+    }
   })
 })

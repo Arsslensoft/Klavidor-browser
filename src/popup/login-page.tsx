@@ -31,6 +31,7 @@ import { useLiveCodes } from './live'
 import { passkeysOfWebsites } from './passkey-format'
 import { LoginPasskeys, usePasskeys } from './passkeys'
 import { PasswordLine } from './logins'
+import { ItemRepromptToggle, repromptCancelled, withReprompt } from './reprompt'
 import type { Route } from './route'
 import { ask } from './send'
 import { openSendsTab } from './sends'
@@ -111,7 +112,15 @@ export function LoginPage(props: {
   // The background reads the password and keeps it for the Sends tab; the tab is opened with a token, never with the password
   const sendPassword = async () => {
     try {
-      const made = await ask('sendFromLogin', { id: login.id })
+      const made = await withReprompt(
+        (password) =>
+          ask('sendFromLogin', {
+            id: login.id,
+            ...(password === undefined ? {} : { password }),
+          }),
+        'send',
+      )
+      if (made === repromptCancelled) return
       if (!made.ok) {
         say(sendProblemText(made))
         return
@@ -372,6 +381,7 @@ export function LoginPage(props: {
                     code={code}
                     live={live}
                     variant="detail"
+                    reprompt={vault.settings.passwordReprompt === true}
                     sub={`${codeName(code)} · ${code.account}`}
                   />
                   {backup !== undefined && (
@@ -503,6 +513,13 @@ export function LoginPage(props: {
           fields={login.fields}
           secretsHidden={login.space?.passwordHidden}
         />
+        {login.space?.canEdit !== false && (
+          <ItemRepromptToggle
+            item={{ kind: 'login', id: login.id }}
+            reprompt={login.reprompt === true}
+            onChanged={() => vault.reload()}
+          />
+        )}
         <LinksSection
           item={{ kind: 'login', id: login.id }}
           onRoute={props.onRoute}

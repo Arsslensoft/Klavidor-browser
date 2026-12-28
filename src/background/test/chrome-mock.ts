@@ -57,6 +57,8 @@ export interface ChromeMock {
   granted: Set<string>
   /** Whether an offscreen document is open, and the clipboard it and Firefox's page write. */
   offscreen: { open: boolean; created: number }
+  /** Value returned by the offscreen document's `webdriver` automation probe. */
+  offscreenAutomated: boolean
   clipboard: string
   /** `runtime.sendMessage` calls (the background to its own pages). */
   runtimeMessages: unknown[]
@@ -90,6 +92,7 @@ function offscreenReply(mock: ChromeMock, message: unknown): unknown {
   if (m.target !== 'offscreen') return undefined
   if (m.kind === 'write') mock.clipboard = m.value ?? ''
   if (m.kind === 'read') return { ok: true, value: mock.clipboard }
+  if (m.kind === 'webdriver') return { ok: true, automated: mock.offscreenAutomated }
   return { ok: true }
 }
 
@@ -124,6 +127,7 @@ export function installChromeMock(): ChromeMock {
     registered: new Map(),
     granted: new Set<string>(),
     offscreen: { open: false, created: 0 },
+    offscreenAutomated: false,
     clipboard: '',
     runtimeMessages: [] as unknown[],
     notifications: new Map<string, chrome.notifications.NotificationCreateOptions>(),

@@ -95,8 +95,11 @@ extension VaultItems on VaultService {
     await store.flush();
   });
 
-  Map<String, Object?> _noteView(SecureNote note, int order) =>
-      _noted(noteView(note, order: order, fields: fieldViews(note.fields), links: linkCount(note.id)), note.spaceId, note.id);
+  Map<String, Object?> _noteView(SecureNote note, int order) => _noted(
+    noteView(note, order: order, fields: fieldViews(note.fields), links: linkCount(note.id), reprompt: itemHasReprompt('note', note.id)),
+    note.spaceId,
+    note.id,
+  );
 
   /// The notes, by title only.
   List<Map<String, Object?>> notes() {
@@ -109,7 +112,13 @@ extension VaultItems on VaultService {
     requireSession();
     final note = _find(live.notes, id, 'note');
     return _noted(
-      noteFull(note, order: live.notes.indexOf(note), fields: fieldViews(note.fields), links: linkCount(note.id)),
+      noteFull(
+        note,
+        order: live.notes.indexOf(note),
+        fields: fieldViews(note.fields),
+        links: linkCount(note.id),
+        reprompt: itemHasReprompt('note', note.id),
+      ),
       note.spaceId,
       note.id,
     );
@@ -160,6 +169,7 @@ extension VaultItems on VaultService {
     final failures = refs == null
         ? const <String>[]
         : await VaultLinks(this).setLinksOf('note', saved.id, VaultLinks(this).rebaseLinks('note', saved.id, refs, input['linksBase']));
+    if (input['reprompt'] is bool) await setItemReprompt('note', saved.id, input['reprompt']! as bool);
     final stored = _find(live.notes, saved.id, 'note');
     return {..._noteView(stored, live.notes.indexOf(stored)), if (failures.isNotEmpty) 'linkFailures': failures};
   }
@@ -187,15 +197,32 @@ extension VaultItems on VaultService {
     return [for (final (i, card) in live.cards.indexed) _cardView(card, i, now)];
   }
 
-  Map<String, Object?> _cardView(PaymentCard card, int order, DateTime now) =>
-      _noted(cardView(card, order: order, now: now, fields: fieldViews(card.fields), links: linkCount(card.id)), card.spaceId, card.id);
+  Map<String, Object?> _cardView(PaymentCard card, int order, DateTime now) => _noted(
+    cardView(
+      card,
+      order: order,
+      now: now,
+      fields: fieldViews(card.fields),
+      links: linkCount(card.id),
+      reprompt: itemHasReprompt('card', card.id),
+    ),
+    card.spaceId,
+    card.id,
+  );
 
   /// A card whole: number, security code and PIN too.
   Map<String, Object?> revealCard(String id) {
     requireSession();
     final card = _find(live.cards, id, 'card');
     return _noted(
-      cardFull(card, order: live.cards.indexOf(card), now: platform.clock(), fields: fieldViews(card.fields), links: linkCount(card.id)),
+      cardFull(
+        card,
+        order: live.cards.indexOf(card),
+        now: platform.clock(),
+        fields: fieldViews(card.fields),
+        links: linkCount(card.id),
+        reprompt: itemHasReprompt('card', card.id),
+      ),
       card.spaceId,
       card.id,
     );
@@ -290,6 +317,7 @@ extension VaultItems on VaultService {
     final failures = refs == null
         ? const <String>[]
         : await VaultLinks(this).setLinksOf('card', saved.id, VaultLinks(this).rebaseLinks('card', saved.id, refs, input['linksBase']));
+    if (input['reprompt'] is bool) await setItemReprompt('card', saved.id, input['reprompt']! as bool);
     final stored = _find(live.cards, saved.id, 'card');
     final index = live.cards.indexOf(stored);
     return {..._cardView(stored, index, platform.clock()), if (failures.isNotEmpty) 'linkFailures': failures};
@@ -316,7 +344,14 @@ extension VaultItems on VaultService {
   }
 
   Map<String, Object?> _identityView(Identity identity, int order, DateTime now) => _noted(
-    identityView(identity, order: order, now: now, fields: fieldViews(identity.fields), links: linkCount(identity.id)),
+    identityView(
+      identity,
+      order: order,
+      now: now,
+      fields: fieldViews(identity.fields),
+      links: linkCount(identity.id),
+      reprompt: itemHasReprompt('identity', identity.id),
+    ),
     identity.spaceId,
     identity.id,
   );
@@ -332,6 +367,7 @@ extension VaultItems on VaultService {
         now: platform.clock(),
         fields: fieldViews(identity.fields),
         links: linkCount(identity.id),
+        reprompt: itemHasReprompt('identity', identity.id),
       ),
       identity.spaceId,
       identity.id,
@@ -535,6 +571,7 @@ extension VaultItems on VaultService {
         ? const <String>[]
         : await VaultLinks(this)
               .setLinksOf('identity', saved.id, VaultLinks(this).rebaseLinks('identity', saved.id, refs, input['linksBase']));
+    if (input['reprompt'] is bool) await setItemReprompt('identity', saved.id, input['reprompt']! as bool);
     final stored = _find(live.identities, saved.id, 'identity');
     final index = live.identities.indexOf(stored);
     return {..._identityView(stored, index, platform.clock()), if (failures.isNotEmpty) 'linkFailures': failures};

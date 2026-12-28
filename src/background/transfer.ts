@@ -38,6 +38,8 @@ export interface TransferHost {
   opened(): Promise<void>
   /** A change was made in the browser: sync follows shortly. */
   changed(): Promise<void>
+  /** True when the browser reports automation and the guard keeps the vault locked. */
+  checkAutomation(reported?: boolean): Promise<boolean>
 }
 
 /** Only the transfer tab may ask: the popup closes with a file dialog, and no other page has a use for it. */
@@ -54,10 +56,12 @@ export function transferHandlers(host: TransferHost): TransferImpl {
     await host.touch()
   }
   return {
-    transferUnlock: async ({ password }, sender) => {
+    transferUnlock: async ({ password, automated }, sender) => {
       check(sender)
+      if (await host.checkAutomation(automated)) throw new BackgroundError('automatedBrowser')
       if (!(await core.state()).exists) throw new BackgroundError('noVault')
       const result = await core.unlock(password)
+      if (await host.checkAutomation()) throw new BackgroundError('automatedBrowser')
       if (result.ok) await host.opened()
       return result
     },
@@ -93,8 +97,11 @@ export function transferHandlers(host: TransferHost): TransferImpl {
       // A locked vault has dropped the file already
       if ((await core.state()).unlocked) await core.transferCancel(token)
     },
-    transferExportInfo: async (_message, sender) => {
-      await use(sender)
+    transferExportInfo: async ({ automated }, sender) => {
+      check(sender)
+      if (await host.checkAutomation(automated)) throw new BackgroundError('automatedBrowser')
+      await host.needOpen()
+      await host.touch()
       return core.transferExportInfo()
     },
     transferExport: async (request, sender) => {

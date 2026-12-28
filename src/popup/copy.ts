@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 import type { PageApi } from '../shared/api'
 import { useToast } from '../shared/ui/components'
 import { errorMessage, t } from '../shared/ui/i18n'
+import { repromptCancelled, withReprompt } from './reprompt'
 import { ask } from './send'
 
 type What = Parameters<PageApi['copy']>[0]['what']
@@ -46,12 +47,18 @@ export function useCopy(): (
   const say = useToast()
   return async (what, id, value, documentId) => {
     try {
-      await ask('copy', {
-        what,
-        id,
-        ...(value === undefined ? {} : { value }),
-        ...(documentId === undefined ? {} : { documentId }),
-      })
+      const done = await withReprompt(
+        (password) =>
+          ask('copy', {
+            what,
+            id,
+            ...(value === undefined ? {} : { value }),
+            ...(documentId === undefined ? {} : { documentId }),
+            ...(password === undefined ? {} : { password }),
+          }),
+        'copy',
+      )
+      if (done === repromptCancelled) return false
       say(t(said[what]), t('popup_clipboardClears', clipboardSeconds))
       return true
     } catch (error) {

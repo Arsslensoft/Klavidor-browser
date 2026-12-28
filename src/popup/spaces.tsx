@@ -18,6 +18,7 @@ import { Icon } from '../shared/ui/icons'
 import type { Vault } from './data'
 import type { Route } from './route'
 import { moveItem } from './move'
+import { repromptCancelled } from './reprompt'
 import { ask } from './send'
 import { SpaceContact } from './space-contact'
 import { SpacePage } from './space-page'
@@ -543,6 +544,7 @@ export function SpaceDetail(props: {
         id: props.id,
         space: target === '' ? null : target,
       })
+      if (id === repromptCancelled) return
       setOpen(false)
       props.onMoved(id)
     } catch (error) {
@@ -640,12 +642,13 @@ function CollectionMove(props: {
   const move = async () => {
     setBusy(true)
     try {
-      await ask('moveItem', {
+      const moved = await moveItem({
         itemKind: props.kind,
         id: props.id,
         space: props.space.id,
         collection: chosen,
       })
+      if (moved === repromptCancelled) return
       setOpen(false)
       say(t('spaces_collectionMoved'))
       props.onMoved()

@@ -34,6 +34,8 @@ export interface PasskeyUnlockContext {
   touch(): Promise<void>
   /** What opening the vault does besides the core's (the session, the idle time, the icon, the first sync). */
   opened(): Promise<void>
+  /** True when the browser reports automation and the guard keeps the vault locked. */
+  checkAutomation(reported?: boolean): Promise<boolean>
 }
 
 export function passkeyUnlockHandlers(
@@ -78,13 +80,15 @@ export function passkeyUnlockHandlers(
       await context.touch()
       return core.removePasskeyUnlock(id)
     },
-    unlockWithPasskey: async ({ credentialId, prfOutput }, sender) => {
+    unlockWithPasskey: async ({ credentialId, prfOutput, automated }, sender) => {
       context.check(sender, unlockPage)
+      if (await context.checkAutomation(automated)) throw new BackgroundError('automatedBrowser')
       const state = await core.state()
       if (!state.exists) throw new BackgroundError('noVault')
       // Opened already, by the password in the popup while this page waited: nothing more to do
       if (state.unlocked) return { ok: true, wrongPasswords: 0 }
       const result = await core.unlockWithPasskey({ credentialId, prfOutput })
+      if (await context.checkAutomation()) throw new BackgroundError('automatedBrowser')
       if (result.ok) await context.opened()
       return result
     },

@@ -106,7 +106,7 @@ describe('the preview tab', () => {
     expect(revoked).toEqual(['blob:kemlock/1'])
   })
 
-  it('shows a note’s attachment of any claimed type as the type its kind fixes, never as HTML', async () => {
+  it('shows a note’s SVG attachment as download-only and never creates an SVG or HTML blob URL (KB-M04)', async () => {
     location.hash = '#note/n1/a1'
     background.reset(holding('trick.svg', 'text/html', bytesOf('<svg onload=alert(1)/>')))
     const root = await mountTab()
@@ -114,9 +114,30 @@ describe('the preview tab', () => {
       ref: { kind: 'note', id: 'n1' },
       attachmentId: 'a1',
     })
-    expect(created[0]?.type).toBe('image/svg+xml')
-    expect(root.querySelector('img.preview-image')).not.toBeNull()
-    expect(root.querySelector('iframe, object, embed')).toBeNull()
+    expect(created).toEqual([])
+    expect(text(root)).toContain(t('files_previewUnsupported'))
+    expect(root.querySelector('img.preview-image, iframe, object, embed')).toBeNull()
+  })
+
+  it('reports automated: true on initial mount when navigator.webdriver is true (KB-N02)', async () => {
+    const desc = Object.getOwnPropertyDescriptor(navigator, 'webdriver')
+    Object.defineProperty(navigator, 'webdriver', { value: true, configurable: true })
+    try {
+      location.hash = '#file/f1'
+      background.reset(
+        holding('cat.png', 'image/png', bytesOf('png'), {
+          openItemFile: () => {
+            throw new Error('automatedBrowser')
+          },
+        }),
+      )
+      const root = await mountTab()
+      expect(background.of('openItemFile')[0]?.args).toMatchObject({ automated: true })
+      expect(root.querySelector('img.preview-image')).toBeNull()
+    } finally {
+      if (desc !== undefined) Object.defineProperty(navigator, 'webdriver', desc)
+      else Reflect.deleteProperty(navigator, 'webdriver')
+    }
   })
 
   it('shows plain text as text, not as markup', async () => {

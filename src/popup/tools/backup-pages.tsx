@@ -16,6 +16,7 @@ import {
 } from '../../shared/ui/components'
 import { t, tCount } from '../../shared/ui/i18n'
 import type { Vault } from '../data'
+import { repromptCancelled, withReprompt } from '../reprompt'
 import { useDraft } from '../use-draft'
 import { isStale, toolsError } from './errors'
 import { ask } from '../send'
@@ -157,7 +158,21 @@ export function BackupServicePage(props: {
 }) {
   const { serviceId, vault } = props
   const say = useToast()
-  const detail = useLoad(() => ask('backupDetail', { serviceId }), [serviceId])
+  const detail = useLoad(async () => {
+    const result = await withReprompt(
+      (password) =>
+        ask('backupDetail', {
+          serviceId,
+          ...(password === undefined ? {} : { password }),
+        }),
+      'show',
+    )
+    if (result === repromptCancelled) {
+      props.onBack()
+      return undefined
+    }
+    return result
+  }, [serviceId])
   const [shown, setShown] = useState(false)
   const [adding, setAdding] = useState('')
   const [addingOpen, setAddingOpen] = useState(false)

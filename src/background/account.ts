@@ -72,6 +72,50 @@ const accountPageOnly: ReadonlySet<AccountOp> = new Set([
   'secretKeyUse',
 ])
 
+/**
+ * Sensitive account operations that disclose recovery/2FA secrets or modify account-level security
+ * controls and therefore require vault-password re-prompt when whole-vault `passwordReprompt` is on.
+ */
+const repromptOps: ReadonlySet<AccountOp> = new Set([
+  // A new account takes this vault to it, as a sign-in does
+  'register',
+  'approve',
+  'signOutDevice',
+  'emergencyInvite',
+  'emergencyConfirm',
+  'kitMake',
+  'kitKeep',
+  'kitRemove',
+  'recoveryCode',
+  'totpBegin',
+  'totpConfirm',
+  'totpOff',
+  'emailConfirm',
+  'emailOff',
+  'securityKeyAdd',
+  'securityKeyRemove',
+  'passkeyAdd',
+  'passkeyRemove',
+  'vaultKeyStart',
+  'vaultKeyResume',
+  'vaultKeySpaces',
+  'vaultKeyDeleteItem',
+  'secretKeyStart',
+  'secretKeyAdd',
+  'secretKeyUse',
+  'deviceRequests',
+  'changePassword',
+  'emailChange',
+  'emailChangeConfirm',
+  'deleteAccount',
+])
+
+function needsAccountReprompt(request: AccountRequest): boolean {
+  return (
+    repromptOps.has(request.op) || (request.op === 'emergencyStep' && request.step === 'approve')
+  )
+}
+
 /** Ops that change what the first sync does, so the toolbar's icon is read again after them. */
 const changesSync: ReadonlySet<AccountOp> = new Set(['register', 'moveCancel'])
 
@@ -91,7 +135,13 @@ function kindOf(kind: string): string {
 export class AccountManager {
   private seenChain: Promise<unknown> = Promise.resolve()
 
-  constructor(private readonly d: Deps) {}
+  constructor(
+    private readonly d: Deps,
+    private readonly checkAutomation: (reported?: boolean) => Promise<boolean> = async () => false,
+    private readonly requireReprompt: (options: {
+      password?: string
+    }) => Promise<void> = async () => undefined,
+  ) {}
 
   private serialSeen<T>(work: () => Promise<T>): Promise<T> {
     const next = this.seenChain.then(work, work)
@@ -108,7 +158,11 @@ export class AccountManager {
   /* The calls                                                                                     */
   /* ------------------------------------------------------------------------------------------- */
 
-  async handle(request: AccountRequest, sender: PageSender): Promise<AccountResult> {
+  async handle(
+    request: AccountRequest,
+    sender: PageSender,
+    options?: { repromptPassword?: string; automated?: boolean },
+  ): Promise<AccountResult> {
     if (!allowed.includes(sender.page)) throw new BackgroundError('refused')
     if (accountPageOnly.has(request.op) && sender.page !== 'account')
       throw new BackgroundError('refused')
@@ -118,11 +172,16 @@ export class AccountManager {
       (sender.page === 'setup' || (request.space === undefined && sender.page !== 'account'))
     )
       throw new BackgroundError('refused')
+    if (await this.checkAutomation(options?.automated))
+      throw new BackgroundError('automatedBrowser')
     const state = await this.d.core.state()
     if (!state.exists) throw new BackgroundError('noVault')
     if (!state.unlocked) throw new BackgroundError('locked')
     const { core } = this.d
     if (core.account === undefined) throw new BackgroundError('unsupported')
+    if (needsAccountReprompt(request)) {
+      await this.requireReprompt({ password: options?.repromptPassword })
+    }
     // The person at the account page is using Klavidor: what they press there, and, while it follows a replacement of the
     // vault key, that they typed or clicked since it last asked
     const used =

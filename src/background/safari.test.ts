@@ -5,7 +5,8 @@ import { browserHooks } from './browser-hooks'
 import { createMenus, menuItems, parentMenuId } from './menus'
 import { contentScriptId, dropContentScripts, syncContentScripts } from './site-access'
 import { installChromeMock, type ChromeMock } from './test/chrome-mock'
-import { harness, popup, report, until, useClock } from './test/harness'
+import { harness, menuFrame, popup, report, until, useClock } from './test/harness'
+import { assertion, creation } from './test/passkey-kit'
 
 let mock: ChromeMock
 beforeEach(() => {
@@ -239,6 +240,109 @@ describe('the whole background with what Safari lacks taken away', () => {
     expect(mock.session.has('kemlock_backup_used')).toBe(false)
     expect(mock.session.has('kemlock_recent')).toBe(false)
     expect(mock.session.has('kemlock.sessionKey')).toBe(false)
+    expect(mock.session.has('kemlock_clipboard')).toBe(false)
+    expect(mock.session.has('kemlock_clipboard_key')).toBe(false)
+    h.done()
+  })
+
+  it('refuses untracked in-page menu fills on Safari, while popup fills and passkeys go on (KB-M06)', async () => {
+    asSafari()
+    const h = await harness({ mock, unlocked: true })
+    const url = 'https://accounts.orbit-cloud.com/sign-in'
+    mock.tabs.set(7, { id: 7, url, active: true, windowId: 1 })
+    const fields = [
+      { id: 'u', kind: 'username' },
+      { id: 'p', kind: 'password' },
+      { id: 'c', kind: 'code' },
+    ]
+    await report(h, url, fields)
+    const login = (await h.ok<{ id: string }[]>({ kind: 'logins' }, popup))[0]!
+    const code = (await h.ok<{ id: string }[]>({ kind: 'codes' }, popup))[0]!
+    const sender = {
+      id: 'kemlockid',
+      url,
+      origin: 'https://accounts.orbit-cloud.com',
+      tab: { id: 7 } as chrome.tabs.Tab,
+      frameId: 0,
+    }
+    const { token } = await h.ok<{ token: string }>({ kind: 'openMenu', fieldId: 'u' }, sender)
+    // Untracked in-page menu fill of login or code is refused with `elsewhere` on Safari
+    expect(
+      await h.send(
+        { kind: 'fill', tabId: 7, frameId: 0, fieldId: 'u', loginId: login.id, token },
+        menuFrame,
+      ),
+    ).toEqual({ ok: false, error: 'elsewhere' })
+    const { token: codeToken } = await h.ok<{ token: string }>(
+      { kind: 'openMenu', fieldId: 'c' },
+      sender,
+    )
+    expect(
+      await h.send(
+        { kind: 'fill', tabId: 7, frameId: 0, fieldId: 'c', codeId: code.id, token: codeToken },
+        menuFrame,
+      ),
+    ).toEqual({ ok: false, error: 'elsewhere' })
+    // Popup fill still succeeds on Safari
+    await h.ok({ kind: 'fill', tabId: 7, loginId: login.id }, popup)
+
+    // The popup can't answer a page's passkey request, and what is made or signed is bound to the site's own origin: the card and
+    // the field's menu answer it, though Safari can't say that nothing covers them
+    await h.ok({ kind: 'saveSettings', settings: { passkeys: true } }, popup)
+    mock.tabReply = (sent) => {
+      const { kind } = sent.message as { kind: string }
+      return kind === 'passkeyPrompt' || kind === 'passkeyPing' ? { ok: true } : undefined
+    }
+    await h.ok(
+      {
+        kind: 'passkeyBegin',
+        id: 'req-create-safari',
+        type: 'create',
+        conditional: false,
+        options: creation({ rp: { id: 'accounts.orbit-cloud.com', name: 'Orbit' } }),
+      },
+      sender,
+    )
+    const promptSent = mock.sentToTabs.find(
+      (s) => (s.message as { kind?: string }).kind === 'passkeyPrompt',
+    )
+    const cardToken = (promptSent?.message as { token: string }).token
+    await h.ok({ kind: 'passkeyAnswer', tabId: 7, token: cardToken, action: 'save' }, menuFrame)
+    expect(await h.core.findPasskeys('accounts.orbit-cloud.com', [])).toHaveLength(1)
+
+    const savedPasskey = await h.core.createPasskey(
+      creation({ rp: { id: 'accounts.orbit-cloud.com', name: 'Orbit' } }),
+      'https://accounts.orbit-cloud.com',
+    )
+    await h.ok(
+      {
+        kind: 'passkeyBegin',
+        id: 'req-cond-safari',
+        type: 'get',
+        conditional: true,
+        options: assertion({ rpId: 'accounts.orbit-cloud.com' }),
+      },
+      sender,
+    )
+    const { token: condToken } = await h.ok<{ token: string }>(
+      { kind: 'openMenu', fieldId: 'u' },
+      sender,
+    )
+    await h.ok(
+      {
+        kind: 'passkeyChoose',
+        tabId: 7,
+        frameId: 0,
+        fieldId: 'u',
+        passkeyId: savedPasskey.passkeyId,
+        token: condToken,
+      },
+      menuFrame,
+    )
+    const results = mock.sentToTabs.filter(
+      (s) => (s.message as { kind?: string }).kind === 'passkeyDone',
+    )
+    expect(results.at(-1)?.message).toMatchObject({ result: { outcome: 'credential' } })
     h.done()
   })
 })

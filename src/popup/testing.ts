@@ -45,6 +45,8 @@ import shellEn from '../../locales/parts/shell.en.json'
 import shellFr from '../../locales/parts/shell.fr.json'
 import webcheckEn from '../../locales/parts/webcheck.en.json'
 import webcheckFr from '../../locales/parts/webcheck.fr.json'
+import hardeningEn from '../../locales/parts/hardening.en.json'
+import hardeningFr from '../../locales/parts/hardening.fr.json'
 import type {
   BackupCodeView,
   CardView,
@@ -365,6 +367,7 @@ const messageSets = {
     ...fillEn,
     ...shellEn,
     ...webcheckEn,
+    ...hardeningEn,
   } as Record<string, string>,
   fr: {
     ...baseFr,
@@ -388,6 +391,7 @@ const messageSets = {
     ...fillFr,
     ...shellFr,
     ...webcheckFr,
+    ...hardeningFr,
   } as Record<string, string>,
 }
 

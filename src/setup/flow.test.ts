@@ -70,6 +70,26 @@ describe('where setup starts', () => {
     expect(open.place).toBe('kemlock')
   })
 
+  it('drops plaintext Secret Key sheet state when the vault locks (KB-N03)', () => {
+    const onSheet = run([
+      { type: 'loaded', mode: 'again', vault: vault() },
+      { type: 'place', place: 'kemlock' },
+      { type: 'address', text: 'vault.example' },
+      { type: 'accessGranted' },
+      step({
+        step: 'secretKeySheet',
+        server: 'https://vault.example',
+        email: 'sam@example.com',
+        secretKey: 'KL2-SECRET-KEY-99999',
+        qr: { size: 1, modules: '1' },
+      }),
+    ])
+    expect(onSheet.screen.name).toBe('secretKeySheet')
+    const afterLock = run([{ type: 'locked' }], onSheet)
+    expect(afterLock.screen).toEqual({ name: 'unlock', wrongPasswords: 0, then: { name: 'form' } })
+    expect(JSON.stringify(afterLock)).not.toContain('KL2-SECRET-KEY-99999')
+  })
+
   it('opens the remove confirmation without reading the vault', () => {
     expect(run([{ type: 'loaded', mode: 'remove', vault: null }]).screen.name).toBe('remove')
   })

@@ -805,6 +805,139 @@ void main() {
       );
     });
 
+    test('verifies vault password and persists hardening settings and per-item re-prompt', () async {
+      final defaults = await object(core, 'settings');
+      expect(defaults['passwordReprompt'], isFalse);
+      expect(defaults['lockInAutomatedBrowsers'], isTrue);
+
+      await expectLater(core.call('verifyPassword', ['wrong']), failure('wrongPassword'));
+      expect(await core.call('verifyPassword', [password]), isNull);
+
+      // Turning passwordReprompt on needs no password; turning it or lockInAutomatedBrowsers off requires the vault password
+      expect(
+        (await object(core, 'saveSettings', [
+          {'passwordReprompt': true},
+        ]))['passwordReprompt'],
+        isTrue,
+      );
+      await expectLater(
+        core.call('saveSettings', [
+          {'passwordReprompt': false},
+        ]),
+        failure(CoreFailure.invalid),
+      );
+      await expectLater(
+        core.call('saveSettings', [
+          {'passwordReprompt': false},
+          'wrong',
+        ]),
+        failure('wrongPassword'),
+      );
+      expect(
+        (await object(core, 'saveSettings', [
+          {'passwordReprompt': false},
+          password,
+        ]))['passwordReprompt'],
+        isFalse,
+      );
+      await expectLater(
+        core.call('saveSettings', [
+          {'lockInAutomatedBrowsers': false},
+        ]),
+        failure(CoreFailure.invalid),
+      );
+      expect(
+        (await object(core, 'saveSettings', [
+          {'lockInAutomatedBrowsers': false},
+          password,
+        ]))['lockInAutomatedBrowsers'],
+        isFalse,
+      );
+
+      // Per-item re-prompt persists across lock/unlock and requires password to turn off
+      final login = await object(core, 'saveLogin', [
+        null,
+        {
+          'name': 'Bank',
+          'username': 'sam',
+          'password': 'secret',
+          'websites': ['bank.example'],
+        },
+      ]);
+      expect(login.containsKey('reprompt'), isFalse);
+      await core.call('setItemReprompt', [
+        {'kind': 'login', 'id': login['id']},
+        true,
+      ]);
+      expect((await list(core, 'logins')).first['reprompt'], isTrue);
+      await core.call('lock');
+      await core.call('unlock', [password]);
+      expect((await list(core, 'logins')).first['reprompt'], isTrue);
+      await expectLater(
+        core.call('setItemReprompt', [
+          {'kind': 'login', 'id': login['id']},
+          false,
+        ]),
+        failure(CoreFailure.invalid),
+      );
+      await expectLater(
+        core.call('setItemReprompt', [
+          {'kind': 'login', 'id': login['id']},
+          false,
+          'wrong',
+        ]),
+        failure('wrongPassword'),
+      );
+      await core.call('setItemReprompt', [
+        {'kind': 'login', 'id': login['id']},
+        false,
+        password,
+      ]);
+      expect((await list(core, 'logins')).first.containsKey('reprompt'), isFalse);
+
+      // Invalid kind rejected
+      await expectLater(
+        core.call('setItemReprompt', [
+          {'kind': 'file', 'id': 'f1'},
+          true,
+        ]),
+        failure(CoreFailure.invalid),
+      );
+
+      // duplicateMerge propagates per-item reprompt onto keptId when any merged duplicate had reprompt
+      final dupA = await object(core, 'saveLogin', [
+        null,
+        {
+          'name': 'Dup A',
+          'username': 'sam@dup.example',
+          'password': 'dup-password-1',
+          'websites': ['dup.example'],
+          'reprompt': true,
+        },
+      ]);
+      final dupB = await object(core, 'saveLogin', [
+        null,
+        {
+          'name': 'Dup B',
+          'username': 'sam@dup.example',
+          'password': 'dup-password-2',
+          'websites': ['dup.example'],
+        },
+      ]);
+      final dups = await object(core, 'duplicates');
+      final groups = (dups['groups']! as List<Object?>).cast<Map<String, Object?>>();
+      final group = groups.firstWhere(
+        (g) => ((g['items']! as List<Object?>).cast<Map<String, Object?>>()).any((i) => i['id'] == dupA['id']),
+      );
+      await core.call('duplicateMerge', [
+        group['key'],
+        dupB['id'],
+        <String, Object?>{'password': dupA['id']},
+      ]);
+      final surviving = (await list(core, 'logins')).firstWhere((l) => l['id'] == dupB['id']);
+      expect(surviving['reprompt'], isTrue);
+    });
+
     test('generates, with the word list it was given', () async {
       expect(
         await core.call('generate', [

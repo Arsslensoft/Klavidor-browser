@@ -138,11 +138,18 @@ function Card({
         token,
         action,
         ...(passkeyId === undefined ? {} : { passkeyId }),
+        ...(channel.tracked ? { tracked: true } : {}),
       })
       channel.close(false)
-    } catch {
+    } catch (error) {
       setBusy(false)
-      setNotice(t('passkeys_failed'))
+      setNotice(
+        error instanceof Error && error.message === 'repromptRequired'
+          ? t('menu_reprompt_required')
+          : error instanceof Error && error.message === 'automatedBrowser'
+            ? t('menu_automated_body')
+            : t('passkeys_failed'),
+      )
     }
   }
 
@@ -173,13 +180,21 @@ function Body(props: {
 }) {
   const { prompt, notice, busy } = props
   const create = prompt.kind === 'create'
-  const unlocked = prompt.state.unlocked
+  const automated = prompt.state.automatedBrowser === true
+  const reprompt = prompt.reprompt === true
+  const unlocked = prompt.state.unlocked && !automated
   const held = prompt.alreadyHeld === true
   const empty = unlocked && !create && prompt.choices.length === 0
-  const lead = create ? t('passkeys_create_title') : t('passkeys_get_title')
+  const lead = automated
+    ? t('menu_automated_title')
+    : reprompt
+      ? t('menu_reprompt_title')
+      : create
+        ? t('passkeys_create_title')
+        : t('passkeys_get_title')
   return (
     <>
-      <p class="lead">{unlocked ? lead : t('passkeys_locked_title')}</p>
+      <p class="lead">{unlocked ? lead : automated ? lead : t('passkeys_locked_title')}</p>
       <dl class="facts">
         <dt>{t('passkeys_site')}</dt>
         <dd class="mono">{prompt.site}</dd>
@@ -196,8 +211,16 @@ function Body(props: {
           </>
         )}
       </dl>
-      {!unlocked ? (
+      {automated ? (
+        <p class="notice" role="alert">
+          {t('menu_automated_body')}
+        </p>
+      ) : !unlocked ? (
         <p class="muted">{t('menu_locked_window')}</p>
+      ) : reprompt ? (
+        <p class="notice" role="alert">
+          {t('menu_reprompt_body')}
+        </p>
       ) : create ? (
         held ? (
           <p class="notice">{t('passkeys_already')}</p>
@@ -229,13 +252,13 @@ function Body(props: {
       <div class="buttons">
         <button
           type="button"
-          class={empty ? 'primary' : 'secondary'}
+          class={empty || automated || reprompt ? 'primary' : 'secondary'}
           disabled={busy}
           onClick={(event) => props.onAnswer(event, 'other')}
         >
           {t('passkeys_other')}
         </button>
-        {!unlocked ? (
+        {automated || reprompt ? null : !unlocked ? (
           <button
             type="button"
             class="primary"

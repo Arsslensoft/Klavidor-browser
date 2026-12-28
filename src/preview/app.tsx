@@ -4,12 +4,14 @@
 // core as soon as it is read, and what the page holds goes when the vault locks.
 import { useCallback, useEffect, useState } from 'preact/hooks'
 import type { Opened } from '../shared/api'
+import { isAutomatedBrowser } from '../shared/automation'
 import { Wordmark } from '../shared/brand/brand'
 import { Button, Notice } from '../shared/ui/components'
 import { t } from '../shared/ui/i18n'
 import { useVaultLock } from '../shared/vault-lock'
 import { holdBackground } from '../files/keepalive'
 import { fileError } from '../popup/file-actions'
+import { RepromptHost, repromptCancelled, withReprompt } from '../popup/reprompt'
 import { ask, lockedEvent } from '../popup/send'
 import { fileNameOnly } from '../sends/links'
 import { fromBase64, saveBlob } from '../sends/files'
@@ -19,6 +21,7 @@ import { blobType, previewKind, targetFromHash, textOf, type PreviewTarget } fro
 type Shown =
   | { phase: 'loading' }
   | { phase: 'locked' }
+  | { phase: 'automated' }
   | { phase: 'bad' }
   | { phase: 'failed'; message: string }
   | { phase: 'unsupported'; name: string; blob: Blob }
@@ -37,7 +40,17 @@ async function load(
 ): Promise<{ opened: Opened; blob: Blob; parts: Uint8Array<ArrayBuffer>[] }> {
   const release = holdBackground()
   try {
-    const opened = await ask('openItemFile', argsOf(target))
+    const openedResult = await withReprompt(
+      (password) =>
+        ask('openItemFile', {
+          ...argsOf(target),
+          ...(password === undefined ? {} : { password }),
+          ...(isAutomatedBrowser() ? { automated: true } : {}),
+        }),
+      'show',
+    )
+    if (openedResult === repromptCancelled) throw new Error('repromptRequired')
+    const opened = openedResult
     try {
       const kind = previewKind(opened)
       // The blob's type is the one the kind fixes, so that what the file claims to be decides nothing
@@ -108,7 +121,11 @@ export function PreviewTab() {
     } catch (failure) {
       const code = failure instanceof Error ? failure.message : ''
       setShown(
-        code === 'locked' ? { phase: 'locked' } : { phase: 'failed', message: fileError(failure) },
+        code === 'automatedBrowser'
+          ? { phase: 'automated' }
+          : code === 'locked'
+            ? { phase: 'locked' }
+            : { phase: 'failed', message: fileError(failure) },
       )
     }
   }, [])
@@ -116,7 +133,8 @@ export function PreviewTab() {
   // The vault locked: what was decrypted goes before anything else is asked
   useVaultLock(
     () => setShown({ phase: 'locked' }),
-    async () => (await ask('pageState')).unlocked,
+    async () =>
+      (await ask('pageState', isAutomatedBrowser() ? { automated: true } : undefined)).unlocked,
   )
 
   useEffect(() => {
@@ -137,8 +155,23 @@ export function PreviewTab() {
   }, [])
 
   useEffect(() => {
-    if (target === null) setShown({ phase: 'bad' })
-    else void run(target)
+    if (target === null) {
+      if (isAutomatedBrowser()) {
+        void ask('pageState', { automated: true })
+          .then((state) =>
+            setShown(
+              !state.unlocked && state.automatedBrowser === true
+                ? { phase: 'automated' }
+                : { phase: 'bad' },
+            ),
+          )
+          .catch(() => setShown({ phase: 'bad' }))
+      } else {
+        setShown({ phase: 'bad' })
+      }
+    } else {
+      void run(target)
+    }
   }, [target, run])
 
   const name =
@@ -165,6 +198,11 @@ export function PreviewTab() {
       {shown.phase === 'locked' && (
         <Notice kind="warn">
           <strong>{t('files_lockedTitle')}</strong> {t('files_previewLocked')}
+        </Notice>
+      )}
+      {shown.phase === 'automated' && (
+        <Notice kind="warn">
+          <strong>{t('hardening_automatedTitle')}</strong> {t('hardening_automatedLocked')}
         </Notice>
       )}
       {shown.phase === 'bad' && <Notice kind="error">{t('files_previewBadAddress')}</Notice>}
@@ -199,6 +237,7 @@ export function PreviewTab() {
           </Button>
         </div>
       )}
+      <RepromptHost />
     </main>
   )
 }

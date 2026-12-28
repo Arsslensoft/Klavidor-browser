@@ -8,6 +8,7 @@ import { Confirm, IconButton, Tile, useToast } from '../shared/ui/components'
 import { errorMessage, t } from '../shared/ui/i18n'
 import './items.css'
 import { fillChecked } from './fill-confirm'
+import { repromptCancelled, withReprompt } from './reprompt'
 import { showFilledTab } from './surface'
 
 /** The page's language for names it translates itself (countries): French, else English. */
@@ -48,7 +49,7 @@ export function SecretRow(props: {
   label: string
   /** What shows while hidden: "•••• 1111", or dots. */
   hidden: string
-  load: () => Promise<string>
+  load: (password?: string) => Promise<string>
   format?: (value: string) => string
   showLabel: string
   hideLabel: string
@@ -70,7 +71,8 @@ export function SecretRow(props: {
       return
     }
     try {
-      setShown(await props.load())
+      const value = await withReprompt((password) => props.load(password), 'show')
+      if (value !== repromptCancelled) setShown(value)
     } catch (error) {
       say(errorMessage(error))
     }

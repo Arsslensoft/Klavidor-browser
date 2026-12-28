@@ -4,10 +4,12 @@ import type { LoginInput } from '../shared/api'
 import {
   Button,
   Confirm,
+  Group,
   IconButton,
   Notice,
   PageHeader,
   SelectField,
+  Switch,
   TextField,
 } from '../shared/ui/components'
 import { errorMessage, t } from '../shared/ui/i18n'
@@ -17,6 +19,7 @@ import type { Vault } from './data'
 import { hostOf } from './format'
 import { FieldsEditor, LinkPicker, useItemExtras, type ExtrasDraft } from './item-extras'
 import { moveItem } from './move'
+import { repromptCancelled, withReprompt } from './reprompt'
 import type { Prefill } from './route'
 import { ask } from './send'
 import {
@@ -64,6 +67,7 @@ export function EditLogin(props: {
     note: login?.note ?? '',
     codeId: login?.codeId ?? '',
     space: props.prefill?.space ?? '',
+    reprompt: login?.reprompt === true,
   }))
   const [kept] = useState(
     () => (props.restore ?? {}) as Partial<typeof start> & { sitesBase?: SiteRow[] } & ExtrasDraft,
@@ -91,6 +95,7 @@ export function EditLogin(props: {
   )
   const [note, setNote] = useState(kept.note ?? start.note)
   const [codeId, setCodeId] = useState(kept.codeId ?? start.codeId)
+  const [reprompt, setReprompt] = useState(kept.reprompt ?? start.reprompt)
   const [reveal, setReveal] = useState(false)
   // The username settings are loaded when the form opens, so that an alias service's permission can be asked in the click's own turn
   const [usernameSettings, setUsernameSettings] = useState<UsernameSettings>()
@@ -112,9 +117,20 @@ export function EditLogin(props: {
   useEffect(() => {
     if (login === undefined || hidden) return
     let alive = true
-    ask('showPassword', { id: login.id }).then(
+    withReprompt(
+      (typed) =>
+        ask('showPassword', {
+          id: login.id,
+          ...(typed === undefined ? {} : { password: typed }),
+        }),
+      'show',
+    ).then(
       (current) => {
         if (!alive) return
+        if (current === repromptCancelled) {
+          props.onBack()
+          return
+        }
         openedPassword.current = current
         if (kept.password === undefined) setPassword(current)
         setLoaded(true)
@@ -127,7 +143,7 @@ export function EditLogin(props: {
   }, [login?.id])
 
   const typed = changedFrom(
-    { name, username, password, sites, note, codeId, space },
+    { name, username, password, sites, note, codeId, space, reprompt },
     // A saved login's password is compared with the one read; before it is read, only what was typed differs
     { ...start, password: login === undefined ? start.password : openedPassword.current },
   )
@@ -217,6 +233,7 @@ export function EditLogin(props: {
       note: form.note.trim() === '' ? undefined : form.note,
       // The vault's tags are shown, never changed: they go back as they came.
       tags: opened?.tags,
+      ...(reprompt !== start.reprompt || reprompt ? { reprompt } : {}),
     }
   }
 
@@ -249,14 +266,36 @@ export function EditLogin(props: {
     setError(undefined)
     try {
       // A new login that was saved but not placed is the one a second try changes, not another copy
-      const saved = await ask('saveLogin', { id: props.id ?? created.current, input })
+      let typedPassword: string | undefined
+      const saved = await withReprompt((typed) => {
+        typedPassword = typed
+        return ask('saveLogin', {
+          id: props.id ?? created.current,
+          input,
+          ...(typed === undefined ? {} : { password: typed }),
+        })
+      }, 'setting')
+      if (saved === repromptCancelled) {
+        setBusy(false)
+        return
+      }
       // Placing it in a space may give it a new id
       let id = saved.id
       if (props.id === null) {
         created.current = id
         if (space !== placed.current) {
           const target = space === '' ? null : space
-          id = await moveItem({ itemKind: 'login', id, space: target })
+          const moved = await moveItem({
+            itemKind: 'login',
+            id,
+            space: target,
+            password: typedPassword,
+          })
+          if (moved === repromptCancelled) {
+            setBusy(false)
+            return
+          }
+          id = moved
           created.current = id
           placed.current = space
         }
@@ -345,6 +384,14 @@ export function EditLogin(props: {
           )}
           {hidden && <p class="muted">{t('spaces_passwordHiddenEdit')}</p>}
           <TextField label={t('popup_fieldNote')} value={note} multiline onInput={setNote} />
+          <Group>
+            <Switch
+              checked={reprompt}
+              label={t('hardening_itemReprompt')}
+              detail={t('hardening_itemRepromptDetail')}
+              onChange={setReprompt}
+            />
+          </Group>
           <FieldsEditor {...extras.fieldsProps} secretsHidden={hidden} />
           {props.id === null && <SpaceField value={space} onChange={setSpace} />}
           <SelectField

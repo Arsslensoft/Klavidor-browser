@@ -137,6 +137,7 @@ export interface ContextTarget {
   rules?: string
   part?: FormPart
   group?: string
+  automated?: boolean
 }
 
 export const fieldKinds: readonly FieldKind[] = [
@@ -349,6 +350,7 @@ const loginInput = withBase({
   websiteRules: opt(list(websiteRule, 50)),
   note: opt(text(20_000)),
   tags: opt(list(text(100, 1), 50)),
+  reprompt: opt(bool),
   ...itemExtras,
 })
 
@@ -360,6 +362,7 @@ const noteInput = withBase({
   text: req(text(10_000)),
   pinned: opt(bool),
   tags: tagList,
+  reprompt: opt(bool),
   ...itemExtras,
 })
 
@@ -369,12 +372,14 @@ const codeInput = obj({
   websites: opt(list(text(2048, 1), 50)),
   note: optText(20_000),
   pinned: opt(bool),
+  reprompt: opt(bool),
   ...itemExtras,
 })
 const backupCodesInput = obj({
   name: optText(512),
   websites: opt(list(text(2048, 1), 50)),
   note: optText(20_000),
+  reprompt: opt(bool),
   ...itemExtras,
 })
 /** What the core names a staged or opened file by. */
@@ -408,6 +413,7 @@ const cardInput = withBase({
   tags: tagList,
   pinned: opt(bool),
   fromAutofill: opt(bool),
+  reprompt: opt(bool),
   ...itemExtras,
 })
 
@@ -445,6 +451,7 @@ const identityInput = withBase({
   note: optText(20_000),
   tags: tagList,
   pinned: opt(bool),
+  reprompt: opt(bool),
   ...itemExtras,
 })
 
@@ -473,6 +480,8 @@ const settingsPatch = obj({
   clipboardSeconds: opt(oneOf(10, 30, 60, 120)),
   passkeys: opt(bool),
   fillOnLoad: opt(bool),
+  passwordReprompt: opt(bool),
+  lockInAutomatedBrowsers: opt(bool),
 })
 
 const stepAnswer: Parser<StepAnswer> = (value) => {
@@ -615,22 +624,23 @@ const pageSpecs: PageSpecs = {
     tabId: opt(browserId),
     surface: opt(oneOf('popup', 'tab', 'panel')),
     refresh: opt(bool),
+    automated: opt(bool),
   },
-  pageState: {},
-  createVault: { password: req(password) },
-  unlock: { password: req(password) },
+  pageState: { automated: opt(bool) },
+  createVault: { password: req(password), automated: opt(bool) },
+  unlock: { password: req(password), automated: opt(bool) },
   lock: {},
   removeVault: {},
   codes: { token: opt(menuToken) },
-  liveCodes: { ids: req(list(id, 500)) },
-  nextHotp: { id: req(id) },
+  liveCodes: { ids: req(list(id, 500)), password: opt(password) },
+  nextHotp: { id: req(id), password: opt(password) },
   logins: { token: opt(menuToken) },
-  saveLogin: { id: req(nullable(id)), input: req(loginInput) },
+  saveLogin: { id: req(nullable(id)), input: req(loginInput), password: opt(password) },
   deleteLogin: { id: req(id) },
-  showPassword: { id: req(id) },
+  showPassword: { id: req(id), password: opt(password) },
   backupCodes: {},
   generate: { options: req(generatorOptions), token: opt(menuToken) },
-  recentPasswords: {},
+  recentPasswords: { password: opt(password) },
   copy: {
     what: req(
       oneOf(
@@ -660,6 +670,7 @@ const pageSpecs: PageSpecs = {
     ref: opt(itemRef),
     index: opt(int(0, 9999)),
     key: opt(text(200)),
+    password: opt(password),
   },
   fill: {
     tabId: req(browserId),
@@ -677,58 +688,70 @@ const pageSpecs: PageSpecs = {
     cardId: opt(id),
     identityId: opt(id),
     token: opt(menuToken),
+    password: opt(password),
   },
   addCodeFromLink: { otpauth: req(otpauth), website: opt(text(253, 1)), linkTo: opt(id) },
   addCodeFromTab: { tabId: req(browserId), linkTo: opt(id) },
   readCodeFromTab: { tabId: req(browserId) },
   linkCode: { codeId: req(id), loginId: req(nullable(id)) },
-  nextCodes: { ids: req(list(id, 500)) },
+  nextCodes: { ids: req(list(id, 500)), password: opt(password) },
   useBackupCode: { serviceId: req(id) },
   rememberedSites: { loginId: req(id), token: opt(menuToken) },
   forgetSite: { loginId: req(id), host: req(text(253, 1)) },
   notes: {},
-  revealNote: { id: req(id) },
-  saveNote: { id: req(nullable(id)), input: req(noteInput) },
+  revealNote: { id: req(id), password: opt(password) },
+  saveNote: { id: req(nullable(id)), input: req(noteInput), password: opt(password) },
   deleteNote: { id: req(id) },
   cards: {},
-  revealCard: { id: req(id) },
-  saveCard: { id: req(nullable(id)), input: req(cardInput) },
+  revealCard: { id: req(id), password: opt(password) },
+  saveCard: { id: req(nullable(id)), input: req(cardInput), password: opt(password) },
   deleteCard: { id: req(id) },
   identities: {},
-  revealIdentity: { id: req(id) },
-  saveIdentity: { id: req(nullable(id)), input: req(identityInput) },
+  revealIdentity: { id: req(id), password: opt(password) },
+  saveIdentity: { id: req(nullable(id)), input: req(identityInput), password: opt(password) },
   deleteIdentity: { id: req(id) },
   showSecret: {
     what: req(oneOf('cardNumber', 'cardCode', 'cardPin', 'documentNumber')),
     id: req(id),
     documentId: opt(id),
+    password: opt(password),
   },
   // Added by item format (begin): custom fields, links and files
   customFieldDefs: { refresh: opt(bool) },
-  revealField: { ref: req(itemRef), index: req(int(0, 9999)) },
-  revealFields: { ref: req(itemRef) },
+  revealField: { ref: req(itemRef), index: req(int(0, 9999)), password: opt(password) },
+  revealFields: { ref: req(itemRef), password: opt(password) },
   linkedItems: { ref: req(itemRef) },
   linkCandidates: { ref: req(nullable(itemRef)), query: req(text(200)) },
   setLinks: { ref: req(itemRef), refs: req(list(itemRef, maxLinks)) },
   itemHistory: { ref: req(itemRef) },
-  revealHistoryValue: { ref: req(itemRef), index: req(int(0, 9999)), key: req(text(200)) },
+  revealHistoryValue: {
+    ref: req(itemRef),
+    index: req(int(0, 9999)),
+    key: req(text(200)),
+    password: opt(password),
+  },
   restoreHistory: {
     ref: req(itemRef),
     index: req(int(0, 9999)),
     at: req(int(0, 9007199254740991)),
   },
-  saveCode: { id: req(id), input: req(codeInput) },
+  saveCode: { id: req(id), input: req(codeInput), password: opt(password) },
   deleteCode: { id: req(id) },
-  saveBackupCodes: { serviceId: req(id), input: req(backupCodesInput) },
+  saveBackupCodes: { serviceId: req(id), input: req(backupCodesInput), password: opt(password) },
   files: {},
-  revealFile: { id: req(id) },
+  revealFile: { id: req(id), password: opt(password) },
   deleteFile: { id: req(id) },
   saveFile: { id: req(nullable(id)), input: req(fileInput) },
   stageItemFile: { data: req(itemFileChunk), handle: opt(itemFileHandle) },
   releaseStaged: { handle: req(itemFileHandle) },
-  addAttachments: { noteId: req(id), files: req(list(stagedFile, 100)) },
-  removeAttachment: { noteId: req(id), attachmentId: req(id) },
-  openItemFile: { ref: req(itemRef), attachmentId: opt(id) },
+  addAttachments: { noteId: req(id), files: req(list(stagedFile, 100)), password: opt(password) },
+  removeAttachment: { noteId: req(id), attachmentId: req(id), password: opt(password) },
+  openItemFile: {
+    ref: req(itemRef),
+    attachmentId: opt(id),
+    password: opt(password),
+    automated: opt(bool),
+  },
   // A file is at most 50 MiB: 50 pieces
   readOpened: { handle: req(itemFileHandle), index: req(int(0, 100)) },
   closeOpened: { handle: req(itemFileHandle) },
@@ -739,15 +762,27 @@ const pageSpecs: PageSpecs = {
     email: req(text(320, 1)),
     password: req(password),
     secretKey: opt(text(4096)),
+    repromptPassword: opt(password),
   },
   forgetServerIdentity: { server: req(address) },
-  signInKemlockSso: { server: req(address), email: opt(text(320)), secretKey: opt(text(4096)) },
+  signInKemlockSso: {
+    server: req(address),
+    email: opt(text(320)),
+    secretKey: opt(text(4096)),
+    repromptPassword: opt(password),
+  },
   signInKemlockPasskey: {
     server: req(address),
     email: opt(text(320)),
     secretKey: opt(text(4096)),
+    repromptPassword: opt(password),
   },
-  signInWebdav: { folder: req(address), username: req(text(1024)), password: req(password) },
+  signInWebdav: {
+    folder: req(address),
+    username: req(text(1024)),
+    password: req(password),
+    repromptPassword: opt(password),
+  },
   answerStep: { answer: req(stepAnswer) },
   cancelSignIn: {},
   checkServer: { server: req(address) },
@@ -761,12 +796,12 @@ const pageSpecs: PageSpecs = {
   answerHomeChange: { key: req(text(2048, 1)), agree: req(bool) },
   heldItems: {},
   keepHeld: { item: req(text(128, 1)), seen: opt(text(200, 1)) },
-  heldContent: { item: req(text(128, 1)) },
+  heldContent: { item: req(text(128, 1)), password: opt(password) },
   keepAllHeld: {
     shown: req(list(obj({ item: req(text(128, 1)), seen: opt(text(200, 1)) }), 10000)),
   },
   heldUnsignedUnexpected: {},
-  keptBack: { space: opt(text(128, 1)) },
+  keptBack: { space: opt(text(128, 1)), password: opt(password), contents: opt(bool) },
   saveAgain: {
     item: req(text(128, 1)),
     from: req(oneOf('lost', 'kept')),
@@ -781,9 +816,9 @@ const pageSpecs: PageSpecs = {
   deleteHeld: { item: req(text(128, 1)) },
   keepRemovals: {},
   restartSyncFile: { space: opt(text(128, 1)) },
-  signOut: { choice: opt(oneOf('keep', 'leave')) },
+  signOut: { choice: opt(oneOf('keep', 'leave')), repromptPassword: opt(password) },
   settings: {},
-  saveSettings: { settings: req(settingsPatch), password: opt(text(4096, 1)) },
+  saveSettings: { settings: req(settingsPatch), password: opt(password) },
   allSitesGranted: {},
   menu: {
     tabId: req(browserId),
@@ -820,7 +855,11 @@ const pageSpecs: PageSpecs = {
   },
   renamePasskeyUnlock: { id: req(id), name: req(text(100, 1)) },
   removePasskeyUnlock: { id: req(id) },
-  unlockWithPasskey: { credentialId: req(credentialId), prfOutput: req(prfOutput) },
+  unlockWithPasskey: {
+    credentialId: req(credentialId),
+    prfOutput: req(prfOutput),
+    automated: opt(bool),
+  },
   // Added by unlock (end)
   // Spaces (docs/plans/add-spaces.md)
   ...spacePageSpecs({
@@ -836,8 +875,8 @@ const pageSpecs: PageSpecs = {
   // Added by sends (begin)
   sends: {},
   sendGet: { id: req(id) },
-  sendCopyLink: { id: req(id) },
-  sendQr: { id: req(id) },
+  sendCopyLink: { id: req(id), password: opt(password) },
+  sendQr: { id: req(id), password: opt(password) },
   sendStageFile: { data: req(sendChunk), handle: opt(sendHandle) },
   sendMake: { input: req(sendInput) },
   sendUpdate: { id: req(id), patch: req(sendPatch) },
@@ -845,11 +884,11 @@ const pageSpecs: PageSpecs = {
   sendDelete: { id: req(id) },
   sendOpen: { link: req(text(8192, 1)), password: opt(password) },
   sendDownload: { handle: req(sendHandle) },
-  sendReadFile: { handle: req(sendHandle), index: req(int(0, 100)) },
-  sendCopyText: { handle: req(sendHandle) },
+  sendReadFile: { handle: req(sendHandle), index: req(int(0, 100)), password: opt(password) },
+  sendCopyText: { handle: req(sendHandle), password: opt(password) },
   sendClose: { handle: req(sendHandle) },
-  sendFromNote: { id: req(id) },
-  sendFromLogin: { id: req(id) },
+  sendFromNote: { id: req(id), password: opt(password) },
+  sendFromLogin: { id: req(id), password: opt(password) },
   sendTakeDraft: { token: req(text(64, 1)) },
   sendSaveAsNote: { handle: req(sendHandle) },
   // Added by sends (end)
@@ -881,6 +920,7 @@ const pageSpecs: PageSpecs = {
     token: req(text(64, 1)),
     action: req(oneOf('save', 'use', 'other', 'cancel', 'never', 'dismiss')),
     passkeyId: opt(id),
+    tracked: opt(bool),
   },
   passkeyChoose: {
     tabId: req(browserId),
@@ -888,9 +928,10 @@ const pageSpecs: PageSpecs = {
     fieldId: req(fieldId),
     passkeyId: req(id),
     token: req(menuToken),
+    tracked: opt(bool),
   },
   // Added by transfer (begin)
-  transferUnlock: { password: req(password) },
+  transferUnlock: { password: req(password), automated: opt(bool) },
   transferOpen: { data: req(text(maxTransferData, 1)) },
   transferOpenQr: { images: req(pictures) },
   // A KeePass key file is at most 16 MiB (`maxKeyFileLength` in Klavidor-core), as base64
@@ -906,7 +947,7 @@ const pageSpecs: PageSpecs = {
   transferPlan: { token: req(transferToken), options: req(transferOptions) },
   transferApply: { token: req(transferToken), options: req(transferOptions) },
   transferCancel: { token: req(transferToken) },
-  transferExportInfo: {},
+  transferExportInfo: { automated: opt(bool) },
   transferExport: {
     format: req(oneOf('encrypted', 'plain', 'csv', 'links', 'bitwarden', 'cxf')),
     password: req(password),
@@ -921,7 +962,11 @@ const pageSpecs: PageSpecs = {
   },
   // End of added by transfer
   // The account's own calls: each op's own fields are checked by src/shared/account.ts
-  account: { request: req((value) => parseAccountRequest(value) ?? bad) },
+  account: {
+    request: req((value) => parseAccountRequest(value) ?? bad),
+    repromptPassword: opt(password),
+    automated: opt(bool),
+  },
 }
 
 const maxGroupLength = 32
@@ -1008,6 +1053,7 @@ const contentSpecs: { [K in keyof ContentApi]: Record<string, Field> } = {
       return new Set(fields.map((field) => field.id)).size === fields.length ? fields : bad
     }),
     asked: opt(bool),
+    automated: opt(bool),
   },
   sent: { username: req(text(1024)), password: req(password), newPassword: opt(password) },
   cardSent: {
@@ -1039,6 +1085,7 @@ const contentSpecs: { [K in keyof ContentApi]: Record<string, Field> } = {
     type: req(oneOf('create', 'get')),
     conditional: req(bool),
     options: req(passkeyOptions),
+    automated: opt(bool),
   },
   passkeyCancel: { id: req(text(64, 1)) },
   passkeyStatus: {},
@@ -1071,6 +1118,7 @@ export function parseContextTarget(raw: unknown): ContextTarget | null {
     rules: opt(text(maxRulesLength)),
     part: opt(formPart),
     group: opt(text(maxGroupLength, 1)),
+    automated: opt(bool),
   })
   if (target === bad || (target.boxes !== undefined && target.kind !== 'code')) return null
   if (!partFits(target)) return null

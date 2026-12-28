@@ -367,5 +367,6 @@
   "popup_lostCurrent": "Ce que vous avez maintenant, modifié après cette version :",
   "popup_lostReplaceTitle": "Remplacer « {name} » par la version antérieure ?",
   "popup_lostReplaceBody": "Ce que vous avez maintenant est remplacé, bien que modifié plus tard.",
-  "popup_lostReplace": "Remplacer"
+  "popup_lostReplace": "Remplacer",
+  "popup_lostShow": "Afficher son contenu"
 }

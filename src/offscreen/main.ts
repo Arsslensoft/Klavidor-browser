@@ -3,11 +3,12 @@
 // script's message reaches every extension page, so a message counts only from the extension's own
 // background (not a tab).
 
+import { isAutomatedBrowser } from '../shared/automation'
 import { copyText, pasteText } from '../shared/dom-clipboard'
 
 interface Request {
   target: 'offscreen'
-  kind: 'write' | 'read'
+  kind: 'write' | 'read' | 'webdriver'
   value?: string
 }
 
@@ -15,7 +16,9 @@ const isRequest = (message: unknown): message is Request =>
   typeof message === 'object' &&
   message !== null &&
   (message as Request).target === 'offscreen' &&
-  ((message as Request).kind === 'write' || (message as Request).kind === 'read')
+  ((message as Request).kind === 'write' ||
+    (message as Request).kind === 'read' ||
+    (message as Request).kind === 'webdriver')
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!isRequest(message)) return false
@@ -28,6 +31,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.kind === 'write') {
       copyText(typeof message.value === 'string' ? message.value : '')
       sendResponse({ ok: true })
+    } else if (message.kind === 'webdriver') {
+      sendResponse({ ok: true, automated: isAutomatedBrowser() })
     } else {
       sendResponse({ ok: true, value: pasteText() })
     }

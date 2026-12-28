@@ -1,5 +1,4 @@
 {
-  "sync_problem_serverStorage": "The server is nearly out of disk space. Nothing new can be saved until its administrator frees some.",
   "sync_problem_wrongPassword": "The email or password is wrong.",
   "sync_problem_keysWentBack": "The server went back to older keys. Nothing was read or changed. Sign in again to see what it gives.",
   "sync_problem_wrongCode": "The second step wasn't accepted. Try again, or go back and sign in again.",

@@ -367,5 +367,6 @@
   "popup_lostCurrent": "What you have now, changed after that version:",
   "popup_lostReplaceTitle": "Replace “{name}” with the earlier version?",
   "popup_lostReplaceBody": "What you have now is replaced, though it was changed later.",
-  "popup_lostReplace": "Replace"
+  "popup_lostReplace": "Replace",
+  "popup_lostShow": "Show what it held"
 }

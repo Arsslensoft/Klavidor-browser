@@ -6,6 +6,7 @@
 // while it downloads; a page whose port closes mid-transfer has the handles it made let go, so they do not fill the core's four.
 import type { CoreApi, PageApi, PageRequest } from '../shared/api'
 import { itemFilesKeepAlivePort } from '../shared/item-files'
+import { BackgroundError } from './errors'
 import type { ItemAccess } from './items'
 import { identifySender, type ExtensionPage, type Identity, type PageSender } from './senders'
 
@@ -137,8 +138,9 @@ export function itemFileHandlers(
       await begin(sender, everywhere)
       return core.files()
     },
-    revealFile: async ({ id }, sender) => {
+    revealFile: async ({ id, password }, sender) => {
       await begin(sender, everywhere)
+      await a.requireReprompt({ refs: [{ kind: 'file', id }], password })
       return core.revealFile(id)
     },
     deleteFile: async ({ id }, sender) => {
@@ -170,8 +172,9 @@ export function itemFileHandlers(
       await core.releaseStaged(handle)
       handles.unstaged(handle)
     },
-    addAttachments: async ({ noteId, files }, sender) => {
+    addAttachments: async ({ noteId, files, password }, sender) => {
       await begin(sender, tabOnly)
+      await a.requireReprompt({ refs: [{ kind: 'note', id: noteId }], password })
       // The core writes (and syncs) before it answers `failed`: sync is told whatever the answer is
       try {
         const note = await core.addAttachments(noteId, files)
@@ -183,14 +186,20 @@ export function itemFileHandlers(
         await a.changed()
       }
     },
-    removeAttachment: async ({ noteId, attachmentId }, sender) => {
+    removeAttachment: async ({ noteId, attachmentId, password }, sender) => {
       await begin(sender, popupAndTab)
+      await a.requireReprompt({ refs: [{ kind: 'note', id: noteId }], password })
       const note = await core.removeAttachment(noteId, attachmentId)
       await a.changed()
       return note
     },
-    openItemFile: async ({ ref, attachmentId }, sender) => {
-      await begin(sender, readers)
+    openItemFile: async ({ ref, attachmentId, password, automated }, sender) => {
+      a.check(sender, readers)
+      if ((await a.checkAutomation?.(automated)) === true)
+        throw new BackgroundError('automatedBrowser')
+      await a.needOpen()
+      await a.touch()
+      await a.requireReprompt({ refs: [ref], password })
       const opened = await core.openItemFile(ref, attachmentId)
       handles.openedBy(sender, opened.handle)
       return opened

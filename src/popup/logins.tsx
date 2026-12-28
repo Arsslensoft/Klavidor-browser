@@ -6,6 +6,7 @@ import { errorMessage, t } from '../shared/ui/i18n'
 import { Icon } from '../shared/ui/icons'
 import { useCopy, useFlash } from './copy'
 import { hostOf, healthTags, type HealthTag } from './format'
+import { repromptCancelled, withReprompt } from './reprompt'
 import { ask } from './send'
 import { SpaceBadge } from './spaces'
 
@@ -124,7 +125,15 @@ export function PasswordLine(props: { login: LoginView; variant?: 'inline' | 'de
       return
     }
     try {
-      setShown(await ask('showPassword', { id: login.id }))
+      const secret = await withReprompt(
+        (password) =>
+          ask('showPassword', {
+            id: login.id,
+            ...(password === undefined ? {} : { password }),
+          }),
+        'show',
+      )
+      if (secret !== repromptCancelled) setShown(secret)
     } catch (error) {
       say(errorMessage(error))
     }

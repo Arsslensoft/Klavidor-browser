@@ -1253,4 +1253,20 @@ describe('when the vault locks', () => {
     })
     expect(channel.listening()).toBe(0)
   })
+
+  it('reports automated: true on initial mount when navigator.webdriver is true (KB-N02)', async () => {
+    const desc = Object.getOwnPropertyDescriptor(navigator, 'webdriver')
+    Object.defineProperty(navigator, 'webdriver', { value: true, configurable: true })
+    try {
+      handlers.transferExportInfo = () => {
+        throw new AskError('automatedBrowser')
+      }
+      await open()
+      expect(vi.mocked(ask)).toHaveBeenCalledWith('transferExportInfo', { automated: true })
+      expect(text()).not.toContain('Choose what to import')
+    } finally {
+      if (desc !== undefined) Object.defineProperty(navigator, 'webdriver', desc)
+      else Reflect.deleteProperty(navigator, 'webdriver')
+    }
+  })
 })

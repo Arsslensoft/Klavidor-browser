@@ -247,6 +247,7 @@ extension VaultLinks on VaultService {
     space: spaceNote?.call(service.spaceId, service.id),
     fields: fieldViews(service.fields),
     links: linkCount(service.id),
+    reprompt: itemHasReprompt('backup-codes', service.id),
   );
 
   /// Saves a code's own members: its name, websites (unless a linked item lends them: those are changed there), note and pin, its
@@ -274,6 +275,7 @@ extension VaultLinks on VaultService {
     final refs = input.containsKey('links') ? parseRefs(input['links']) : null;
     await _saveAccounts((held) => [for (final account in held) account.id == id ? edit(account) : account]);
     final failures = refs == null ? const <String>[] : await setLinksOf('otp', id, rebaseLinks('otp', id, refs, input['linksBase']));
+    if (input['reprompt'] is bool) await setItemReprompt('otp', id, input['reprompt']! as bool);
     final index = live.accounts.indexWhere((account) => account.id == id);
     return {..._codeView(live.accounts[index], index), if (failures.isNotEmpty) 'linkFailures': failures};
   }
@@ -303,6 +305,7 @@ extension VaultLinks on VaultService {
     final failures = refs == null
         ? const <String>[]
         : await setLinksOf('backup-codes', serviceId, rebaseLinks('backup-codes', serviceId, refs, input['linksBase']));
+    if (input['reprompt'] is bool) await setItemReprompt('backup-codes', serviceId, input['reprompt']! as bool);
     final stored = live.backupServices.firstWhere((service) => service.id == serviceId);
     return {...backupViewOf(stored), if (failures.isNotEmpty) 'linkFailures': failures};
   }

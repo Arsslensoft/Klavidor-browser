@@ -45,6 +45,7 @@ import {
 } from './item-extras'
 import { HistorySection } from './item-history'
 import { DeleteQuestion, ItemBar } from './items-ui'
+import { ItemRepromptToggle, repromptCancelled, withReprompt } from './reprompt'
 import type { Route } from './route'
 import { ask } from './send'
 import { openSendsTab } from './sends'
@@ -74,7 +75,21 @@ export function NotePage(props: {
 }) {
   const { vault } = props
   const note = vault.notes.find((candidate) => candidate.id === props.id)
-  const full = useLoad(() => ask('revealNote', { id: props.id }), [props.id, note?.changedAt])
+  const [revealed, setRevealed] = useState<NoteFull | undefined>()
+  const [lockedNote, setLockedNote] = useState(false)
+  const full = useLoad(async () => {
+    setLockedNote(false)
+    setRevealed(undefined)
+    try {
+      return await ask('revealNote', { id: props.id })
+    } catch (error) {
+      if (error instanceof Error && error.message === 'repromptRequired') {
+        setLockedNote(true)
+        return undefined
+      }
+      throw error
+    }
+  }, [props.id, note?.changedAt])
   const copy = useCopy()
   const say = useToast()
   const [sync] = useSyncStatus()
@@ -84,6 +99,25 @@ export function NotePage(props: {
   const [removing, setRemoving] = useState<AttachmentView | undefined>()
   const [removeBusy, setRemoveBusy] = useState(false)
   if (note === undefined) return <Gone onBack={props.onBack} />
+
+  const unlockNote = async () => {
+    try {
+      const opened = await withReprompt(
+        (password) =>
+          ask('revealNote', {
+            id: note.id,
+            ...(password === undefined ? {} : { password }),
+          }),
+        'show',
+      )
+      if (opened !== repromptCancelled) {
+        setRevealed(opened)
+        setLockedNote(false)
+      }
+    } catch (error) {
+      say(errorMessage(error))
+    }
+  }
 
   const remove = async () => {
     setBusy(true)
@@ -97,7 +131,7 @@ export function NotePage(props: {
       setAsking(false)
     }
   }
-  const text: NoteFull | undefined = full.value
+  const text: NoteFull | undefined = revealed ?? full.value
   const ref = { kind: 'note' as const, id: note.id }
   // Files are kept wherever the vault syncs (or nowhere), and are added or removed in a space the account may write to
   const fileSync = sync === undefined ? undefined : fileSyncOf(sync)
@@ -106,9 +140,19 @@ export function NotePage(props: {
   const removeFile = async (file: AttachmentView) => {
     setRemoveBusy(true)
     try {
-      await ask('removeAttachment', { noteId: note.id, attachmentId: file.id })
-      await full.reload()
-      await vault.reload()
+      const done = await withReprompt(
+        (password) =>
+          ask('removeAttachment', {
+            noteId: note.id,
+            attachmentId: file.id,
+            ...(password === undefined ? {} : { password }),
+          }),
+        'show',
+      )
+      if (done !== repromptCancelled) {
+        await full.reload()
+        await vault.reload()
+      }
     } catch (error) {
       say(fileError(error))
     } finally {
@@ -121,7 +165,15 @@ export function NotePage(props: {
   // The background reads the note and keeps its text for the Sends tab; the tab is opened with a token, never with the text
   const send = async () => {
     try {
-      const made = await ask('sendFromNote', { id: note.id })
+      const made = await withReprompt(
+        (password) =>
+          ask('sendFromNote', {
+            id: note.id,
+            ...(password === undefined ? {} : { password }),
+          }),
+        'send',
+      )
+      if (made === repromptCancelled) return
       if (!made.ok) {
         say(sendProblemText(made))
         return
@@ -153,6 +205,16 @@ export function NotePage(props: {
       )}
       <div class="body tight items-page">
         {full.error !== undefined && <Notice kind="error">{full.error}</Notice>}
+        {lockedNote && text === undefined && (
+          <Group pad>
+            <p class="muted">{t('hardening_noteLocked')}</p>
+            <div class="actions start">
+              <Button kind="primary" icon="eye" onClick={() => void unlockNote()}>
+                {t('hardening_noteShow')}
+              </Button>
+            </div>
+          </Group>
+        )}
         {text !== undefined && (
           <>
             <Group>
@@ -274,6 +336,13 @@ export function NotePage(props: {
           </Section>
         )}
         <FieldsSection item={ref} fields={note.fields} />
+        {note.space?.canEdit !== false && (
+          <ItemRepromptToggle
+            item={ref}
+            reprompt={note.reprompt === true}
+            onChanged={() => vault.reload()}
+          />
+        )}
         <LinksSection
           item={ref}
           onRoute={props.onRoute}
@@ -302,18 +371,33 @@ export function EditNote(props: {
   const { vault } = props
   const [kept] = useState(
     () =>
-      (props.restore ?? {}) as { title?: string; text?: string; pinned?: boolean } & ExtrasDraft,
+      (props.restore ?? {}) as {
+        title?: string
+        text?: string
+        pinned?: boolean
+        reprompt?: boolean
+      } & ExtrasDraft,
   )
   const note = props.id === null ? undefined : vault.notes.find((item) => item.id === props.id)
-  const full = useLoad<NoteFull | undefined>(
-    () => (props.id === null ? Promise.resolve(undefined) : ask('revealNote', { id: props.id })),
-    [props.id],
-  )
+  const full = useLoad<NoteFull | undefined>(async () => {
+    if (props.id === null) return undefined
+    const id = props.id
+    const loaded = await withReprompt(
+      (password) => ask('revealNote', { id, ...(password === undefined ? {} : { password }) }),
+      'show',
+    )
+    if (loaded === repromptCancelled) {
+      props.onBack()
+      return undefined
+    }
+    return loaded
+  }, [props.id])
   // The note as the form started from it: a sync may change `note` while the form is open
   const [opened] = useState(() => note)
   const [title, setTitle] = useState(kept.title)
   const [text, setText] = useState(kept.text)
   const [pinned, setPinned] = useState(kept.pinned)
+  const [reprompt, setReprompt] = useState(kept.reprompt)
   const [error, setError] = useState<string | undefined>()
   const [busy, setBusy] = useState(false)
   const extras = useItemExtras(
@@ -326,6 +410,7 @@ export function EditNote(props: {
     ...(title === undefined ? {} : { title }),
     ...(text === undefined ? {} : { text }),
     ...(pinned === undefined ? {} : { pinned }),
+    ...(reprompt === undefined ? {} : { reprompt }),
     ...extras.changes,
   })
   const cancel = () => {
@@ -339,6 +424,7 @@ export function EditNote(props: {
   const shownTitle = title ?? note?.title ?? ''
   const shownText = text ?? full.value?.text ?? ''
   const shownPin = pinned ?? note?.pinned ?? false
+  const shownReprompt = reprompt ?? note?.reprompt === true
   const over = shownText.length - noteTextLimit
 
   const save = async () => {
@@ -357,7 +443,14 @@ export function EditNote(props: {
     setBusy(true)
     setError(undefined)
     try {
-      const input = { title: shownTitle.trim(), text: shownText, pinned: shownPin }
+      const input = {
+        title: shownTitle.trim(),
+        text: shownText,
+        pinned: shownPin,
+        ...(shownReprompt !== (opened?.reprompt === true) || shownReprompt
+          ? { reprompt: shownReprompt }
+          : {}),
+      }
       // What was not typed here is not written over what the note holds by now
       const base =
         opened === undefined
@@ -367,10 +460,19 @@ export function EditNote(props: {
               text: full.value?.text ?? '',
               pinned: pinned === undefined ? input.pinned : (opened.pinned ?? false),
             }
-      const saved = await ask('saveNote', {
-        id: props.id,
-        input: { ...input, ...(base === undefined ? {} : { base }), ...extras.members() },
-      })
+      const saved = await withReprompt(
+        (password) =>
+          ask('saveNote', {
+            id: props.id,
+            input: { ...input, ...(base === undefined ? {} : { base }), ...extras.members() },
+            ...(password === undefined ? {} : { password }),
+          }),
+        'setting',
+      )
+      if (saved === repromptCancelled) {
+        setBusy(false)
+        return
+      }
       endDraft()
       await vault.reload()
       props.onSaved(saved.id)
@@ -414,6 +516,12 @@ export function EditNote(props: {
           </p>
           <Group>
             <Switch checked={shownPin} label={t('items_pin')} onChange={setPinned} />
+            <Switch
+              checked={shownReprompt}
+              label={t('hardening_itemReprompt')}
+              detail={t('hardening_itemRepromptDetail')}
+              onChange={setReprompt}
+            />
           </Group>
           <FieldsEditor {...extras.fieldsProps} />
           <LinkPicker {...extras.linkProps} />

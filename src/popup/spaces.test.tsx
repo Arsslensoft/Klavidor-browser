@@ -460,6 +460,36 @@ describe('a space’s page', () => {
     expect(move).toHaveBeenLastCalledWith({ itemKind: 'login', id: 'new', space: 's1' })
   })
 
+  it('asks the vault password before a new login is placed in the space, when the vault wants it', async () => {
+    const move = vi.fn((args: { password?: string }) => {
+      if (args.password === undefined) throw new Error('repromptRequired')
+      return 'moved'
+    })
+    background.reset({
+      ...unlockedHandlers(world()),
+      spaces: () => listing([row()]),
+      space: () => spaceView(),
+      saveLogin: (() => ({ ...login(), id: 'new' })) as never,
+      moveItem: move as never,
+    })
+    const root = await openPopup()
+    await openList(root)
+    await click([...root.querySelectorAll<HTMLElement>('.item-main')][0] ?? null)
+    await click(button(root, 'New login'))
+    await change(input(root, 'Username or email'), 'sam')
+    await submit(root.querySelector('form'))
+    expect(text(root)).toContain(message('en', 'hardening_promptShare'))
+
+    await change(input(root, message('en', 'hardening_promptPasswordLabel')), 'vault pw')
+    await submit(root.querySelector('.reprompt-overlay form'))
+    expect(move).toHaveBeenLastCalledWith({
+      itemKind: 'login',
+      id: 'new',
+      space: 's1',
+      password: 'vault pw',
+    })
+  })
+
   it('shows what the chain’s check found instead of the space', async () => {
     background.reset({
       ...unlockedHandlers(world()),

@@ -2,6 +2,7 @@
 // for as long as the browser session lasts, and a passkey's own label and note. `UiCoreApi` is what the background calls in the Dart
 // core (core/lib/src/ui_service.dart answers each by name, arguments in order); `UiPageApi` is what the extension's pages may ask the
 // background (each request is `{ kind, ...args }`).
+import type { ItemRef } from './api'
 import type { PasskeyView } from './passkeys'
 
 /** What the lock screen and Settings need to know of the PIN. */
@@ -38,6 +39,10 @@ export interface PasskeyDetails {
 export interface UiCoreApi {
   /** Gives the open vault a new password, once the current one is checked (`wrongPassword`, `passwordInUse`). */
   changePassword(current: string, next: string): Promise<void>
+  /** Checks `password` against the open vault's verifier, counting wrong tries (`wrongPassword`). */
+  verifyPassword(password: string): Promise<void>
+  /** Turns per-item vault-password re-prompt on or off for one item (sealed in the vault). */
+  setItemReprompt(ref: ItemRef, reprompt: boolean, password?: string): Promise<void>
   /** The wrap of a PIN over the open vault's keys, once the password is checked; kept by the background in the session. */
   makePin(password: string, pin: string): Promise<string>
   /** Opens the locked vault with the PIN and its wrap. */
@@ -51,6 +56,8 @@ export interface UiPageApi {
   pinStatus(): Promise<PinStatus>
   pinSet(args: { password: string; pin: string }): Promise<PinStatus>
   pinRemove(): Promise<PinStatus>
-  pinUnlock(args: { pin: string }): Promise<PinResult>
+  pinUnlock(args: { pin: string; automated?: boolean }): Promise<PinResult>
   updatePasskey(args: { id: string } & PasskeyDetails): Promise<PasskeyView>
+  /** Turns per-item password re-prompt on or off; turning it off requires the vault password. */
+  setReprompt(args: { ref: ItemRef; reprompt: boolean; password?: string }): Promise<void>
 }

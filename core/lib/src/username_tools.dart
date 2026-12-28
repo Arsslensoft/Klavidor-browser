@@ -6,6 +6,7 @@
 // ever holds one. A failure carries a code a page reads: `username_<problem>` for an address or domain that is missing or wrong, and
 // `forwarder_<problem>` for a service that could not make the alias (`ForwarderProblem` and `UsernameProblem` name them), with what the
 // service said, token left out, as the message.
+import 'package:http/http.dart' as http;
 import 'package:kemlock_core/features/generator/forwarders/forwarder.dart';
 import 'package:kemlock_core/features/generator/generator.dart' show SecureByteSource;
 import 'package:kemlock_core/features/generator/username_generator.dart';
@@ -106,6 +107,23 @@ UsernameSettings applyUsernamePatch(UsernameSettings held, Map<String, Object?> 
   return next;
 }
 
+/// Wraps an [http.Client] so every outgoing request refuses HTTP redirects, preventing
+/// non-standard credentials (e.g. SimpleLogin `Authentication`) from being forwarded cross-origin.
+class _NoRedirectClient extends http.BaseClient {
+  _NoRedirectClient(this._inner);
+
+  final http.Client _inner;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    request.followRedirects = false;
+    return _inner.send(request);
+  }
+
+  @override
+  void close() => _inner.close();
+}
+
 class UsernameTools {
   UsernameTools(this.vault);
 
@@ -144,7 +162,7 @@ class UsernameTools {
     final settings = await vault.usernameSettings();
     final website = _text(args, 'website', _maxUrl);
     final forwarded = settings.type == UsernameType.forwarded;
-    final client = forwarded ? vault.platform.clientFor(null) : null;
+    final client = forwarded ? _NoRedirectClient(vault.platform.clientFor(null)) : null;
     try {
       final made = await UsernameService(
         source: SecureByteSource(),

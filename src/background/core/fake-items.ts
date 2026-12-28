@@ -163,6 +163,7 @@ export class FakeItems {
         files: 0,
         changedAt: now,
         attachments: [],
+        ...(input.reprompt === true ? { reprompt: true } : {}),
       }
       notes.push(note)
       return this.noteView(note, this.extras.apply(this.ref('note', note.id), input))
@@ -173,6 +174,10 @@ export class FakeItems {
     note.text = input.text
     if (input.tags !== undefined) note.tags = [...input.tags]
     if (input.pinned !== undefined) note.pinned = input.pinned
+    if (input.reprompt !== undefined) {
+      if (input.reprompt) note.reprompt = true
+      else delete note.reprompt
+    }
     note.changedAt = now
     return this.noteView(note, this.extras.apply(this.ref('note', note.id), input))
   }
@@ -255,6 +260,7 @@ export class FakeItems {
         hasCode: false,
         hasPin: false,
         changedAt: this.now(),
+        ...(input.reprompt === true ? { reprompt: true } : {}),
       }
       cards.push(card)
       return this.cardView(card, this.extras.apply(this.ref('card', card.id), input))
@@ -274,6 +280,10 @@ export class FakeItems {
     Object.assign(card, fields, secrets)
     if (input.tags !== undefined) card.tags = [...input.tags]
     if (input.pinned !== undefined) card.pinned = input.pinned
+    if (input.reprompt !== undefined) {
+      if (input.reprompt) card.reprompt = true
+      else delete card.reprompt
+    }
     card.changedAt = this.now()
     return this.cardView(card, this.extras.apply(this.ref('card', card.id), input))
   }
@@ -375,6 +385,7 @@ export class FakeItems {
         order: identities.length,
         pinned: input.pinned === true,
         changedAt: this.now(),
+        ...(input.reprompt === true ? { reprompt: true } : {}),
       }
       identities.push(identity)
       return this.identityView(identity, this.extras.apply(this.ref('identity', identity.id), input))
@@ -399,6 +410,10 @@ export class FakeItems {
     if (documents !== undefined) held.documents = documents
     if (input.tags !== undefined) held.tags = [...input.tags]
     if (input.pinned !== undefined) held.pinned = input.pinned
+    if (input.reprompt !== undefined) {
+      if (input.reprompt) held.reprompt = true
+      else delete held.reprompt
+    }
     held.changedAt = this.now()
     return this.identityView(held, this.extras.apply(this.ref('identity', held.id), input))
   }

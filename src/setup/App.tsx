@@ -1,7 +1,10 @@
 // The setup tab: first run, "Set up again" (#again), "Sign in again" (#signin) and "Remove Klavidor
 // from this browser" (#remove). The steps are flow.ts's; each screen asks the background.
 import { useEffect, useReducer, useRef } from 'preact/hooks'
+import { RepromptHost } from '../popup/reprompt'
+import { isAutomatedBrowser } from '../shared/automation'
 import { holdSignIn } from '../shared/setup-port'
+import { useVaultLock } from '../shared/vault-lock'
 import { initialState, reduce, type FlowState, type Mode, type ProblemInfo } from './flow'
 import { t } from './i18n'
 import { heldMoveStep, MoveScreen, RegisterScreen } from './accountScreens'
@@ -65,7 +68,7 @@ export async function boot(dispatch: Dispatch, hash: string): Promise<void> {
     return
   }
   try {
-    const view = await ask('popup')
+    const view = await ask('popup', isAutomatedBrowser() ? { automated: true } : undefined)
     dispatch({ type: 'loaded', mode, vault: view.state })
   } catch {
     dispatch({ type: 'failed', problem: 'setup', message: t('setup_error_load') })
@@ -140,6 +143,13 @@ export function App() {
   const [state, dispatch] = useReducer(reduce, initialState)
   const looked = useRef(false)
 
+  // The vault locked: unmount any active screen (including <EmergencySheet> plaintext Secret Key and QR code) immediately
+  useVaultLock(
+    () => dispatch({ type: 'locked' }),
+    async () =>
+      (await ask('pageState', isAutomatedBrowser() ? { automated: true } : undefined)).unlocked,
+  )
+
   // The background is kept while a sign-in waits: stopped, it would forget it. It is held on the form
   // and on the registration too, where a sign-in runs (SSO may take minutes), so that closing the
   // page at any moment is seen and ends what was begun
@@ -179,6 +189,7 @@ export function App() {
   return (
     <FlowContext.Provider value={state}>
       <Step state={state} dispatch={dispatch} />
+      <RepromptHost />
     </FlowContext.Provider>
   )
 }

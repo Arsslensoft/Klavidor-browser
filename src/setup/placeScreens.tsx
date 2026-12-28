@@ -1,9 +1,11 @@
 // Where the browser syncs: the place, its address, the access to that address, and the sign-in.
 import { useState } from 'preact/hooks'
 import type { KeyMark, SignInStep, SyncPlace } from '../shared/api'
+import { repromptCancelled } from '../popup/reprompt'
 import { detect } from '../shared/capabilities'
 import { parseAddress } from './address'
 import type { FlowState } from './flow'
+import { askSignIn } from './gated'
 import { t } from './i18n'
 import { Glyph, type GlyphName } from './icons'
 import { SecretKeyField } from './secretKeyField'
@@ -359,10 +361,23 @@ export function FormScreen({ state, dispatch }: Props) {
     setWentOn(false)
     void run(async () => {
       let step: SignInStep
-      if (place === 'kemlock')
-        step = await ask('signInKemlock', { server: state.address, email, password, ...keyArg() })
-      else {
-        step = await ask('signInWebdav', { folder: state.address, username, password })
+      if (place === 'kemlock') {
+        const answer = await askSignIn('signInKemlock', {
+          server: state.address,
+          email,
+          password,
+          ...keyArg(),
+        })
+        if (answer === repromptCancelled) return
+        step = answer
+      } else {
+        const answer = await askSignIn('signInWebdav', {
+          folder: state.address,
+          username,
+          password,
+        })
+        if (answer === repromptCancelled) return
+        step = answer
         // The folder's sync passphrase was typed with the rest: answer its step with it
         if (step.step === 'passphrase')
           step = await ask('answerStep', { answer: { step: 'passphrase', passphrase } })
@@ -386,11 +401,12 @@ export function FormScreen({ state, dispatch }: Props) {
     setWay(kind)
     void run(async () => {
       const address = email.trim()
-      const step = await ask(ways[kind].request, {
+      const step = await askSignIn(ways[kind].request, {
         server: state.address,
         ...(address === '' ? {} : { email: address }),
         ...keyArg(),
       })
+      if (step === repromptCancelled) return
       setPassword('')
       const said = step.step === 'error' ? wayFailure(kind, step) : null
       if (said !== null) dispatch({ type: 'failed', problem: 'setup', message: said })

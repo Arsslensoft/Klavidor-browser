@@ -366,6 +366,19 @@ class DuplicateTools {
       await dropRecord();
       rethrow;
     }
+    // Preserve per-item vault-password re-prompt if any item in the merged group had it enabled.
+    final repromptKind = switch (result) {
+      final Login _ => 'login',
+      final OtpAccount _ => 'otp',
+      final BackupService _ => 'backup-codes',
+      final SecureNote _ => 'note',
+      final PaymentCard _ => 'card',
+      final Identity _ => 'identity',
+      _ => null,
+    };
+    if (repromptKind != null && group.items.any((entry) => vault.itemHasReprompt(repromptKind, entry.id))) {
+      await vault.setItemReprompt(repromptKind, keptId, true);
+    }
     return {'removed': gone.length, 'recordId': record.id, 'skipped': mergeable.skipped};
   }
 

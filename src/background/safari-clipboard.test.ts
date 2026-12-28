@@ -167,12 +167,21 @@ describe('the clear in Safari', () => {
     expect(app.asked.map((message) => message.cmd)).toEqual(['write', 'clear'])
   })
 
-  it('keeps the count across a background that was stopped and woke', async () => {
+  it('keeps the count across a background that was stopped and woke, where the session is not trusted', async () => {
     const app = macApp()
-    await new ClipboardManager(safariBackend(app.call, page().backend)).copy('482913', 60)
-    vi.setSystemTime(Date.now() + 61_000)
-    await new ClipboardManager(safariBackend(app.call, page().backend)).alarm('kemlock-clipboard')
+    const first = new ClipboardManager(safariBackend(app.call, page().backend))
+    await first.setSessionTrusted(false)
+    await first.copy('482913', 60)
+    expect(mock.session.get('kemlock_clipboard')).toEqual({ due: Date.now() + 60_000, token: 1 })
+    expect(mock.session.has('kemlock_clipboard_key')).toBe(false)
+    const later = Date.now() + 61_000
+    vi.clearAllTimers()
+    vi.setSystemTime(later)
+    const woken = new ClipboardManager(safariBackend(app.call, page().backend))
+    await woken.setSessionTrusted(false)
+    await woken.alarm('kemlock-clipboard')
     expect(app.board).toBe('')
+    expect(mock.session.has('kemlock_clipboard')).toBe(false)
   })
 
   it('leaves what the person copied since', async () => {
@@ -225,11 +234,12 @@ describe('the clear in Safari', () => {
     expect(board).toBe('my shopping list')
   })
 
-  it('keeps the count in the session record, and no copy of the value', async () => {
+  it('keeps the count in the session record, with no copy of the value and no digest (KB-M01)', async () => {
     const app = macApp()
     await new ClipboardManager(safariBackend(app.call, page().backend)).copy('secret-value', 30)
     const record = JSON.stringify([...mock.session.entries()])
     expect(record).not.toContain('secret-value')
     expect(record).toContain('"token":1')
+    expect(record).not.toContain('"digest"')
   })
 })

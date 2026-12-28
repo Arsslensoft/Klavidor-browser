@@ -34,6 +34,7 @@ function steps(
     },
     needOpen: async () => undefined,
     touch: async () => undefined,
+    requireReprompt: async () => undefined,
     changed,
     ...over,
   } as SpaceSteps & { changed: Mock<() => Promise<undefined>> }

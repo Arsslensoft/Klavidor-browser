@@ -19,6 +19,7 @@ import {
 } from '../../shared/ui/components'
 import { formatDate, t } from '../../shared/ui/i18n'
 import { dateOk } from '../items-data'
+import { repromptCancelled, withReprompt } from '../reprompt'
 import { ask } from '../send'
 import type { KeysData } from './data'
 import { keysError } from './data'
@@ -105,11 +106,20 @@ function FileExport(props: { item: KeyView; onDone: () => void; onCancel: () => 
     setBusy(true)
     setError(undefined)
     try {
-      const out = await ask('exportKey', {
-        id: item.id,
-        purpose: 'file' as const,
-        ...(own || none ? {} : { passphrase: first }),
-      })
+      const out = await withReprompt(
+        (password) =>
+          ask('exportKey', {
+            id: item.id,
+            purpose: 'file' as const,
+            ...(own || none ? {} : { passphrase: first }),
+            ...(password === undefined ? {} : { password }),
+          }),
+        'show',
+      )
+      if (out === repromptCancelled) {
+        setBusy(false)
+        return
+      }
       download(out.fileName, out.text)
       say(t('keys_saved', out.fileName))
       props.onDone()
@@ -230,10 +240,26 @@ export function KeyPage(props: {
     }
     try {
       if (what === 'show') {
-        setShown((await ask('exportKey', { id: item.id, purpose: 'show' })).text)
+        const out = await withReprompt(
+          (password) =>
+            ask('exportKey', {
+              id: item.id,
+              purpose: 'show',
+              ...(password === undefined ? {} : { password }),
+            }),
+          'show',
+        )
+        if (out !== repromptCancelled) setShown(out.text)
       } else {
-        await ask('copyKey', { id: item.id })
-        say(t('keys_privateCopied'))
+        const done = await withReprompt(
+          (password) =>
+            ask('copyKey', {
+              id: item.id,
+              ...(password === undefined ? {} : { password }),
+            }),
+          'copy',
+        )
+        if (done !== repromptCancelled) say(t('keys_privateCopied'))
       }
     } catch (failure) {
       say(keysError(failure))

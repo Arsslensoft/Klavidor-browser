@@ -29,6 +29,7 @@ import {
 import { DeleteQuestion, DetailRow } from './items-ui'
 import { LinksSection } from './item-extras'
 import { HistorySection } from './item-history'
+import { repromptCancelled, withReprompt } from './reprompt'
 import type { Route } from './route'
 import { ask } from './send'
 
@@ -48,7 +49,21 @@ export function FilePage(props: {
   onBack: () => void
   onRoute: (route: Route) => void
 }) {
-  const full = useLoad(() => ask('revealFile', { id: props.id }), [props.id])
+  const full = useLoad(async () => {
+    const result = await withReprompt(
+      (password) =>
+        ask('revealFile', {
+          id: props.id,
+          ...(password === undefined ? {} : { password }),
+        }),
+      'show',
+    )
+    if (result === repromptCancelled) {
+      props.onBack()
+      return undefined
+    }
+    return result
+  }, [props.id])
   const sync = useFileSync()
   const say = useToast()
   const ref = { kind: 'file' as const, id: props.id }

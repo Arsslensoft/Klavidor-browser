@@ -131,7 +131,12 @@ export interface PasskeyChoice {
 
 /** What the passkey card of the in-page menu shows (`passkeyPrompt`). */
 export interface PasskeyPrompt {
-  state: { exists: boolean; unlocked: boolean; wrongPasswords: number }
+  state: {
+    exists: boolean
+    unlocked: boolean
+    wrongPasswords: number
+    automatedBrowser?: boolean
+  }
   kind: 'create' | 'get'
   /** The relying party: the site the passkey is for. */
   site: string
@@ -145,6 +150,8 @@ export interface PasskeyPrompt {
   choices: PasskeyChoice[]
   /** Creating: the vault holds a credential the site excludes; the card says so and the page is told only after it is dismissed. */
   alreadyHeld?: boolean
+  /** True when vault-password re-prompt is enabled (in-page passkey use/creation is refused). */
+  reprompt?: boolean
 }
 
 /** The menu's answer to the card. */

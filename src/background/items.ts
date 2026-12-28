@@ -4,6 +4,7 @@
 // custom fields, links, and a code's or backup codes' own details (docs/plans/add-item-format.md); the files are item-files.ts's.
 import type { CoreApi, ItemRef, ItemSecret, PageApi, PageRequest } from '../shared/api'
 import { BackgroundError } from './errors'
+import { itemHasReprompt } from './reprompt'
 import type { ExtensionPage, PageSender } from './senders'
 
 export type ItemRequestKind =
@@ -52,6 +53,14 @@ export interface ItemAccess {
   touch(): Promise<void>
   /** Something changed in the browser: sync follows shortly. */
   changed(): Promise<void>
+  /** True when the browser reports automation and the guard keeps the vault locked. */
+  checkAutomation?(reported?: boolean): Promise<boolean>
+  /** Verifies the vault password when whole-vault or per-item re-prompt applies. */
+  requireReprompt(options: {
+    refs?: readonly ItemRef[]
+    password?: string
+    always?: boolean
+  }): Promise<void>
 }
 
 const pages: readonly ExtensionPage[] = ['popup', 'setup']
@@ -89,14 +98,21 @@ export function itemHandlers(a: ItemAccess): ItemHandlers {
       await read(sender)
       return core.notes()
     },
-    revealNote: async ({ id }, sender) => {
+    revealNote: async ({ id, password }, sender) => {
       a.check(sender, notePages)
       await a.needOpen()
       await a.touch()
+      await a.requireReprompt({ refs: [{ kind: 'note', id }], password })
       return core.revealNote(id)
     },
-    saveNote: async ({ id, input }, sender) => {
+    saveNote: async ({ id, input, password }, sender) => {
       await write(sender)
+      if (
+        id !== null &&
+        input.reprompt === false &&
+        (await itemHasReprompt(core, { kind: 'note', id }))
+      )
+        await a.requireReprompt({ always: true, password })
       const saved = await core.saveNote(id, input)
       await a.changed()
       return saved
@@ -110,12 +126,19 @@ export function itemHandlers(a: ItemAccess): ItemHandlers {
       await read(sender)
       return core.cards()
     },
-    revealCard: async ({ id }, sender) => {
+    revealCard: async ({ id, password }, sender) => {
       await read(sender)
+      await a.requireReprompt({ refs: [{ kind: 'card', id }], password })
       return core.revealCard(id)
     },
-    saveCard: async ({ id, input }, sender) => {
+    saveCard: async ({ id, input, password }, sender) => {
       await write(sender)
+      if (
+        id !== null &&
+        input.reprompt === false &&
+        (await itemHasReprompt(core, { kind: 'card', id }))
+      )
+        await a.requireReprompt({ always: true, password })
       const saved = await core.saveCard(id, input)
       await a.changed()
       return saved
@@ -129,12 +152,19 @@ export function itemHandlers(a: ItemAccess): ItemHandlers {
       await read(sender)
       return core.identities()
     },
-    revealIdentity: async ({ id }, sender) => {
+    revealIdentity: async ({ id, password }, sender) => {
       await read(sender)
+      await a.requireReprompt({ refs: [{ kind: 'identity', id }], password })
       return core.revealIdentity(id)
     },
-    saveIdentity: async ({ id, input }, sender) => {
+    saveIdentity: async ({ id, input, password }, sender) => {
       await write(sender)
+      if (
+        id !== null &&
+        input.reprompt === false &&
+        (await itemHasReprompt(core, { kind: 'identity', id }))
+      )
+        await a.requireReprompt({ always: true, password })
       const saved = await core.saveIdentity(id, input)
       await a.changed()
       return saved
@@ -144,8 +174,11 @@ export function itemHandlers(a: ItemAccess): ItemHandlers {
       await core.deleteIdentity(id)
       await a.changed()
     },
-    showSecret: async ({ what, id, documentId }, sender) => {
+    showSecret: async ({ what, id, documentId, password }, sender) => {
       await read(sender)
+      const ref: ItemRef =
+        what === 'documentNumber' ? { kind: 'identity', id } : { kind: 'card', id }
+      await a.requireReprompt({ refs: [ref], password })
       const text = await secretText(core, what, id, documentId)
       if (text === undefined) throw new BackgroundError('failed')
       return text
@@ -154,12 +187,14 @@ export function itemHandlers(a: ItemAccess): ItemHandlers {
       await readExtra(sender)
       return core.customFieldDefs(refresh === true ? true : undefined)
     },
-    revealField: async ({ ref, index }, sender) => {
+    revealField: async ({ ref, index, password }, sender) => {
       await readExtra(sender)
+      await a.requireReprompt({ refs: [ref], password })
       return core.revealField(ref, index)
     },
-    revealFields: async ({ ref }, sender) => {
+    revealFields: async ({ ref, password }, sender) => {
       await readExtra(sender)
+      await a.requireReprompt({ refs: [ref], password })
       return core.revealFields(ref)
     },
     linkedItems: async ({ ref }, sender) => {
@@ -180,8 +215,9 @@ export function itemHandlers(a: ItemAccess): ItemHandlers {
       await readExtra(sender)
       return core.itemHistory(ref)
     },
-    revealHistoryValue: async ({ ref, index, key }, sender) => {
+    revealHistoryValue: async ({ ref, index, key, password }, sender) => {
       await readExtra(sender)
+      await a.requireReprompt({ refs: [ref], password })
       return core.revealHistoryValue(ref, index, key)
     },
     restoreHistory: async ({ ref, index, at }, sender) => {
@@ -189,8 +225,10 @@ export function itemHandlers(a: ItemAccess): ItemHandlers {
       await core.restoreHistory(ref, index, at)
       await a.changed()
     },
-    saveCode: async ({ id, input }, sender) => {
+    saveCode: async ({ id, input, password }, sender) => {
       await writeExtra(sender)
+      if (input.reprompt === false && (await itemHasReprompt(core, { kind: 'otp', id })))
+        await a.requireReprompt({ always: true, password })
       const saved = await core.saveCode(id, input)
       await a.changed()
       return saved
@@ -200,8 +238,13 @@ export function itemHandlers(a: ItemAccess): ItemHandlers {
       await core.deleteCode(id)
       await a.changed()
     },
-    saveBackupCodes: async ({ serviceId, input }, sender) => {
+    saveBackupCodes: async ({ serviceId, input, password }, sender) => {
       await writeExtra(sender)
+      if (
+        input.reprompt === false &&
+        (await itemHasReprompt(core, { kind: 'backup-codes', id: serviceId }))
+      )
+        await a.requireReprompt({ always: true, password })
       const saved = await core.saveBackupCodes(serviceId, input)
       await a.changed()
       return saved

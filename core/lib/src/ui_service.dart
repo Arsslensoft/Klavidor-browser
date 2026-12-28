@@ -29,7 +29,7 @@ const maxPinLength = 64;
 const _pinVersion = 1;
 
 /// The methods of [UiService], as the TypeScript `CoreApi` has them (src/shared/ui-api.ts).
-const uiMethods = {'changePassword', 'makePin', 'unlockWithPin', 'updatePasskey'};
+const uiMethods = {'changePassword', 'makePin', 'unlockWithPin', 'updatePasskey', 'verifyPassword', 'setItemReprompt'};
 
 class UiService {
   UiService(this.vault, this.passkeys, this.opened);
@@ -54,6 +54,12 @@ class UiService {
     return value;
   }
 
+  bool _bool(List<Object?> args, int at) {
+    final value = at < args.length ? args[at] : null;
+    if (value is! bool) throw CoreFailure(CoreFailure.invalid, 'argument ${at + 1} is not a boolean');
+    return value;
+  }
+
   Future<Object?> call(String method, List<Object?> args) async {
     switch (method) {
       case 'changePassword':
@@ -65,8 +71,33 @@ class UiService {
         return unlockWithPin(_string(args, 0), _string(args, 1));
       case 'updatePasskey':
         return passkeys.update(_string(args, 0), _object(args, 1));
+      case 'verifyPassword':
+        await vault.verifyPassword(_string(args, 0));
+        return null;
+      case 'setItemReprompt':
+        final password = args.length > 2 && args[2] is String ? args[2]! as String : null;
+        await setItemReprompt(_object(args, 0), _bool(args, 1), password);
+        return null;
     }
     throw CoreFailure(CoreFailure.invalid, 'no such method: $method');
+  }
+
+  /// Item kinds that support per-item vault-password re-prompt.
+  static const _repromptKinds = {'login', 'otp', 'backup-codes', 'note', 'card', 'identity'};
+
+  /// Turns per-item vault-password re-prompt on or off; turning it off requires verifying the vault password.
+  Future<void> setItemReprompt(Map<String, Object?> ref, bool reprompt, String? password) async {
+    vault.requireSession();
+    final kind = ref['kind'];
+    final id = ref['id'];
+    if (kind is! String || !_repromptKinds.contains(kind) || id is! String || id.isEmpty) {
+      throw const CoreFailure(CoreFailure.invalid, 'invalid item reference');
+    }
+    if (!reprompt && vault.itemHasReprompt(kind, id)) {
+      if (password == null || password.isEmpty) throw const CoreFailure(CoreFailure.invalid, 'the password is missing');
+      await vault.verifyPassword(password);
+    }
+    await vault.setItemReprompt(kind, id, reprompt);
   }
 
   /// Gives the open vault the password [next], once [current] is checked as an unlock checks it (a wrong one is counted and says

@@ -14,6 +14,10 @@ export interface KeysSteps {
   touch: () => Promise<void>
   /** A change was made in the browser: sync it soon. */
   changed: () => Promise<void>
+  /** True when the browser reports automation and the guard keeps the vault locked. */
+  checkAutomation: (reported?: boolean) => Promise<boolean>
+  /** Verifies vault password when whole-vault re-prompt is enabled. */
+  requireReprompt: (options: { password?: string }) => Promise<void>
 }
 
 type Impl = {
@@ -48,8 +52,12 @@ export function keysPageHandlers(d: Deps, steps: KeysSteps): Impl {
     return result
   }
   return {
-    keysState: async (_message, sender) => {
+    keysState: async ({ automated }, sender) => {
       if (!askers.includes(sender.page)) throw new BackgroundError('refused')
+      if (await steps.checkAutomation(automated)) {
+        const locked = await core.state()
+        return { ...locked, unlocked: false, automatedBrowser: true }
+      }
       return core.state()
     },
     keys: async (_message, sender) => {
@@ -60,12 +68,14 @@ export function keysPageHandlers(d: Deps, steps: KeysSteps): Impl {
       await open(sender)
       return core.keyPublic(id)
     },
-    exportKey: async (message, sender) => {
+    exportKey: async ({ password, ...rest }, sender) => {
       await open(sender)
-      return core.exportKey(argsOf(message))
+      await steps.requireReprompt({ password })
+      return core.exportKey(argsOf(rest))
     },
-    copyKey: async ({ id }, sender) => {
+    copyKey: async ({ id, password }, sender) => {
       await open(sender)
+      await steps.requireReprompt({ password })
       const { text } = await core.exportKey({ id, purpose: 'copy' })
       await d.clipboard.copy(text, (await core.settings()).clipboardSeconds)
     },
@@ -98,21 +108,24 @@ export function keysPageHandlers(d: Deps, steps: KeysSteps): Impl {
       await open(sender)
       return core.pgpEncrypt({ ...data, ...argsOf(recipients) })
     },
-    pgpDecrypt: async (message, sender) => {
+    pgpDecrypt: async ({ password, ...rest }, sender) => {
       await open(sender)
-      return core.pgpDecrypt(argsOf(message))
+      await steps.requireReprompt({ password })
+      return core.pgpDecrypt(argsOf(rest))
     },
-    pgpSign: async (message, sender) => {
+    pgpSign: async ({ password, ...rest }, sender) => {
       await open(sender)
-      return core.pgpSign(argsOf(message))
+      await steps.requireReprompt({ password })
+      return core.pgpSign(argsOf(rest))
     },
     pgpVerify: async (message, sender) => {
       await open(sender)
       return core.pgpVerify(argsOf(message))
     },
-    sshSign: async (message, sender) => {
+    sshSign: async ({ password, ...rest }, sender) => {
       await open(sender)
-      return core.sshSign(argsOf(message))
+      await steps.requireReprompt({ password })
+      return core.sshSign(argsOf(rest))
     },
     sshVerify: async (message, sender) => {
       await open(sender)

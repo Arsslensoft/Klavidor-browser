@@ -1,12 +1,13 @@
 // A code on show: a row of the list, the line of a card or a login's page, and the backup codes of a service.
-import { useState } from 'preact/hooks'
-import type { BackupCodeView, CodeView } from '../shared/api'
+import { useEffect, useState } from 'preact/hooks'
+import type { BackupCodeView, CodeView, LiveCode } from '../shared/api'
 import { IconButton, LinkButton, Ring, Tile, useToast, Button } from '../shared/ui/components'
 import { errorMessage, t } from '../shared/ui/i18n'
 import { Icon } from '../shared/ui/icons'
 import { useCopy, useFlash } from './copy'
 import { groupCode, hostOf } from './format'
-import { secondsLeft, warnSeconds, type Live } from './live'
+import { secondsLeft, warnSeconds, type Live, type LiveEntry } from './live'
+import { repromptCancelled, withReprompt } from './reprompt'
 import { ask } from './send'
 import { FieldsSection, LinksSection } from './item-extras'
 import type { Route } from './route'
@@ -24,19 +25,68 @@ export function siteLine(websites: string[] | undefined): string {
 }
 
 /** What the live code of a card or row says: its digits, its seconds left, and the next code in its last seconds. */
-function useLiveCode(code: CodeView, live: Live) {
+function useLiveCode(code: CodeView, live: Live, reprompt = false) {
   const say = useToast()
-  const entry = live.entries[code.id]
+  const protectedCode = reprompt || code.reprompt === true
+  const [revealed, setRevealed] = useState<LiveCode | undefined>(undefined)
+
+  useEffect(() => {
+    if (revealed === undefined) return
+    const wait =
+      revealed.expiresAt === undefined
+        ? 30_000
+        : Math.max(1000, Math.min(30_000, revealed.expiresAt - Date.now()))
+    const timer = setTimeout(() => setRevealed(undefined), wait)
+    return () => clearTimeout(timer)
+  }, [revealed])
+
+  const entry: LiveEntry | undefined = protectedCode
+    ? revealed === undefined
+      ? undefined
+      : { code: revealed.code, expiresAt: revealed.expiresAt }
+    : live.entries[code.id]
+  const masked = protectedCode && revealed === undefined
   const left = entry === undefined ? undefined : secondsLeft(entry, live.now)
   const warn = left !== undefined && left <= warnSeconds
-  const nextHotp = async () => {
+
+  const reveal = async () => {
     try {
-      live.hold(code.id, await ask('nextHotp', { id: code.id }))
+      const result = await withReprompt(async (password) => {
+        const list = await ask('liveCodes', {
+          ids: [code.id],
+          ...(password === undefined ? {} : { password }),
+        })
+        const found = list.find((item) => item.id === code.id)
+        if (found === undefined && password === undefined) throw new Error('repromptRequired')
+        return found
+      }, 'show')
+      if (result !== repromptCancelled && result !== undefined) setRevealed(result)
     } catch (error) {
       say(errorMessage(error))
     }
   }
-  return { entry, left, warn, nextHotp }
+
+  const hide = () => setRevealed(undefined)
+
+  const nextHotp = async () => {
+    try {
+      const result = await withReprompt(
+        (password) =>
+          ask('nextHotp', {
+            id: code.id,
+            ...(password === undefined ? {} : { password }),
+          }),
+        'show',
+      )
+      if (result !== repromptCancelled) {
+        if (protectedCode) setRevealed(result)
+        else live.hold(code.id, result)
+      }
+    } catch (error) {
+      say(errorMessage(error))
+    }
+  }
+  return { entry, left, warn, nextHotp, protectedCode, masked, reveal, hide }
 }
 
 /**
@@ -49,10 +99,16 @@ export function CodeLine(props: {
   variant: 'card' | 'detail'
   /** Under the digits, when the next code isn't there. */
   sub?: string
+  /** True when whole-vault password re-prompt is enabled. */
+  reprompt?: boolean
 }) {
   const { code, live, variant } = props
   const copy = useCopy()
-  const { entry, left, warn, nextHotp } = useLiveCode(code, live)
+  const { entry, left, warn, nextHotp, protectedCode, masked, reveal, hide } = useLiveCode(
+    code,
+    live,
+    props.reprompt === true,
+  )
   const name = codeName(code)
   if (code.onSecurityKey) {
     return (
@@ -78,7 +134,7 @@ export function CodeLine(props: {
       )}
       <span class="grow code-text">
         <span class={warn ? 'mono code warn' : 'mono code'}>
-          {entry === undefined ? '······' : groupCode(entry.code)}
+          {masked ? '••••••' : entry === undefined ? '······' : groupCode(entry.code)}
         </span>
         {warn && entry?.next !== undefined ? (
           <span class="mono next">
@@ -88,6 +144,22 @@ export function CodeLine(props: {
           props.sub !== undefined && <span class="sub">{props.sub}</span>
         )}
       </span>
+      {protectedCode &&
+        (variant === 'card' ? (
+          <IconButton
+            icon={masked ? 'eye' : 'eyeOff'}
+            size={16}
+            label={masked ? t('popup_show') : t('popup_hide')}
+            onClick={() => (masked ? void reveal() : hide())}
+          />
+        ) : (
+          <LinkButton
+            label={masked ? t('popup_show') : t('popup_hide')}
+            onClick={() => (masked ? void reveal() : hide())}
+          >
+            {masked ? t('popup_show') : t('popup_hide')}
+          </LinkButton>
+        ))}
       {code.type === 'hotp' && (
         <IconButton icon="refresh" label={t('popup_nextCodeOf', name)} onClick={nextHotp} />
       )}
@@ -96,13 +168,13 @@ export function CodeLine(props: {
           icon="copy"
           size={16}
           label={t('popup_copyCodeOf', name)}
-          disabled={entry === undefined}
+          disabled={entry === undefined && !masked}
           onClick={() => void copy('code', code.id)}
         />
       ) : (
         <LinkButton
           label={t('popup_copyCodeOf', name)}
-          disabled={entry === undefined}
+          disabled={entry === undefined && !masked}
           onClick={() => void copy('code', code.id)}
         >
           {t('popup_copy')}
@@ -118,11 +190,17 @@ export function CodeRow(props: {
   live: Live
   /** Opens the code's edit page (its name, websites, fields and links). */
   onEdit?: (id: string) => void
+  /** True when whole-vault password re-prompt is enabled. */
+  reprompt?: boolean
 }) {
   const { code, live } = props
   const copy = useCopy()
   const [copied, flash] = useFlash()
-  const { entry, warn, nextHotp } = useLiveCode(code, live)
+  const { entry, warn, nextHotp, protectedCode, masked, reveal, hide } = useLiveCode(
+    code,
+    live,
+    props.reprompt === true,
+  )
   const name = codeName(code)
   const sites = siteLine(code.websites)
   const edit = props.onEdit !== undefined && code.space?.canEdit !== false && (
@@ -166,7 +244,7 @@ export function CodeRow(props: {
         type="button"
         class="item-main hov"
         aria-label={t('popup_copyCodeOf', name)}
-        disabled={entry === undefined}
+        disabled={entry === undefined && !masked}
         onClick={() =>
           void copy('code', code.id).then((ok) => {
             if (ok) flash()
@@ -176,7 +254,7 @@ export function CodeRow(props: {
         {text}
         <span class="value">
           <span class={warn ? 'mono code warn' : 'mono code'}>
-            {entry === undefined ? '······' : groupCode(entry.code)}
+            {masked ? '••••••' : entry === undefined ? '······' : groupCode(entry.code)}
           </span>
           <span class={copied ? 'mono sub copied-mark' : 'mono sub'}>
             {copied
@@ -187,6 +265,14 @@ export function CodeRow(props: {
           </span>
         </span>
       </button>
+      {protectedCode && (
+        <IconButton
+          icon={masked ? 'eye' : 'eyeOff'}
+          size={16}
+          label={masked ? t('popup_show') : t('popup_hide')}
+          onClick={() => (masked ? void reveal() : hide())}
+        />
+      )}
       {code.type === 'hotp' && (
         <IconButton icon="refresh" label={t('popup_nextCodeOf', name)} onClick={nextHotp} />
       )}

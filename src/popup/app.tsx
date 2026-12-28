@@ -2,6 +2,7 @@
 import type { ComponentChild } from 'preact'
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 import type { PopupView } from '../shared/api'
+import { isAutomatedBrowser } from '../shared/automation'
 import { Notice, useLoad, useOnReturn } from '../shared/ui/components'
 import { errorMessage, t } from '../shared/ui/i18n'
 import { useVaultLock } from '../shared/vault-lock'
@@ -26,6 +27,7 @@ import { LoginPage } from './login-page'
 import { EditNote, NotePage } from './note-page'
 import { PasskeyPage } from './passkeys'
 import { Recent } from './recent'
+import { RepromptHost } from './reprompt'
 import { dropDraft, readDraft, type DraftForm, type FormDraft } from '../shared/drafts'
 import type { Route } from './route'
 import { ask, lockedEvent, notStoredEvent } from './send'
@@ -362,12 +364,14 @@ export function App() {
     try {
       const tabId = requestedTab()
       const where = surface()
+      const automated = isAutomatedBrowser()
       // Opened as a tab (the browser tests): the background answers for that tab, not the one in front. A vault page in a tab or
       // the side panel says so, and is answered for the page beside it.
       setView(
         await ask('popup', {
           ...(tabId === undefined ? {} : { tabId }),
           ...(where === 'popup' ? {} : { surface: where }),
+          ...(automated ? { automated: true } : {}),
         }),
       )
       setError(undefined)
@@ -388,7 +392,8 @@ export function App() {
       )
       void refresh()
     },
-    async () => (await ask('pageState')).unlocked,
+    async () =>
+      (await ask('pageState', isAutomatedBrowser() ? { automated: true } : undefined)).unlocked,
   )
 
   // A tab or a panel is about the page beside it: when another comes to the front, the view follows (not a use of Klavidor, so the idle
@@ -397,10 +402,12 @@ export function App() {
     useCallback(() => {
       const tabId = requestedTab()
       const where = surface()
+      const automated = isAutomatedBrowser()
       ask('popup', {
         ...(tabId === undefined ? {} : { tabId }),
         surface: where,
         refresh: true,
+        ...(automated ? { automated: true } : {}),
       }).then(setView, () => undefined)
     }, []),
   )
@@ -473,6 +480,7 @@ export function App() {
         onNotStored={() => void refresh()}
       />
       <FillConfirmHost />
+      <RepromptHost />
     </>
   )
 }

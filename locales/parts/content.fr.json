@@ -56,5 +56,10 @@
   "menu_update": "Mettre à jour",
   "menu_not_now": "Pas maintenant",
   "menu_never": "Jamais pour ce site",
-  "menu_hide_here": "Masquer le bouton Klavidor sur ce site"
+  "menu_hide_here": "Masquer le bouton Klavidor sur ce site",
+  "menu_reprompt_title": "Mot de passe du coffre requis",
+  "menu_reprompt_body": "Klavidor demande votre mot de passe dans sa propre fenêtre, jamais dans une page. Ouvrez Klavidor depuis son bouton dans la barre d’outils pour confirmer.",
+  "menu_reprompt_required": "Confirmez le mot de passe du coffre dans la fenêtre de Klavidor pour remplir cet élément.",
+  "menu_automated_title": "Navigateur automatisé détecté",
+  "menu_automated_body": "Klavidor reste verrouillé et refuse le remplissage automatique dans les navigateurs pilotés par automatisation. Ne déverrouillez pas Klavidor dans un navigateur contrôlé par un agent externe."
 }

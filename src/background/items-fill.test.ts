@@ -63,7 +63,11 @@ const report = (url: string, fields: object[], frameId = 0) =>
 const topSees = (ok: boolean) => {
   h.mock.tabReply = (sent) => {
     const { kind } = sent.message as { kind: string }
-    return kind === 'frameIndex' ? { at: 0 } : kind === 'frameVisible' ? { ok } : undefined
+    return kind === 'frameIndex'
+      ? { at: 0, directChild: true }
+      : kind === 'frameVisible'
+        ? { ok }
+        : undefined
   }
 }
 
@@ -276,6 +280,31 @@ describe('the frame gate', () => {
     }
     expect(await h.send(args, menuFrame)).toEqual({ ok: false, error: 'unverified' })
     h.mock.tabReply = () => undefined
+    expect(await h.send(args, menuFrame)).toEqual({ ok: false, error: 'unverified' })
+    // Without webNavigation, a frame that does not confirm `directChild: true` is refused (KB-M03)
+    h.mock.tabReply = (sent) => {
+      const { kind } = sent.message as { kind: string }
+      if (kind === 'frameIndex') return { at: 0 }
+      if (kind === 'frameVisible') return { ok: true }
+      return undefined
+    }
+    expect(await h.send(args, menuFrame)).toEqual({ ok: false, error: 'unverified' })
+    // With webNavigation granted, a nested grandchild frame (`parentFrameId !== 0`) or lookup error fails closed (KB-M03)
+    topSees(true)
+    h.mock.granted.add('webNavigation')
+    ;(h.mock.chrome as unknown as Record<string, unknown>).webNavigation = {
+      getAllFrames: async () => [
+        { frameId: 0, parentFrameId: -1, url: 'https://shop.example/' },
+        { frameId: 2, parentFrameId: 0, url: 'https://child.example/' },
+        { frameId: 3, parentFrameId: 2, url: frameUrl },
+      ],
+    }
+    expect(await h.send(args, menuFrame)).toEqual({ ok: false, error: 'unverified' })
+    ;(h.mock.chrome as unknown as Record<string, unknown>).webNavigation = {
+      getAllFrames: async () => {
+        throw new Error('tab gone')
+      },
+    }
     expect(await h.send(args, menuFrame)).toEqual({ ok: false, error: 'unverified' })
     expect(fills()).toEqual([])
   })

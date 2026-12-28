@@ -362,6 +362,31 @@ describe('opening a Send', () => {
     ).toEqual({ ok: false, problem: 'badLink' })
   })
 
+  it('checks the vault password once for each read of a file, not for each piece', async () => {
+    const link = h.core.sends.plant({
+      name: 'scan.bin',
+      kind: 'file',
+      mime: 'application/pdf',
+      file: Uint8Array.from({ length: 3000 }, (_, i) => i & 0xff),
+    })
+    const opened = await fromTab<ReceivedSendView>({ kind: 'sendOpen', link })
+    const handle = opened.ok ? opened.value.handle : ''
+    await fromTab({ kind: 'sendDownload', handle })
+    await h.ok({ kind: 'saveSettings', settings: { passwordReprompt: true } })
+    const verified = vi.spyOn(h.core, 'verifyPassword')
+    const refused = { ok: false, error: 'repromptRequired' }
+
+    expect(await h.send({ kind: 'sendReadFile', handle, index: 1 }, sendsTab)).toEqual(refused)
+    expect(await h.send({ kind: 'sendReadFile', handle, index: 0 }, sendsTab)).toEqual(refused)
+    await h.ok({ kind: 'sendReadFile', handle, index: 0, password: 'correct horse' }, sendsTab)
+    await h.ok({ kind: 'sendReadFile', handle, index: 1 }, sendsTab)
+    expect(verified).toHaveBeenCalledOnce()
+
+    // Read again from the start, it is asked again
+    expect(await h.send({ kind: 'sendReadFile', handle, index: 0 }, sendsTab)).toEqual(refused)
+    expect(await h.send({ kind: 'sendReadFile', handle, index: 1 }, sendsTab)).toEqual(refused)
+  })
+
   it('downloads a file Send in pieces, once, and lets go on close', async () => {
     const file = Uint8Array.from({ length: 3000 }, (_, i) => (i * 3) & 0xff)
     const link = h.core.sends.plant({

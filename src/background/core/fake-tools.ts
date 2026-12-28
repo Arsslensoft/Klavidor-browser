@@ -400,13 +400,20 @@ export const fakeToolsMethods: ToolsCoreApi & ThisType<Internals> = {
     if (group === undefined || !group.items.some((item) => item.id === keptId))
       throw failure('notFound')
     const gone = group.items.filter((item) => item.id !== keptId).map((item) => item.id)
+    const groupIds = new Set(group.items.map((item) => item.id))
     if (group.kind === 'login') {
       const kept = disk.logins.find((l) => l.id === keptId)!
+      const anyReprompt = disk.logins.some((l) => groupIds.has(l.id) && l.reprompt === true)
       const from = (field: string) => disk.logins.find((l) => l.id === picks[field])
       const named = from('name')
       if (named !== undefined) kept.name = named.name
       const keptPassword = from('password')
       if (keptPassword !== undefined) kept.password = keptPassword.password
+      if (anyReprompt) kept.reprompt = true
+    } else {
+      const kept = disk.codes.find((c) => c.id === keptId)
+      const anyReprompt = disk.codes.some((c) => groupIds.has(c.id) && c.reprompt === true)
+      if (kept !== undefined && anyReprompt) kept.reprompt = true
     }
     const list: { id: string }[] = group.kind === 'login' ? disk.logins : disk.codes
     const removed = list.filter((item) => gone.includes(item.id))

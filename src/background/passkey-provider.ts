@@ -31,6 +31,7 @@ import { BackgroundError, errorWord } from './errors'
 import { isOffHere, readPasskeyPrefs, setOffHere } from './passkey-prefs'
 import { descriptorIds, serveCreate, serveGet } from './passkey-request'
 import { PasskeyRequests, requestKey, type StoredRequest } from './passkey-requests'
+import { needsReprompt } from './reprompt'
 import type { ContentSender } from './senders'
 import { hostOf } from './site'
 
@@ -42,6 +43,8 @@ export interface ProviderHooks {
   touch(): Promise<void>
   /** A change was made in the browser: sync follows shortly. */
   changed(): Promise<void>
+  /** True when the browser reports automation and the guard keeps the vault locked. */
+  checkAutomation?(reported?: boolean): Promise<boolean>
 }
 
 /** The DOM exception a core failure is told to the page as. */
@@ -151,12 +154,14 @@ export class PasskeyProvider {
       type: 'create' | 'get'
       conditional: boolean
       options: PasskeyCreationOptions | PasskeyRequestOptions
+      automated?: boolean
     },
   ): Promise<PasskeyStart> {
     const { core, now } = this.d
     const fallback: PasskeyStart = { outcome: 'fallback' }
     const origin = sender.origin
     try {
+      if ((await this.hooks.checkAutomation?.(message.automated)) === true) return fallback
       if (origin === null || !(await this.usable(sender))) return fallback
       const host = hostOf(origin)
       if (host === null) return fallback
@@ -349,9 +354,21 @@ export class PasskeyProvider {
     const { core } = this.d
     const request = await this.modal(tabId, token)
     if (request === undefined) return null
+    const crossOrigin = request.topOrigin !== undefined
+    if ((await this.hooks.checkAutomation?.()) === true) {
+      const locked = await core.state()
+      return {
+        state: { ...this.vaultState(locked), unlocked: false, automatedBrowser: true },
+        kind: request.type,
+        site: request.rpId,
+        host: request.host,
+        crossOrigin,
+        choices: [],
+      }
+    }
     const state = await core.state()
     // A top origin is kept only when some ancestor is of another site (it may equal the frame's own, nested between the two)
-    const crossOrigin = request.topOrigin !== undefined
+    const reprompt = state.unlocked && (await needsReprompt(core))
     const prompt: PasskeyPrompt = {
       state: this.vaultState(state),
       kind: request.type,
@@ -359,6 +376,7 @@ export class PasskeyProvider {
       host: request.host,
       crossOrigin,
       choices: [],
+      ...(reprompt ? { reprompt: true } : {}),
     }
     if (request.type === 'create') {
       const options = request.options as PasskeyCreationOptions
@@ -443,6 +461,8 @@ export class PasskeyProvider {
   private async make(request: StoredRequest): Promise<void> {
     const { core } = this.d
     await this.hooks.needOpen()
+    // Passkey cards live inside page-framed iframes, so when vault-password re-prompt is on they cannot authorize creation
+    if (await needsReprompt(core)) throw new BackgroundError('repromptRequired')
     if (!(await this.waiting(request))) {
       await this.requests.remove(request.tabId, request.frameId, request.id)
       throw new BackgroundError('unknownField')
@@ -462,10 +482,16 @@ export class PasskeyProvider {
     await this.end(request, { outcome: 'credential', credential: made.response })
   }
 
-  /** Signs with a passkey the request can take, for the person's click on it. */
+  /**
+   * Signs with a passkey the request can take, for the person's click on it. Unlike a fill, this doesn't ask that the menu be
+   * provably uncovered (Safari can't say): what is signed or made is bound to the site's own origin, so a tricked click gives
+   * nothing to anyone but that site, and the popup can't answer a page's request instead.
+   */
   private async use(request: StoredRequest, passkeyId: string): Promise<void> {
     const { core } = this.d
     await this.hooks.needOpen()
+    // Never sign from a page-framed menu/card when vault-password re-prompt is enabled
+    if (await needsReprompt(core)) throw new BackgroundError('repromptRequired')
     const options = request.options as PasskeyRequestOptions
     const found = await core.findPasskeys(request.rpId, descriptorIds(options.allowCredentials))
     // Only a passkey the card offered: the id the menu sends is checked against what answers this request

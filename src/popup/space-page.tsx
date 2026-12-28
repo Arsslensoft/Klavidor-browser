@@ -28,6 +28,7 @@ import {
 } from '../shared/ui/components'
 import { FingerprintCheck } from '../shared/ui/fingerprint-check'
 import { t } from '../shared/ui/i18n'
+import { repromptCancelled, withReprompt } from './reprompt'
 import { SignedOnlyCard } from '../account/signed-only'
 import type { Vault } from './data'
 import type { Route } from './route'
@@ -120,7 +121,8 @@ export function SpacePage(props: {
   const act = async (work: () => Promise<unknown>, done?: string): Promise<boolean> => {
     setBusy(true)
     try {
-      await work()
+      // Nothing was changed when the password was asked and not given
+      if ((await work()) === repromptCancelled) return false
       await props.vault.reload()
       await loaded.reload()
       await davRow.reload()
@@ -434,7 +436,17 @@ export function SpacePage(props: {
                     onRole={(role) => {
                       const change = () =>
                         void act(
-                          () => ask('spaceRole', { id: props.id, member: member.id, role }),
+                          () =>
+                            withReprompt(
+                              (password) =>
+                                ask('spaceRole', {
+                                  id: props.id,
+                                  member: member.id,
+                                  role,
+                                  ...(password === undefined ? {} : { password }),
+                                }),
+                              'share',
+                            ),
                           t('spaces_roleChanged'),
                         )
                       if (role !== 'owner' && member.role !== 'owner') return change()
@@ -509,11 +521,16 @@ export function SpacePage(props: {
                       onClick={() =>
                         void act(
                           () =>
-                            ask('spaceConfirm', {
-                              id: props.id,
-                              member: confirming.id,
-                              digits: confirming.digits ?? '',
-                            }),
+                            withReprompt(
+                              (password) =>
+                                ask('spaceConfirm', {
+                                  id: props.id,
+                                  member: confirming.id,
+                                  digits: confirming.digits ?? '',
+                                  ...(password === undefined ? {} : { password }),
+                                }),
+                              'share',
+                            ),
                           t('spaces_confirmed', confirming.name),
                         ).then((ok) => ok && setConfirming(undefined))
                       }
@@ -535,7 +552,17 @@ export function SpacePage(props: {
                   busy={busy}
                   onInvite={(email, role) =>
                     void act(
-                      () => ask('spaceInvite', { id: props.id, email, role }),
+                      () =>
+                        withReprompt(
+                          (password) =>
+                            ask('spaceInvite', {
+                              id: props.id,
+                              email,
+                              role,
+                              ...(password === undefined ? {} : { password }),
+                            }),
+                          'share',
+                        ),
                       t('spaces_invited'),
                     ).then((ok) => ok && setInviting(false))
                   }
@@ -551,12 +578,17 @@ export function SpacePage(props: {
                   busy={busy}
                   onGrant={(member, permission) =>
                     void act(() =>
-                      ask('spaceGrant', {
-                        id: props.id,
-                        collection: collection.id,
-                        member,
-                        permission,
-                      }),
+                      withReprompt(
+                        (password) =>
+                          ask('spaceGrant', {
+                            id: props.id,
+                            collection: collection.id,
+                            member,
+                            permission,
+                            ...(password === undefined ? {} : { password }),
+                          }),
+                        'share',
+                      ),
                     )
                   }
                 />
@@ -961,8 +993,16 @@ function Held(props: { id: string; onChanged: () => void }) {
   const [looked, setLooked] = useState<{ id: string; content: HeldContentView | null }>()
   const look = async (item: HeldItemView) => {
     try {
-      const content = await ask('spaceHeldContent', { id: props.id, item: item.id })
-      setLooked({ id: item.id, content })
+      const content = await withReprompt(
+        (password) =>
+          ask('spaceHeldContent', {
+            id: props.id,
+            item: item.id,
+            ...(password === undefined ? {} : { password }),
+          }),
+        'show',
+      )
+      if (content !== repromptCancelled) setLooked({ id: item.id, content })
     } catch (error) {
       say(spaceError(error))
     }
