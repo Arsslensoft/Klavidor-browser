@@ -23,7 +23,7 @@ describe('ClipboardManager', () => {
     await vi.advanceTimersByTimeAsync(29_000)
     expect(backend.text).toBe('482913')
     await vi.advanceTimersByTimeAsync(1_500)
-    await until(() => backend.text === '')
+    await until(() => !mock.alarms.has(clipboardAlarm))
     expect(backend.text).toBe('')
     expect(mock.alarms.has(clipboardAlarm)).toBe(false)
   })
@@ -34,6 +34,8 @@ describe('ClipboardManager', () => {
     await manager.copy('482913', 30)
     backend.text = 'my shopping list'
     await vi.advanceTimersByTimeAsync(31_000)
+    // The clear compares digests, which takes real time: let it end here, not in the next test
+    await until(() => !mock.session.has('kemlock_clipboard'))
     expect(backend.text).toBe('my shopping list')
     expect(backend.writes).toEqual(['482913'])
   })
@@ -97,7 +99,7 @@ describe('ClipboardManager', () => {
     await vi.advanceTimersByTimeAsync(6_000)
     expect(backend.text).toBe('second')
     await vi.advanceTimersByTimeAsync(5_000)
-    await until(() => backend.text === '')
+    await until(() => !mock.session.has('kemlock_clipboard'))
     expect(backend.text).toBe('')
   })
 
@@ -118,7 +120,7 @@ describe('ClipboardManager', () => {
     expect(mock.session.has('kemlock_clipboard')).toBe(true)
     expect(transient.text).toBe('secret-1')
     await vi.advanceTimersByTimeAsync(5_500)
-    await until(() => transient.text === '')
+    await until(() => !mock.session.has('kemlock_clipboard'))
     expect(transient.text).toBe('')
     expect(mock.session.has('kemlock_clipboard')).toBe(false)
 
