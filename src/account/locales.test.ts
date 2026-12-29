@@ -5,6 +5,7 @@ import appEn from '../../locales/app/en.json'
 import baseEn from '../../locales/en.json'
 import accountEn from '../../locales/parts/account.en.json'
 import accountFr from '../../locales/parts/account.fr.json'
+import { itemKinds } from '../shared/messages'
 import { withCountForms } from '../shared/ui/locale-testing'
 
 const here = import.meta.dirname
@@ -75,6 +76,12 @@ describe('the account strings', () => {
       name === 'sync_problem_approvalMismatch' ||
       name === 'sync_problem_challengeExpired'
     expect(Object.keys(en).filter((name) => !wanted(name))).toEqual([])
+  })
+
+  it('name every kind of item a move from WebDAV counts', () => {
+    // As the setup tab names them (setup/accountScreens.tsx)
+    const keys = itemKinds.map((kind) => `account_move_kind_${kind.replace(/[^a-z0-9]/gi, '')}`)
+    expect(keys.filter((key) => !(key in en) || !(key in fr))).toEqual([])
   })
 
   it('have a message for every code the core and the background answer with', () => {

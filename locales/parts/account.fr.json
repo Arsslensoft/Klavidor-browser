@@ -419,6 +419,8 @@
   "account_move_kind_key": "Clés",
   "account_move_kind_keyotp": "Codes MFA sur une clé de sécurité",
   "account_move_kind_contact": "Contacts",
+  "account_move_kind_safecode": "Codes sûrs",
+  "account_move_kind_file": "Fichiers",
   "account_move_screenTitle": "Déplacer ce coffre vers Klavidor Server",
   "account_move_screenLeadWebdav": "Ce coffre se synchronise avec un dossier WebDAV. Le déplacement écrit chaque élément dans Klavidor Server et le vérifie avant de laisser partir le dossier.",
   "account_move_screenFiles_one": "Les notes de ce coffre ont {count} fichier joint, qu'un navigateur ne conserve pas. Déplacez-le depuis votre téléphone.",
