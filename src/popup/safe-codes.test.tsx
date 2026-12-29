@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { h } from 'preact'
+import { act } from 'preact/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as Send from './send'
 import type { LiveSafeCode, SafeCodeView } from '../shared/api'
@@ -11,10 +12,13 @@ import {
   button,
   change,
   click,
+  input,
   installChrome,
   message,
   mount,
   settings,
+  settle,
+  submit,
   text,
   unlockedHandlers,
   unmountAll,
@@ -64,8 +68,8 @@ const handlers = (world: World = {}) => ({
   deleteSafeCode: () => undefined,
 })
 
-const open = async (world: World = {}) => {
-  background.reset(handlers(world))
+const open = async (world: World = {}, more: Parameters<typeof background.reset>[0] = {}) => {
+  background.reset({ ...handlers(world), ...more })
   const root = await openPopup()
   await click(button(root, 'Safe codes 1'))
   await click(button(root, t('safecodes_open', 'Mum')))
@@ -79,6 +83,7 @@ beforeEach(() => {
 
 afterEach(() => {
   unmountAll()
+  vi.useRealTimers()
 })
 
 describe('safe codes on Home', () => {
@@ -143,6 +148,53 @@ describe('a safe code’s page', () => {
     expect(text(root)).toContain('Answer')
     expect(button(root, t('extras_showField', 'Answer'))).toBeNull()
     expect(button(root, t('extras_copyField', 'Answer'))).toBeNull()
+  })
+
+  it('takes the words off the screen once their time is over when nothing new can be had', async () => {
+    let gone = false
+    const root = await open(
+      {},
+      {
+        liveSafeCode: () => {
+          if (gone) throw new Error('failed')
+          return { ...now, remaining: 1 }
+        },
+      },
+    )
+    expect(text(root)).toContain('482 910')
+    gone = true
+    await new Promise<void>((resolve) => setTimeout(resolve, 1_150))
+    await settle()
+    expect(text(root)).not.toContain('482 910')
+    expect(text(root)).not.toContain('anchor')
+  })
+
+  it('shows the words after the password and takes them away again after 30 seconds', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    const root = await open(
+      { settings: settings({ passwordReprompt: true }) },
+      {
+        liveSafeCode: ((args: { password?: string }) => {
+          if (args.password === undefined) throw new Error('repromptRequired')
+          return now
+        }) as never,
+      },
+    )
+    await click(button(root, t('safecodes_show')))
+    const dialog = root.querySelector('.reprompt-overlay')!
+    await change(input(dialog, t('hardening_promptPasswordLabel')), 'correct horse')
+    await submit(dialog.querySelector('form'))
+    expect(text(root)).toContain('482 910')
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(29_000)
+    })
+    expect(text(root)).toContain('482 910')
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_000)
+    })
+    expect(text(root)).not.toContain('482 910')
+    expect(button(root, t('safecodes_show'))).not.toBeNull()
   })
 
   it('moves to the Trash once the question is answered', async () => {

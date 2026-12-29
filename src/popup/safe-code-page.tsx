@@ -34,8 +34,8 @@ function useLiveSafeCode(id: string, locked: boolean) {
   const [now, setNow] = useState(() => Date.now())
   const say = useToast()
 
-  const show = (value: LiveSafeCode) => {
-    const at = Date.now()
+  /** [at] is when it was asked for: the core's clock is never behind it, so what is shown never outlasts what was computed. */
+  const show = (value: LiveSafeCode, at: number) => {
     setShown({ value, at })
     setNow(at)
   }
@@ -53,11 +53,14 @@ function useLiveSafeCode(id: string, locked: boolean) {
       // A page nobody sees shows no codes: it asks again once it is in front
       if (running || document.visibilityState === 'hidden') return
       running = true
+      const asked = Date.now()
       try {
         const value = await ask('liveSafeCode', { id })
-        if (!stopped) show(value)
+        if (!stopped) show(value, asked)
       } catch {
-        // The next tick asks again; a locked vault is noticed by ask() itself.
+        // The next tick asks again; a locked vault is noticed by ask() itself. The clock moves on all the same: a code whose time
+        // is over must not stay as the current one
+        if (!stopped) setNow(Date.now())
       } finally {
         running = false
       }
@@ -70,19 +73,23 @@ function useLiveSafeCode(id: string, locked: boolean) {
     }
   }, [id, locked])
 
-  const age = shown === undefined ? 0 : now - shown.at
-  const left = shown === undefined ? 0 : shown.value.remaining - Math.floor(age / 1000)
-  const over = locked && (age >= shownFor || left <= 0)
+  // The second the code changes, by the clock that asked for it
+  const ends =
+    shown === undefined ? 0 : (Math.floor(shown.at / 1000) + shown.value.remaining) * 1000
+  const left = Math.ceil((ends - now) / 1000)
+  const over = left <= 0 || (locked && shown !== undefined && now - shown.at >= shownFor)
   const value: LiveSafeCode | undefined =
-    shown === undefined || over ? undefined : { ...shown.value, remaining: Math.max(0, left) }
+    shown === undefined || over ? undefined : { ...shown.value, remaining: left }
 
   const reveal = async () => {
     try {
-      const result = await withReprompt(
-        (password) => ask('liveSafeCode', { id, ...(password === undefined ? {} : { password }) }),
-        'show',
-      )
-      if (result !== repromptCancelled) show(result)
+      // Taken at the try that answers, not while the password is typed
+      let asked = Date.now()
+      const result = await withReprompt((password) => {
+        asked = Date.now()
+        return ask('liveSafeCode', { id, ...(password === undefined ? {} : { password }) })
+      }, 'show')
+      if (result !== repromptCancelled) show(result, asked)
     } catch (error) {
       say(errorMessage(error))
     }
