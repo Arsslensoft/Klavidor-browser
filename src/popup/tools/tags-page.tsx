@@ -1,6 +1,6 @@
 // Tags: every tag the vault holds with how many items hold it (rename it everywhere, or take it off every item), and the items of
 // every kind the core tags (codes, logins, passkeys, notes, cards, identities and files) to tag one by one. An item's own page is the tag
-// editor, which each kind's own page reuses (`TagEditor`).
+// editor, which each kind's own page reuses (`TagEditor`). Safe codes are listed too, and open their own page.
 import { useState } from 'preact/hooks'
 import type { FileView } from '../../shared/api'
 import {
@@ -31,11 +31,12 @@ import {
   identityLine,
   identityMatches,
   noteMatches,
+  safeCodeMatches,
 } from '../items-data'
 import { passkeyMatches } from '../passkey-format'
+import type { Route } from '../route'
 import { RowList } from '../rows'
 import { ask } from '../send'
-import type { ToolsRoute } from './routes'
 import { TagEditor } from './tag-editor'
 
 function TagRow(props: { name: string; count: number; onChanged: () => Promise<void> }) {
@@ -128,7 +129,7 @@ function TagRow(props: { name: string; count: number; onChanged: () => Promise<v
 export function TagsPage(props: {
   vault: Vault
   onBack: () => void
-  go: (route: ToolsRoute) => void
+  go: (route: Route) => void
 }) {
   const { vault } = props
   const tags = useLoad(() => ask('tags'))
@@ -140,9 +141,27 @@ export function TagsPage(props: {
   const reload = async () => {
     await Promise.all([tags.reload(), vault.reload(), passkeys.reload(), files.reload()])
   }
-  const rows = taggableItems(vault, passkeys.value ?? [], files.value ?? []).filter((row) =>
-    row.matches(query),
-  )
+  const rows = [
+    ...taggableItems(vault, passkeys.value ?? [], files.value ?? [])
+      .filter((row) => row.matches(query))
+      .map((row) => ({
+        ...row,
+        key: `${row.kind}:${row.id}`,
+        label: t('tools_editTagsOf', row.name),
+        open: () => props.go({ name: 'itemTags', kind: row.kind, id: row.id }),
+      })),
+    // Safe codes are counted with the others above. Their tags are changed on the phone or the web vault: a row opens their page
+    ...vault.safeCodes
+      .filter((code) => safeCodeMatches(code, query))
+      .map((code) => ({
+        key: `safeCode:${code.id}`,
+        name: code.name,
+        detail: '',
+        tags: code.tags,
+        label: t('safecodes_open', code.name),
+        open: () => props.go({ name: 'safeCode', id: code.id }),
+      })),
+  ]
   return (
     <div class="screen">
       <PageHeader title={t('tools_tagsTitle')} onBack={props.onBack} backLabel={t('popup_back')} />
@@ -178,11 +197,12 @@ export function TagsPage(props: {
             items={rows}
             row={(row) => (
               <ItemRow
-                key={`${row.kind}:${row.id}`}
+                key={row.key}
                 name={row.name}
                 detail={row.detail}
                 tags={row.tags}
-                onOpen={() => props.go({ name: 'itemTags', kind: row.kind, id: row.id })}
+                label={row.label}
+                onOpen={row.open}
               />
             )}
           />
@@ -192,15 +212,17 @@ export function TagsPage(props: {
   )
 }
 
-function ItemRow(props: { name: string; detail: string; tags: string[]; onOpen: () => void }) {
+function ItemRow(props: {
+  name: string
+  detail: string
+  tags: string[]
+  /** What pressing the row does, for those who hear it. */
+  label: string
+  onOpen: () => void
+}) {
   return (
     <li class="item">
-      <button
-        type="button"
-        class="item-main hov"
-        aria-label={t('tools_editTagsOf', props.name)}
-        onClick={props.onOpen}
-      >
+      <button type="button" class="item-main hov" aria-label={props.label} onClick={props.onOpen}>
         <Tile name={props.name} />
         <span class="grow lines">
           <span class="name ellipsis">{props.name}</span>

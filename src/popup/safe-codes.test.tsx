@@ -108,6 +108,17 @@ describe('safe codes on Home', () => {
   })
 })
 
+describe('the Tags page', () => {
+  it('lists safe codes with the rest, and opens one on its own page', async () => {
+    background.reset({ ...handlers({ safeCodes: [{ ...mum, tags: ['Family'] }] }), tags: () => [] })
+    const root = await openPopup()
+    await click(button(root, t('tools_tagsTitle')))
+    expect(text(root)).toContain('Family')
+    await click(button(root, t('safecodes_open', 'Mum')))
+    expect(text(root)).toContain('482 910')
+  })
+})
+
 describe('a safe code’s page', () => {
   it('shows the words, the digits, how long they last and the ones before', async () => {
     const root = await open()
