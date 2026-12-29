@@ -37,7 +37,7 @@ function useLiveSafeCode(id: string, locked: boolean) {
   /** [at] is when it was asked for: the core's clock is never behind it, so what is shown never outlasts what was computed. */
   const show = (value: LiveSafeCode, at: number) => {
     setShown({ value, at })
-    setNow(at)
+    setNow(Date.now())
   }
 
   useEffect(() => {
@@ -51,15 +51,18 @@ function useLiveSafeCode(id: string, locked: boolean) {
         return
       }
       // A page nobody sees shows no codes: it asks again once it is in front
-      if (running || document.visibilityState === 'hidden') return
+      // Without a new answer the clock still moves on: a code whose time is over must not stay as the current one
+      if (running || document.visibilityState === 'hidden') {
+        setNow(Date.now())
+        return
+      }
       running = true
       const asked = Date.now()
       try {
         const value = await ask('liveSafeCode', { id })
         if (!stopped) show(value, asked)
       } catch {
-        // The next tick asks again; a locked vault is noticed by ask() itself. The clock moves on all the same: a code whose time
-        // is over must not stay as the current one
+        // The next tick asks again; a locked vault is noticed by ask() itself. The clock moves on all the same
         if (!stopped) setNow(Date.now())
       } finally {
         running = false

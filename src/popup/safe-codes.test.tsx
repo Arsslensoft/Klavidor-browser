@@ -168,20 +168,24 @@ describe('a safe code’s page', () => {
     expect(button(root, t('safecodes_copyDigits'))).not.toBeNull()
   })
 
-  it('takes the words off the screen once their time is over when nothing new can be had', async () => {
+  it.each([
+    [
+      'the ask fails',
+      (): Promise<never> => {
+        throw new Error('failed')
+      },
+    ],
+    ['no answer comes', () => new Promise<never>(() => {})],
+  ])('takes the words off the screen once their time is over when %s', async (_, lost) => {
     let gone = false
     const root = await open(
       {},
-      {
-        liveSafeCode: () => {
-          if (gone) throw new Error('failed')
-          return { ...now, remaining: 1 }
-        },
-      },
+      { liveSafeCode: (() => (gone ? lost() : { ...now, remaining: 1 })) as never },
     )
     expect(text(root)).toContain('482 910')
     gone = true
-    await new Promise<void>((resolve) => setTimeout(resolve, 1_150))
+    // Two ticks: the first asks, the second finds it still waiting
+    await new Promise<void>((resolve) => setTimeout(resolve, 2_200))
     await settle()
     expect(text(root)).not.toContain('482 910')
     expect(text(root)).not.toContain('anchor')

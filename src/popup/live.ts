@@ -44,9 +44,24 @@ export function useLiveCodes(ids: string[]): Live {
     if (wanted.length === 0) return
     let stopped = false
     let running = false
+    // Without a new answer the clock still moves on, and a code whose time is over goes: it must not stay as the current one
+    const expire = () => {
+      const at = Date.now()
+      setEntries((previous) => {
+        const all = Object.entries(previous)
+        const kept = all.filter(
+          ([, entry]) => entry.expiresAt === undefined || entry.expiresAt > at,
+        )
+        return kept.length === all.length ? previous : Object.fromEntries(kept)
+      })
+      setNow(at)
+    }
     const tick = async () => {
-      // A page nobody sees shows no codes: it asks again once it is in front
-      if (running || document.visibilityState === 'hidden') return
+      // A page nobody sees shows no codes: it asks again once it is in front. Nor is a second ask sent before the last is answered
+      if (running || document.visibilityState === 'hidden') {
+        expire()
+        return
+      }
       running = true
       try {
         // The background takes at most 500 ids a message, and refuses a longer one whole
@@ -76,18 +91,8 @@ export function useLiveCodes(ids: string[]): Live {
         setEntries(next)
         setNow(at)
       } catch {
-        // The next tick asks again; a locked vault is noticed by ask() itself. The clock moves on all the same, and a code whose
-        // time is over goes: it must not stay as the current one
-        if (stopped) return
-        const at = Date.now()
-        setEntries((previous) =>
-          Object.fromEntries(
-            Object.entries(previous).filter(
-              ([, entry]) => entry.expiresAt === undefined || entry.expiresAt > at,
-            ),
-          ),
-        )
-        setNow(at)
+        // The next tick asks again; a locked vault is noticed by ask() itself.
+        if (!stopped) expire()
       } finally {
         running = false
       }

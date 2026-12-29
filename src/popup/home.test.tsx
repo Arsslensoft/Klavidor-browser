@@ -174,23 +174,27 @@ describe('the Codes list', () => {
     expect(background.of('nextCodes').flatMap((call) => call.args.ids as string[])).toContain('c1')
   })
 
-  it('takes a code off the screen once its time is over when nothing new can be had', async () => {
+  it.each([
+    [
+      'the ask fails',
+      (): Promise<never> => {
+        throw new Error('failed')
+      },
+    ],
+    ['no answer comes', () => new Promise<never>(() => {})],
+  ])('takes a code off the screen once its time is over when %s', async (_, lost) => {
     let gone = false
-    background.reset(
-      unlockedHandlers(
-        world({
-          live: (id) => {
-            if (gone) throw new Error('failed')
-            return { id, code: '123456', expiresAt: Date.now() + 500 }
-          },
-        }),
-      ),
-    )
+    const answer = () => [{ id: 'c1', code: '123456', expiresAt: Date.now() + 500 }]
+    background.reset({
+      ...unlockedHandlers(world()),
+      liveCodes: (() => (gone ? lost() : answer())) as never,
+    })
     const root = await openCodes()
     expect(text(root)).toContain('123 456')
 
     gone = true
-    await new Promise<void>((resolve) => setTimeout(resolve, 1_150))
+    // Two ticks: the first asks, the second finds it still waiting
+    await new Promise<void>((resolve) => setTimeout(resolve, 2_200))
     await settle()
 
     expect(text(root)).not.toContain('123 456')
