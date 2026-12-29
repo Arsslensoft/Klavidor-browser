@@ -71,6 +71,7 @@ import 'package:kemlock_core/models/otp_account.dart';
 import 'package:kemlock_core/models/passkey.dart';
 import 'package:kemlock_core/models/payment_card.dart';
 import 'package:kemlock_core/models/report_settings.dart' show ChainHead;
+import 'package:kemlock_core/models/safe_code.dart';
 import 'package:kemlock_core/models/secure_note.dart';
 import 'package:kemlock_core/models/vault_entry.dart';
 import 'package:kemlock_core/models/vault_file.dart';
@@ -502,7 +503,8 @@ class SpacesService {
         count(lists.logins) +
         count(lists.cards) +
         count(lists.identities) +
-        count(lists.files);
+        count(lists.files) +
+        count(lists.safeCodes);
   }
 
   /// The WebDAV spaces of the settings, as rows. One that moved to Klavidor Server carries where its copies stand (`copy`), which says
@@ -626,7 +628,11 @@ class SpacesService {
         // With no record of what the server holds (a restore took it), an item a run knew may well be there
         final maybeThere = at != null || (cache.items.isEmpty && (state?.known.contains(entry.id) ?? false));
         // What was never sent is the person's own, and the only copy: it may always be kept
-        final hidden = maybeThere && ((entry is Login && hides(id, entry.id)) || (entry is Passkey && !mayExportPasskey(id, entry.id)));
+        final hidden =
+            maybeThere &&
+            ((entry is Login && hides(id, entry.id)) ||
+                (entry is Passkey && !mayExportPasskey(id, entry.id)) ||
+                (entry is SafeCode && !mayTakeSafeCodeOut(id, entry.id)));
         if (hidden) {
           held.add(entry.id);
         } else {
@@ -1214,6 +1220,15 @@ class SpacesService {
     return mayExportSpacePasskeyKey(hold.chain, hold.account, _passkeyCollection(hold, entryId));
   }
 
+  /// Whether the safe code [entryId] may leave [space] (a move, or a copy kept in the vault): not out of a server space that hides
+  /// passwords from this account, forbids exports, or that this account has not checked. As the app has it.
+  bool mayTakeSafeCodeOut(String? space, String entryId) {
+    if (space == null || space.isEmpty || _plainDav(space)) return true;
+    final hold = _passkeyHold(space);
+    if (hold == null || hold.chain.policies['disableExport'] != false) return false;
+    return !hidesPasswordsFrom(hold.chain, hold.account, _passkeyCollection(hold, entryId));
+  }
+
   /// Whether the server space [space] lets its members use shared passkeys (a passkey moved into one that doesn't would be shut away);
   /// always for a WebDAV space, and for a space nobody checked (the move refuses that one as `space_notChecked` further on).
   bool _spaceAllowsPasskeys(String space) {
@@ -1274,6 +1289,8 @@ class SpacesService {
         if (passkey.spaceId == space) (id: passkey.id, kind: 'passkey', name: passkey.displayName),
       for (final file in lists.files)
         if (file.spaceId == space) (id: file.id, kind: 'file', name: file.name),
+      for (final code in lists.safeCodes)
+        if (code.spaceId == space) (id: code.id, kind: 'safeCode', name: code.name),
     ];
   }
 
@@ -1422,6 +1439,8 @@ class SpacesService {
         // A passkey a member can't sign in with (the policy, or no access) is listed and says so; its key is never in a view
         if (item.kind == 'passkey') 'passkeyUse': mayUsePasskey(id, item.id),
         if (item.kind == 'passkey') 'keyHidden': !mayExportPasskey(id, item.id),
+        // A safe code that may not leave the space offers no move out, as a passkey whose key stays does not
+        if (item.kind == 'safeCode') 'keyHidden': !mayTakeSafeCodeOut(id, item.id),
         'collection': ?(hold == null ? null : _collectionOf(hold, item.id)),
         'collectionName': ?(hold == null ? null : _collectionNameOf(id, _collectionOf(hold, item.id))),
       });
@@ -2049,6 +2068,9 @@ class SpacesService {
       case 'passkey':
         find = (l) => _spaceOf(l.passkeys, id);
         move = (l) => _with(l, passkeys: [for (final e in l.passkeys) e.id == id ? movedIntoSpace(e, target) : e]);
+      case 'safeCode':
+        find = (l) => _spaceOf(l.safeCodes, id);
+        move = (l) => _with(l, safeCodes: [for (final e in l.safeCodes) e.id == id ? movedIntoSpace(e, target) : e]);
       default:
         throw const CoreFailure(CoreFailure.invalid, 'this kind of item has no space');
     }
@@ -2073,6 +2095,8 @@ class SpacesService {
     }
     // A login whose password a grant hides stays where it is: moving it to the vault, or to a space that doesn't hide it, would show it
     if (kind == 'login' && hides(from, id)) throw const CoreFailure('space_hidden', 'a login whose password is hidden');
+    // A safe code's secret lets whoever holds it make the words: it stays in a space that hides it or forbids exports (the app's rule)
+    if (kind == 'safeCode' && !mayTakeSafeCodeOut(from, id)) throw const CoreFailure('space_safeCodeStays', 'a safe code that may not leave');
     // A passkey leaving a space hands its private key to the vault: only to a member who may be given it (no hidden passwords, exports
     // allowed), and one going into a server space that has shut its passkeys would be useless there
     if (kind == 'passkey') {
@@ -2173,6 +2197,9 @@ class SpacesService {
     if (kind == 'login' && hides(space, id) && !hidesPasswordsFrom(chain, hold.account, collection)) {
       throw const CoreFailure('space_hidden', 'a login whose password is hidden');
     }
+    if (kind == 'safeCode' && hides(space, id) && !hidesPasswordsFrom(chain, hold.account, collection)) {
+      throw const CoreFailure('space_safeCodeStays', 'a safe code whose secret is hidden');
+    }
     if (kind == 'passkey' && !mayExportPasskey(space, id) && mayExportSpacePasskeyKey(chain, hold.account, collection)) {
       throw const CoreFailure('space_passkeyKeyHidden', 'a passkey whose key this account may not take');
     }
@@ -2246,6 +2273,7 @@ class SpacesService {
     List<Login>? logins,
     List<PaymentCard>? cards,
     List<Identity>? identities,
+    List<SafeCode>? safeCodes,
   }) => Lists(
     accounts: accounts ?? l.accounts,
     backupServices: backupServices ?? l.backupServices,
@@ -2258,6 +2286,7 @@ class SpacesService {
     cards: cards ?? l.cards,
     identities: identities ?? l.identities,
     files: l.files,
+    safeCodes: safeCodes ?? l.safeCodes,
   );
 
   // ─── WebDAV spaces ──────────────────────────────────────────────────
@@ -3037,6 +3066,7 @@ Lists takeMovedSpace(Lists held, String id, Lists start, Lists merged, {required
     cards: merged.cards,
     identities: merged.identities,
     files: merged.files,
+    safeCodes: merged.safeCodes,
   );
   return applyScope(held, id, mergeScope(here, learned, server, now: now).doc);
 }

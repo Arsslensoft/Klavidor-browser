@@ -23,6 +23,7 @@ extension VaultLinks on VaultService {
     final Identity item => item.fields,
     final Contact item => item.fields,
     final VaultKey item => item.fields,
+    final SafeCode item => item.fields,
     _ => throw const CoreFailure(CoreFailure.invalid, 'this item has no custom fields'),
   };
 

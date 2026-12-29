@@ -271,6 +271,9 @@ export const methods = [
   'revealIdentity',
   'saveIdentity',
   'deleteIdentity',
+  'safeCodes',
+  'liveSafeCode',
+  'deleteSafeCode',
   // Added by item format: custom fields, links, files
   'customFieldDefs',
   'revealField',
@@ -359,6 +362,7 @@ const answersNothing = new Set<string>([
   'deleteCode',
   'deleteCard',
   'deleteIdentity',
+  'deleteSafeCode',
   // Added by item format
   'restoreHistory',
   'deleteFile',

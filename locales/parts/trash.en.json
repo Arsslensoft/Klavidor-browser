@@ -26,6 +26,7 @@
   "trash_kind_login": "Login",
   "trash_kind_note": "Note",
   "trash_kind_passkey": "Passkey",
+  "trash_kind_safeCode": "Safe code",
   "trash_note": "What you delete stays here for 30 days, then it is deleted for good.",
   "trash_readOnly": "This item is in a shared space you can’t change, so only people who can change it can restore it or delete it.",
   "trash_restore": "Restore",

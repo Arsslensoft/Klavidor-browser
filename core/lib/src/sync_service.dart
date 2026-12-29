@@ -65,6 +65,7 @@ import 'package:kemlock_core/models/login.dart';
 import 'package:kemlock_core/models/otp_account.dart';
 import 'package:kemlock_core/models/passkey.dart';
 import 'package:kemlock_core/models/payment_card.dart';
+import 'package:kemlock_core/models/safe_code.dart';
 import 'package:kemlock_core/models/secure_note.dart';
 import 'package:kemlock_core/models/vault_entry.dart';
 import 'package:kemlock_core/models/vault_file.dart';
@@ -2297,6 +2298,7 @@ class SyncService implements SpacesHost {
     cards: doc.cards,
     identities: doc.identities,
     files: doc.files,
+    safeCodes: doc.safeCodes,
     settings: doc.settings,
     seq: seq,
     extra: doc.extra,
@@ -2614,6 +2616,7 @@ String? _kindOf(VaultEntry<Object?> entry) => switch (entry) {
   PaymentCard() => KmKind.card,
   Identity() => KmKind.identity,
   VaultFile() => KmKind.file,
+  SafeCode() => KmKind.safeCode,
   _ => null,
 };
 
@@ -2636,6 +2639,7 @@ Lists _listsWithSaved(Lists lists, Lists saved) {
     cards: put(lists.cards, saved.cards),
     identities: put(lists.identities, saved.identities),
     files: put(lists.files, saved.files),
+    safeCodes: put(lists.safeCodes, saved.safeCodes),
     settings: lists.settings,
   );
 }

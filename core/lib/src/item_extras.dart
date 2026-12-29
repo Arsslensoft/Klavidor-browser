@@ -21,6 +21,7 @@ import 'package:kemlock_core/models/login.dart';
 import 'package:kemlock_core/models/otp_account.dart';
 import 'package:kemlock_core/models/passkey.dart';
 import 'package:kemlock_core/models/payment_card.dart';
+import 'package:kemlock_core/models/safe_code.dart';
 import 'package:kemlock_core/models/secure_note.dart';
 import 'package:kemlock_core/models/vault_entry.dart';
 import 'package:kemlock_core/models/vault_file.dart';
@@ -463,6 +464,7 @@ String entryNameOf(VaultEntry<Object?> entry) => switch (entry) {
   final VaultFile file => file.name,
   final Passkey passkey => passkey.displayName,
   final KeyAccount account => account.displayName,
+  final SafeCode code => code.name,
   _ => '',
 };
 
@@ -526,6 +528,7 @@ Lists listsWithEntry(Lists lists, VaultEntry<Object?> entry) {
     cards: entry is PaymentCard ? put(lists.cards, entry) : lists.cards,
     identities: entry is Identity ? put(lists.identities, entry) : lists.identities,
     files: entry is VaultFile ? put(lists.files, entry) : lists.files,
+    safeCodes: entry is SafeCode ? put(lists.safeCodes, entry) : lists.safeCodes,
   );
 }
 
@@ -547,6 +550,7 @@ Lists listsWithoutEntry(Lists lists, VaultEntry<Object?> entry) {
     cards: entry is PaymentCard ? drop(lists.cards) : lists.cards,
     identities: entry is Identity ? drop(lists.identities) : lists.identities,
     files: entry is VaultFile ? drop(lists.files) : lists.files,
+    safeCodes: entry is SafeCode ? drop(lists.safeCodes) : lists.safeCodes,
   );
 }
 
@@ -625,4 +629,5 @@ Lists listsWithFiles(Lists lists, List<VaultFile> files) => Lists(
   cards: lists.cards,
   identities: lists.identities,
   files: files,
+  safeCodes: lists.safeCodes,
 );

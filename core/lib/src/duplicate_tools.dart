@@ -27,6 +27,7 @@ import 'package:kemlock_core/models/login.dart';
 import 'package:kemlock_core/models/otp_account.dart';
 import 'package:kemlock_core/models/passkey.dart';
 import 'package:kemlock_core/models/payment_card.dart';
+import 'package:kemlock_core/models/safe_code.dart';
 import 'package:kemlock_core/models/secure_note.dart';
 import 'package:kemlock_core/models/vault_entry.dart';
 import 'package:kemlock_core/models/vault_file.dart';
@@ -417,6 +418,7 @@ class DuplicateTools {
     for (final item in lists.cards) item.id: item,
     for (final item in lists.identities) item.id: item,
     for (final item in lists.files) item.id: item,
+    for (final item in lists.safeCodes) item.id: item,
   };
 
   /// Puts the new ids [newIds] (old to new, for the renames made) into the stored answers, which name items by id: "Not
@@ -550,6 +552,10 @@ class DuplicateTools {
       for (final item in lists.files)
         if (!ids.contains(item.id)) item,
     ],
+    safeCodes: [
+      for (final item in lists.safeCodes)
+        if (!ids.contains(item.id)) item,
+    ],
   );
 
   /// [lists] with each of [entries] put in place of the entry of its kind with its id, leaving out one in a space this account may not
@@ -591,6 +597,7 @@ class DuplicateTools {
       cards: put(lists.cards, items.whereType<PaymentCard>(), (a) => a.id),
       identities: put(lists.identities, items.whereType<Identity>(), (a) => a.id),
       files: put(lists.files, items.whereType<VaultFile>(), (a) => a.id),
+      safeCodes: put(lists.safeCodes, items.whereType<SafeCode>(), (a) => a.id),
     );
   }
 

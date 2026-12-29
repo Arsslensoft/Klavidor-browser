@@ -41,6 +41,7 @@ import 'package:kemlock_core/models/login.dart';
 import 'package:kemlock_core/models/otp_account.dart';
 import 'package:kemlock_core/models/passkey.dart';
 import 'package:kemlock_core/models/payment_card.dart';
+import 'package:kemlock_core/models/safe_code.dart';
 import 'package:kemlock_core/models/secure_note.dart';
 import 'package:kemlock_core/models/trash.dart' show Trashable, TrashableItem;
 import 'package:kemlock_core/models/vault_entry.dart' show VaultEntry;
@@ -143,6 +144,7 @@ class _Merged {
     required this.cards,
     required this.identities,
     required this.files,
+    required this.safeCodes,
     required this.held,
   });
 
@@ -165,6 +167,8 @@ class _Merged {
   /// The File items it adds, each with its file in the archive the file came in.
   final List<VaultFile> files;
 
+  final List<SafeCode> safeCodes;
+
   /// What the file held for the vault, by kind.
   final Map<String, int> held;
 
@@ -179,6 +183,7 @@ class _Merged {
     'identities': identities.length,
     'contacts': contacts.length,
     'keyAccounts': keyAccounts.length,
+    'safeCodes': safeCodes.length,
   };
 
   int get total => adding.values.fold(files.length, (sum, count) => sum + count);
@@ -195,6 +200,7 @@ Map<String, int> _held(ImportPreview preview) => {
   'identities': preview.identities.length,
   'contacts': preview.contacts.length,
   'keyAccounts': preview.keyAccounts.length,
+  'safeCodes': preview.safeCodes.length,
 };
 
 /// An import's problem as the word the page reads: `importBadPassword`, `importUnsupported`, …
@@ -248,6 +254,7 @@ Lists _withoutHistory(Lists lists) => Lists(
   cards: [for (final item in lists.cards) withoutHistory(item)],
   identities: [for (final item in lists.identities) withoutHistory(item)],
   files: [for (final item in lists.files) withoutHistory(item)],
+  safeCodes: lists.safeCodes,
   settings: lists.settings,
 );
 
@@ -641,6 +648,7 @@ class TransferService {
         for (final item in read.files)
           if (held(item.file)) own(item, item.spaceId, () => item.copyWith(spaceId: unset)),
       ],
+      safeCodes: [for (final item in read.safeCodes) own(item, item.spaceId, () => item.copyWith(spaceId: unset))],
       skips: read.skips,
       notices: read.notices,
       units: read.units,
@@ -668,6 +676,7 @@ class TransferService {
     for (final key in read.keys.take(_sampleSize)) {'kind': 'key', 'name': key.name, 'detail': ''},
     for (final card in read.cards.take(_sampleSize)) {'kind': 'card', 'name': card.name, 'detail': ''},
     for (final identity in read.identities.take(_sampleSize)) {'kind': 'identity', 'name': identity.name, 'detail': ''},
+    for (final code in read.safeCodes.take(_sampleSize)) {'kind': 'safeCode', 'name': code.name, 'detail': ''},
   ];
 
   /// [options] for [opened]: a KeePass file only ever adds (it is not a backup of the codes, so it never replaces the vault's).
@@ -725,6 +734,7 @@ class TransferService {
       cards: opened.cxf ? planCards(rest, lists.cards).adds : newCards(rest, lists.cards),
       identities: newIdentities(rest, lists.identities),
       files: newFiles(rest, lists.files),
+      safeCodes: newSafeCodes(rest, lists.safeCodes),
       held: _held(part),
     );
   }
@@ -890,6 +900,7 @@ class TransferService {
         identities: stamped(bringing(held.identities, merged.identities), held.identities),
         // The File items whose file the archive held come in; the ones the vault holds stay
         files: stamped(bringing(held.files, merged.files), held.files),
+        safeCodes: stamped(bringing(held.safeCodes, merged.safeCodes), held.safeCodes),
       );
       // A code or a backup service the file leaves out is removed, and so are the links to it (a login's `accountId` naming the code, a
       // note naming the service), in the same write: none is left naming an item that is gone
@@ -957,6 +968,7 @@ class TransferService {
         'identities': lists.identities.length,
         'contacts': lists.contacts.length,
         'keyAccounts': lists.keyAccounts.length,
+        'safeCodes': lists.safeCodes.length,
       },
       'spaceItems': scope.spaceItems,
       // The files its notes name and its File items hold: an encrypted export may carry them (`includeFiles`), up to `filesLimit` bytes
@@ -1009,6 +1021,7 @@ class TransferService {
       'identities': lists.identities.length,
       'contacts': lists.contacts.length,
       'keyAccounts': lists.keyAccounts.length,
+      'safeCodes': lists.safeCodes.length,
     };
     Map<String, Object?> file(
       String name,
@@ -1043,13 +1056,15 @@ class TransferService {
           cards: lists.cards,
           identities: lists.identities,
           files: lists.files,
+          safeCodes: lists.safeCodes,
           now: now,
         );
         // The check the app offers after a backup: the file opens with its password, and holds what was exported
         final opened = await importVault(json, password);
         if (opened.accounts.length != lists.accounts.length ||
             opened.logins.length != lists.logins.length ||
-            opened.notes.length != lists.notes.length) {
+            opened.notes.length != lists.notes.length ||
+            opened.safeCodes.length != lists.safeCodes.length) {
           throw const CoreFailure('exportCheckFailed');
         }
         // With the person's choice, the files go beside the export in a `.zip`, sealed as the vault keeps them
@@ -1073,6 +1088,7 @@ class TransferService {
             cards: clear.cards,
             identities: clear.identities,
             files: clear.files,
+            safeCodes: clear.safeCodes,
             now: now,
           ),
         );
@@ -1094,7 +1110,13 @@ class TransferService {
         );
         // The writer counts the codes no login holds and the keys it can't write ([BitwardenJsonExport.skipped]); the rest has no
         // Bitwarden item
-        final noItem = made.skipped + clear.passkeys.length + clear.files.length + clear.contacts.length + clear.backupServices.length;
+        final noItem =
+            made.skipped +
+            clear.passkeys.length +
+            clear.files.length +
+            clear.contacts.length +
+            clear.backupServices.length +
+            clear.safeCodes.length;
         return file(
           'klavidor-bitwarden-${_stamp()}.json',
           'application/json',

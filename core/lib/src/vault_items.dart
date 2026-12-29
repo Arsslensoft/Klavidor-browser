@@ -1,4 +1,4 @@
-// Notes, cards and identities in the browser's vault: listing them, revealing one, saving and deleting. A part of the vault
+// Notes, cards, identities and safe codes in the browser's vault: listing them, revealing one, saving and deleting. A part of the vault
 // service, so it keeps the open vault's lists and counts a change as the logins do, and written in the app's own format by
 // `VaultStore`. A save changes only the fields the browser edits: whatever else the item holds (a note's files, a card's source,
 // an identity's address keys of a later version) is kept as it was, and the item is stamped changed so a sync carries it.
@@ -26,6 +26,7 @@ extension VaultItems on VaultService {
     cards: cards ?? _lists.cards,
     identities: identities ?? _lists.identities,
     files: _lists.files,
+    safeCodes: _lists.safeCodes,
   );
 
   /// [view] with the space its item is in, when spaces describe one (set by the core service, as for logins).
@@ -579,4 +580,55 @@ extension VaultItems on VaultService {
 
   /// Moves an identity to the Trash, where it stays 30 days (vault_trash.dart): what Delete does.
   Future<void> deleteIdentity(String id) => trashEntry(TrashKind.identity, id);
+
+  // ─── Safe codes ───────────────────────────────────────────────────────
+  // Made, edited, renewed and shared on the phone and the web vault: the browser lists them, shows the words and digits, and moves
+  // one to the Trash. The secret never leaves the core.
+
+  Map<String, Object?> _safeCodeView(SafeCode code, int order) => _noted(
+    {
+      'id': code.id,
+      'name': code.name,
+      'tags': code.tags ?? const <String>[],
+      'order': order,
+      'pinned': code.isPinned,
+      'changedAt': code.changedAt,
+      'note': ?(code.note == null || code.note!.trim().isEmpty ? null : code.note),
+      'period': code.period,
+      'compatibility': code.isCompatibilityMode,
+      'rotatedAt': ?code.rotatedAt,
+      'fields': fieldViews(code.fields),
+      'links': linkCount(code.id),
+    },
+    code.spaceId,
+    code.id,
+  );
+
+  /// The safe codes, with no secret.
+  List<Map<String, Object?>> safeCodes() {
+    requireSession();
+    return [for (final (i, code) in live.safeCodes.indexed) _safeCodeView(code, i)];
+  }
+
+  /// What the safe code [id] says at [nowMs], from [words], the word list: the digits, the two words (absent without the list), the
+  /// seconds left, and the previous code while the app's rule shows it. Only these leave the core, never the secret.
+  Map<String, Object?> liveSafeCode(String id, int nowMs, List<String>? words) {
+    requireSession();
+    final code = _find(live.safeCodes, id, 'safe code');
+    final seconds = nowMs ~/ 1000;
+    final now = safeCodeSnapshotAt(code, seconds, words ?? const []);
+    List<String>? pair((String, String)? words) => words == null ? null : [words.$1, words.$2];
+    return {
+      'id': code.id,
+      'digits': now.digits,
+      'words': ?pair(now.words),
+      'remaining': now.secondsRemaining,
+      'period': now.period,
+      'previousDigits': ?now.previousDigits,
+      'previousWords': ?pair(now.previousWords),
+    };
+  }
+
+  /// Moves a safe code to the Trash, where it stays 30 days (vault_trash.dart): what Delete does.
+  Future<void> deleteSafeCode(String id) => trashEntry(TrashKind.safeCode, id);
 }

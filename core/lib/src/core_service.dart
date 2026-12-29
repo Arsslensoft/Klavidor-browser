@@ -134,6 +134,9 @@ class CoreService {
   /// The account's own calls (account/account_service.dart).
   late final AccountService account = AccountService(sync, vault);
 
+  /// The word list the safe codes' words are read from, parsed once.
+  late final CoreDataAccess _dataAccess = CoreDataAccess(vault);
+
   /// The methods the TypeScript `CoreApi` has, by name.
   static const methods = {
     'state',
@@ -286,6 +289,10 @@ class CoreService {
     'revealIdentity',
     'saveIdentity',
     'deleteIdentity',
+    // Safe codes (vault_items.dart)
+    'safeCodes',
+    'liveSafeCode',
+    'deleteSafeCode',
     // The Trash (vault_trash.dart)
     'trash',
     'restoreFromTrash',
@@ -504,6 +511,7 @@ class CoreService {
     'deleteLogin',
     'deleteNote',
     'deletePasskey',
+    'deleteSafeCode',
     'deleteTag',
     'duplicateMerge',
     'duplicateRestore',
@@ -929,6 +937,14 @@ class CoreService {
         return vault.saveIdentity(_optionalString(args, 0), _object(args, 1));
       case 'deleteIdentity':
         await vault.deleteIdentity(_string(args, 0));
+        return null;
+      case 'safeCodes':
+        return vault.safeCodes();
+      case 'liveSafeCode':
+        final at = args.length > 1 && args[1] is num ? (args[1]! as num).toInt() : vault.nowMs;
+        return vault.liveSafeCode(_string(args, 0), at, _dataAccess.approvalWords);
+      case 'deleteSafeCode':
+        await vault.deleteSafeCode(_string(args, 0));
         return null;
       case 'trash':
         return vault.trash();

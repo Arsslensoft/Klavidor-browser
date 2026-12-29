@@ -558,6 +558,7 @@ class ItemFiles {
           logins: held.logins,
           cards: held.cards,
           identities: held.identities,
+          safeCodes: held.safeCodes,
           files: [
             for (final item in held.files)
               if (!lostItems.contains(item.id)) restored.containsKey(item.id) ? item.copyWith(file: restored[item.id]) : item,

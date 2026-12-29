@@ -4,7 +4,8 @@
 // background, which checks the sender first. Everything is JSON, and none of it holds a secret: the Trash lists names and dates.
 
 /** The kinds of item the Trash holds: every kind that syncs as an item and that the person can delete. */
-export type TrashKind = 'login' | 'card' | 'identity' | 'note' | 'key' | 'passkey' | 'file' | 'code'
+export type TrashKind =
+  'login' | 'card' | 'identity' | 'note' | 'key' | 'passkey' | 'file' | 'code' | 'safeCode'
 
 export const trashKinds: readonly TrashKind[] = [
   'login',
@@ -15,6 +16,7 @@ export const trashKinds: readonly TrashKind[] = [
   'passkey',
   'file',
   'code',
+  'safeCode',
 ]
 
 /** One item in the Trash, as the Trash page lists it. */

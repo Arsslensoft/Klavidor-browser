@@ -27,6 +27,7 @@ Lists liveListsOf(Lists lists) {
     cards: live(lists.cards),
     identities: live(lists.identities),
     files: live(lists.files),
+    safeCodes: live(lists.safeCodes),
     settings: lists.settings,
   );
   return trashed ? next : lists;
@@ -45,6 +46,7 @@ TrashLists _trashOf(Lists lists) => TrashLists(
   backupServices: lists.backupServices,
   contacts: lists.contacts,
   keyAccounts: lists.keyAccounts,
+  safeCodes: lists.safeCodes,
 );
 
 /// [held] with the lists [trash] has now.
@@ -60,6 +62,7 @@ Lists _withTrash(Lists held, TrashLists trash) => Lists(
   cards: trash.cards,
   identities: trash.identities,
   files: trash.files,
+  safeCodes: trash.safeCodes,
   settings: held.settings,
 );
 
@@ -77,6 +80,7 @@ extension VaultTrashing on VaultService {
       TrashKind.passkey => live.passkeys.where((item) => item.id == id).firstOrNull,
       TrashKind.file => live.files.where((item) => item.id == id).firstOrNull,
       TrashKind.code => live.accounts.where((item) => item.id == id).firstOrNull,
+      TrashKind.safeCode => live.safeCodes.where((item) => item.id == id).firstOrNull,
     };
     return entry ?? (throw CoreFailure(CoreFailure.notFound, 'no such ${kind.name}'));
   }

@@ -29,6 +29,7 @@ import 'package:kemlock_core/features/reports/report_lists_refresh.dart';
 import 'package:kemlock_core/features/reports/report_types.dart';
 import 'package:kemlock_core/features/reports/space_report.dart' as space_report show SpaceReport, groupSpaceReport;
 import 'package:kemlock_core/features/reports/strength/strength.dart';
+import 'package:kemlock_core/features/safe_codes/safe_code_otp.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_kinds.dart' show itemKindOf;
 import 'package:kemlock_core/features/sync/sync_merge.dart';
 import 'package:kemlock_core/models/backup_service.dart';
@@ -45,6 +46,7 @@ import 'package:kemlock_core/models/otp_account.dart';
 import 'package:kemlock_core/models/passkey.dart';
 import 'package:kemlock_core/models/payment_card.dart';
 import 'package:kemlock_core/models/report_settings.dart';
+import 'package:kemlock_core/models/safe_code.dart';
 import 'package:kemlock_core/models/secure_note.dart';
 import 'package:kemlock_core/models/trash.dart';
 import 'package:kemlock_core/models/vault_entry.dart';
@@ -407,6 +409,7 @@ class VaultService {
     _guardList(next.cards, now.cards);
     _guardList(next.identities, now.identities);
     _guardList(next.files, now.files);
+    _guardList(next.safeCodes, now.safeCodes);
   }
 
   /// [next], a change made to [now] (the lists the write holds, so this runs inside a builder), with every entry [_guardChanges] would
@@ -453,6 +456,7 @@ class VaultService {
         cards: restoring(next.cards, now.cards),
         identities: restoring(next.identities, now.identities),
         files: restoring(next.files, now.files),
+        safeCodes: restoring(next.safeCodes, now.safeCodes),
         settings: next.settings,
       ),
       skipped: skipped,
@@ -666,6 +670,7 @@ class VaultService {
         cards: await vault.loadCards(session),
         identities: await vault.loadIdentities(session),
         files: await vault.loadFiles(session),
+        safeCodes: await vault.loadSafeCodes(session),
         settings: await VaultReports(this)._loadReportSettings(session),
       );
       _deviceIgnores = await VaultReports(this)._loadDeviceIgnores(session);
@@ -848,6 +853,7 @@ class VaultService {
     cards: _lists.cards,
     identities: _lists.identities,
     files: _lists.files,
+    safeCodes: _lists.safeCodes,
     settings: settings ?? _lists.settings,
   );
 
@@ -867,6 +873,7 @@ class VaultService {
       cards: next.cards,
       identities: next.identities,
       files: next.files,
+      safeCodes: next.safeCodes,
       settings: _lists.settings,
     );
   }
@@ -954,6 +961,7 @@ class VaultService {
       cards: stampChanged(next.cards, now.cards, now: stampAt),
       identities: stampChanged(next.identities, now.identities, now: stampAt),
       files: stampChanged(next.files, now.files, now: stampAt),
+      safeCodes: stampChanged(next.safeCodes, now.safeCodes, now: stampAt),
       // The settings item is never written by a builder of the other kinds: it keeps what the vault holds
       settings: now.settings,
     );
@@ -984,6 +992,7 @@ class VaultService {
       await put('cards', stamped.cards, now.cards, vault.saveCards);
       await put('identities', stamped.identities, now.identities, vault.saveIdentities);
       await put('files', stamped.files, now.files, vault.saveFiles);
+      await put('safeCodes', stamped.safeCodes, now.safeCodes, vault.saveSafeCodes);
     } catch (error) {
       var restored = true;
       for (final step in undo.reversed) {
@@ -1060,6 +1069,7 @@ class VaultService {
         cards: _lists.cards,
         identities: _lists.identities,
         files: _lists.files,
+        safeCodes: _lists.safeCodes,
         settings: _lists.settings,
       ),
     );
@@ -1102,6 +1112,7 @@ class VaultService {
     if (changed(next.cards, now.cards)) await vault.saveCards(next.cards, session);
     if (changed(next.identities, now.identities)) await vault.saveIdentities(next.identities, session);
     if (changed(next.files, now.files)) await vault.saveFiles(next.files, session);
+    if (changed(next.safeCodes, now.safeCodes)) await vault.saveSafeCodes(next.safeCodes, session);
     if (changed(next.settings, now.settings)) {
       await vault.saveEncryptedValue(keyExtensionReportSettings, [for (final item in next.settings) item.toJson()], session);
     }
@@ -1301,6 +1312,7 @@ class VaultService {
         cards: held.cards,
         identities: held.identities,
         files: held.files,
+        safeCodes: held.safeCodes,
       );
     });
   }

@@ -48,6 +48,9 @@ export function copyRepromptTarget(args: CopyTargetArgs): ItemRef[] | null {
     case 'history':
       return args.ref === undefined ? null : [args.ref]
     case 'generated':
+    // A safe code has no switch of its own, so only the whole-vault re-prompt applies
+    case 'safeCodeWords':
+    case 'safeCodeDigits':
       return []
     default:
       return null
