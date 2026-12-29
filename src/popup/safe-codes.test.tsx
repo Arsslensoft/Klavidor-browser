@@ -17,7 +17,6 @@ import {
   message,
   mount,
   settings,
-  settle,
   submit,
   text,
   unlockedHandlers,
