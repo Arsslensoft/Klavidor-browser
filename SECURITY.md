@@ -17,6 +17,9 @@ Say as much as you can of:
 
 ## Scope
 
+What we defend against, from whom, and what is left out on purpose is written down in the
+[threat model](THREAT-MODEL.md).
+
 This repository holds the browser extension. A report belongs here when the problem is in something
 it makes or does:
 
