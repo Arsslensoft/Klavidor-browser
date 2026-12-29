@@ -177,6 +177,7 @@ describe('a safe code’s page', () => {
     ],
     ['no answer comes', () => new Promise<never>(() => {})],
   ])('takes the words off the screen once their time is over when %s', async (_, lost) => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
     let gone = false
     const root = await open(
       {},
@@ -185,8 +186,9 @@ describe('a safe code’s page', () => {
     expect(text(root)).toContain('482 910')
     gone = true
     // Two ticks: the first asks, the second finds it still waiting
-    await new Promise<void>((resolve) => setTimeout(resolve, 2_200))
-    await settle()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_000)
+    })
     expect(text(root)).not.toContain('482 910')
     expect(text(root)).not.toContain('anchor')
   })

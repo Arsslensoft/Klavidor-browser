@@ -103,6 +103,7 @@ beforeEach(() => {
 
 afterEach(() => {
   unmountAll()
+  vi.useRealTimers()
 })
 
 describe('a long list', () => {
@@ -183,6 +184,7 @@ describe('the Codes list', () => {
     ],
     ['no answer comes', () => new Promise<never>(() => {})],
   ])('takes a code off the screen once its time is over when %s', async (_, lost) => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
     let gone = false
     const answer = () => [{ id: 'c1', code: '123456', expiresAt: Date.now() + 500 }]
     background.reset({
@@ -194,8 +196,9 @@ describe('the Codes list', () => {
 
     gone = true
     // Two ticks: the first asks, the second finds it still waiting
-    await new Promise<void>((resolve) => setTimeout(resolve, 2_200))
-    await settle()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_000)
+    })
 
     expect(text(root)).not.toContain('123 456')
   })
