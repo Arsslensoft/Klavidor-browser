@@ -146,6 +146,8 @@ export interface SafeCodeView extends ItemExtras {
   compatibility: boolean
   /** Epoch ms the secret was last replaced. */
   rotatedAt?: number
+  /** Its space hides secrets from this account: its hidden fields can't be shown or copied. */
+  secretsHidden?: boolean
   /** The shared space it is in, as for a note. */
   space?: Record<string, unknown>
 }

@@ -30,10 +30,10 @@ extension VaultLinks on VaultService {
   VaultEntry<Object?> _entryOf(ItemRef ref) =>
       findEntry(live, ref.kind, ref.id) ?? (throw const CoreFailure(CoreFailure.notFound, 'no such item'));
 
-  /// Whether [field] of [entry] is one the space keeps from this account: a grant that hides a login's password hides its hidden
-  /// fields with it.
+  /// Whether [field] of [entry] is one the space keeps from this account: a grant that hides passwords hides a login's hidden
+  /// fields with its password, and a safe code's.
   bool _fieldHidden(VaultEntry<Object?> entry, CustomField field) =>
-      entry is Login && field.kind == CustomFieldKind.hidden && _secretsHidden(entry);
+      (entry is Login || entry is SafeCode) && field.kind == CustomFieldKind.hidden && _secretsHidden(entry);
 
   /// The value of one custom field of the item [ref]: the page asks for one at a time. A field the space hides is refused.
   String revealField(ItemRef ref, int index) {

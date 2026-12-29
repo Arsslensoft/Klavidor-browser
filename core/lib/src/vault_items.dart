@@ -598,6 +598,8 @@ extension VaultItems on VaultService {
       'compatibility': code.isCompatibilityMode,
       'rotatedAt': ?code.rotatedAt,
       'fields': fieldViews(code.fields),
+      // The space hides secrets from this account: the hidden fields can't be shown or copied (vault_links.dart)
+      if (_secretsHidden(code)) 'secretsHidden': true,
       'links': linkCount(code.id),
     },
     code.spaceId,

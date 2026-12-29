@@ -21,6 +21,7 @@ import 'package:kemlock_core/features/sync/kemlock/km_session.dart';
 import 'package:kemlock_core/features/sync/sync.dart';
 import 'package:kemlock_core/features/sync/sync_crypto.dart';
 import 'package:kemlock_core/features/sync/sync_merge.dart';
+import 'package:kemlock_core/models/custom_field.dart';
 import 'package:kemlock_core/models/item_link.dart';
 import 'package:kemlock_core/models/safe_code.dart';
 import 'package:kemlock_extension_core/src/core_service.dart';
@@ -46,13 +47,21 @@ const secret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
 /// A moment at the start of a 5-minute window (and of a 30-second one), in Unix seconds.
 const windowStart = 1700000100;
 
-SafeCode safeCode({String? id, String name = 'Family', String? spaceId, int period = 300, List<String>? tags}) => SafeCode(
+SafeCode safeCode({
+  String? id,
+  String name = 'Family',
+  String? spaceId,
+  int period = 300,
+  List<String>? tags,
+  List<CustomField> fields = const [],
+}) => SafeCode(
   id: id ?? newUuid(),
   name: name,
   secret: secret,
   period: period,
   note: 'Mum and Sam',
   tags: tags,
+  fields: fields,
   spaceId: spaceId,
   addedAt: 1000,
   updatedAt: 1000,
@@ -399,6 +408,21 @@ void main() {
       expect((await object(core, 'liveSafeCode', ['family', windowStart * 1000]))['words'], hasLength(2));
       await expectLater(core.call('moveItem', ['safeCode', 'family', null, null]), failure('space_safeCodeStays'));
       expect(core.vault.lists.safeCodes.single.spaceId, space);
+    });
+
+    test('keeps its hidden fields from a member who may not see passwords', () async {
+      final answer = CustomField(name: 'Answer', value: 'blue-kettle', kind: CustomFieldKind.hidden);
+      await seed(core, safeCode(id: 'family', spaceId: space, fields: [answer]));
+      const ref = {'kind': 'safe-code', 'id': 'family'};
+
+      core.sync.spaces.report(space, gus.id, builder().state, collections: {'family': everyone});
+      expect((await list(core, 'safeCodes')).single['secretsHidden'], isTrue);
+      await expectLater(core.call('revealField', [ref, 0]), failure(CoreFailure.failed));
+      expect(await list(core, 'revealFields', [ref]), isEmpty);
+
+      core.sync.spaces.report(space, bob.id, builder().state, collections: {'family': everyone});
+      expect((await list(core, 'safeCodes')).single.containsKey('secretsHidden'), isFalse);
+      expect(await core.call('revealField', [ref, 0]), 'blue-kettle');
     });
 
     test('keeps it from leaving while exports are forbidden, or the space is not checked', () async {

@@ -210,7 +210,7 @@ export function SafeCodePage(props: {
             </Group>
           </Section>
         )}
-        <FieldsSection item={ref} fields={code.fields} />
+        <FieldsSection item={ref} fields={code.fields} secretsHidden={code.secretsHidden} />
         <LinksSection item={ref} onRoute={props.onRoute} readOnly />
         {code.tags.length > 0 && <p class="strength-line">{code.tags.join(' · ')}</p>}
         {code.rotatedAt !== undefined && (

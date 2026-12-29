@@ -131,6 +131,20 @@ describe('a safe code’s page', () => {
     expect(button(root, t('safecodes_show'))).not.toBeNull()
   })
 
+  it('shows a hidden field masked, with no Show, where its space hides secrets', async () => {
+    const answer = {
+      index: 0,
+      name: 'Answer',
+      kind: 'hidden' as const,
+      hasValue: true,
+      editable: true,
+    }
+    const root = await open({ safeCodes: [{ ...mum, fields: [answer], secretsHidden: true }] })
+    expect(text(root)).toContain('Answer')
+    expect(button(root, t('extras_showField', 'Answer'))).toBeNull()
+    expect(button(root, t('extras_copyField', 'Answer'))).toBeNull()
+  })
+
   it('moves to the Trash once the question is answered', async () => {
     const root = await open()
     await click(button(root, t('safecodes_trash')))
