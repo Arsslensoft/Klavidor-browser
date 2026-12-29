@@ -174,6 +174,28 @@ describe('the Codes list', () => {
     expect(background.of('nextCodes').flatMap((call) => call.args.ids as string[])).toContain('c1')
   })
 
+  it('takes a code off the screen once its time is over when nothing new can be had', async () => {
+    let gone = false
+    background.reset(
+      unlockedHandlers(
+        world({
+          live: (id) => {
+            if (gone) throw new Error('failed')
+            return { id, code: '123456', expiresAt: Date.now() + 500 }
+          },
+        }),
+      ),
+    )
+    const root = await openCodes()
+    expect(text(root)).toContain('123 456')
+
+    gone = true
+    await new Promise<void>((resolve) => setTimeout(resolve, 1_150))
+    await settle()
+
+    expect(text(root)).not.toContain('123 456')
+  })
+
   it('shows the next HOTP code when its button is clicked', async () => {
     background.reset({
       ...unlockedHandlers(world()),

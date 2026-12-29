@@ -76,7 +76,18 @@ export function useLiveCodes(ids: string[]): Live {
         setEntries(next)
         setNow(at)
       } catch {
-        // The next tick asks again; a locked vault is noticed by ask() itself.
+        // The next tick asks again; a locked vault is noticed by ask() itself. The clock moves on all the same, and a code whose
+        // time is over goes: it must not stay as the current one
+        if (stopped) return
+        const at = Date.now()
+        setEntries((previous) =>
+          Object.fromEntries(
+            Object.entries(previous).filter(
+              ([, entry]) => entry.expiresAt === undefined || entry.expiresAt > at,
+            ),
+          ),
+        )
+        setNow(at)
       } finally {
         running = false
       }
