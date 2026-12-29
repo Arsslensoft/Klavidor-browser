@@ -2096,7 +2096,9 @@ class SpacesService {
     // A login whose password a grant hides stays where it is: moving it to the vault, or to a space that doesn't hide it, would show it
     if (kind == 'login' && hides(from, id)) throw const CoreFailure('space_hidden', 'a login whose password is hidden');
     // A safe code's secret lets whoever holds it make the words: it stays in a space that hides it or forbids exports (the app's rule)
-    if (kind == 'safeCode' && !mayTakeSafeCodeOut(from, id)) throw const CoreFailure('space_safeCodeStays', 'a safe code that may not leave');
+    if (kind == 'safeCode' && !mayTakeSafeCodeOut(from, id)) {
+      throw const CoreFailure('space_safeCodeStays', 'a safe code that may not leave');
+    }
     // A passkey leaving a space hands its private key to the vault: only to a member who may be given it (no hidden passwords, exports
     // allowed), and one going into a server space that has shut its passkeys would be useless there
     if (kind == 'passkey') {

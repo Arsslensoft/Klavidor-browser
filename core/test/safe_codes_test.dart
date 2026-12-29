@@ -99,10 +99,7 @@ List<String> codeNames(Lists lists) => [for (final code in lists.safeCodes) code
 
 /// A vault that syncs a WebDAV [file], as a browser that signed in to its folder and ran once.
 Future<CoreService> onFolder(Folder file, MemoryArea area, {Future<void> Function(CoreService core)? before}) async {
-  final core = await CoreService.start(
-    fakePlatform(area, clientFor: (_) => file.client()),
-    CoreData(publicSuffixList: smallSuffixList),
-  );
+  final core = await CoreService.start(fakePlatform(area, clientFor: (_) => file.client()), CoreData(publicSuffixList: smallSuffixList));
   await core.call('createVault', [password]);
   await before?.call(core);
   await core.call('signInWebdav', [
@@ -128,10 +125,7 @@ Future<void> changeCache(CoreService core, void Function(KmCache cache) change) 
 
 /// A vault that syncs with the account of [account] on [server], as a browser that signed in.
 Future<CoreService> onServer(FakeKemlockServer server, KmAccount account, MemoryArea area) async {
-  final core = await CoreService.start(
-    fakePlatform(area, clientFor: (_) => server.client),
-    CoreData(publicSuffixList: smallSuffixList),
-  );
+  final core = await CoreService.start(fakePlatform(area, clientFor: (_) => server.client), CoreData(publicSuffixList: smallSuffixList));
   await core.call('createVault', [password]);
   final tag = deviceKeyTags(core.vault.registry.active).first;
   await core.vault.platform.deviceKeys.create(tag);
@@ -294,7 +288,13 @@ void main() {
       final there = await decryptSyncFile(file.body!, key);
       expect(there.safeCodes.map((code) => code.name), ['Mine']);
       file.body = await encryptSyncFile(
-        SyncDoc(safeCodes: [...there.safeCodes, safeCode(name: 'Theirs')], seq: there.seq),
+        SyncDoc(
+          safeCodes: [
+            ...there.safeCodes,
+            safeCode(name: 'Theirs'),
+          ],
+          seq: there.seq,
+        ),
         key,
         kdf: kdf,
       );
@@ -380,7 +380,9 @@ void main() {
       final (core: member, :spaces, host: _) = await world.over(rig);
       final mine = uuid(0x801);
       final theirs = uuid(0x802);
-      rig.local = Lists(safeCodes: [safeCode(id: theirs, name: 'Theirs', spaceId: SpaceWorld.space)]);
+      rig.local = Lists(
+        safeCodes: [safeCode(id: theirs, name: 'Theirs', spaceId: SpaceWorld.space)],
+      );
       await rig.runSync();
       expect(rig.server.items[theirs]!.kind, KmKind.safeCode);
       await seed(member, safeCode(id: mine, name: 'Mine', spaceId: SpaceWorld.space));
@@ -390,7 +392,10 @@ void main() {
       expect(rig.server.items[mine]!.kind, KmKind.safeCode);
 
       await member.vault.applyReshaped(
-        (held) => listsWith(held, logins: [spaceLogin(uuid(0x803), name: 'Bank', password: 'pw').inSpace(SpaceWorld.space)]),
+        (held) => listsWith(
+          held,
+          logins: [spaceLogin(uuid(0x803), name: 'Bank', password: 'pw').inSpace(SpaceWorld.space)],
+        ),
       );
       await spaces.runAll();
       expect(codeNames(member.vault.lists), unorderedEquals(['Mine', 'Theirs']));
@@ -414,7 +419,16 @@ void main() {
       final kdf = readKdf(file.body!)!;
       final key = await deriveSyncKey(passphrase, kdf);
       final there = await decryptSyncFile(file.body!, key);
-      file.body = await encryptSyncFile(SyncDoc(safeCodes: [safeCode(name: 'Theirs')], seq: there.seq), key, kdf: kdf);
+      file.body = await encryptSyncFile(
+        SyncDoc(
+          safeCodes: [safeCode(name: 'Theirs')],
+          // Another device deleted the four: an id that is only missing from the file is no deletion
+          deleted: [for (final code in there.safeCodes) Tombstone(id: code.id, at: DateTime.now().millisecondsSinceEpoch + 60000)],
+          seq: there.seq,
+        ),
+        key,
+        kdf: kdf,
+      );
 
       expect((await object(syncing, 'syncNow'))['problem'], 'removals');
       expect((await object(syncing, 'keepRemovals'))['problem'], isNull);

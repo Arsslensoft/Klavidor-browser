@@ -126,11 +126,7 @@ function TagRow(props: { name: string; count: number; onChanged: () => Promise<v
   )
 }
 
-export function TagsPage(props: {
-  vault: Vault
-  onBack: () => void
-  go: (route: Route) => void
-}) {
+export function TagsPage(props: { vault: Vault; onBack: () => void; go: (route: Route) => void }) {
   const { vault } = props
   const tags = useLoad(() => ask('tags'))
   // The passkeys are not part of the vault's lists: asked for here, and left out if they can't be read
