@@ -15,6 +15,7 @@ import 'package:kemlock_core/crypto/account/sig1.dart';
 import 'package:kemlock_core/features/safe_codes/safe_code_otp.dart';
 import 'package:kemlock_core/features/spaces/space_state.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_account.dart';
+import 'package:kemlock_core/features/sync/kemlock/km_cache.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_kinds.dart' show KmKind;
 import 'package:kemlock_core/features/sync/kemlock/km_models.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_session.dart';
@@ -42,6 +43,7 @@ import 'support.dart';
 const password = 'correct horse battery staple';
 const inviteCode = 'K7PQ-2M9X-DARF';
 const folder = 'https://dav.example.com/kemlock/';
+const passphrase = 'a long sync passphrase';
 const secret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
 
 /// A moment at the start of a 5-minute window (and of a 30-second one), in Unix seconds.
@@ -94,6 +96,35 @@ Future<String> addLogin(CoreService core, String name, {String username = 'sam',
         as String;
 
 List<String> codeNames(Lists lists) => [for (final code in lists.safeCodes) code.name];
+
+/// A vault that syncs a WebDAV [file], as a browser that signed in to its folder and ran once.
+Future<CoreService> onFolder(Folder file, MemoryArea area, {Future<void> Function(CoreService core)? before}) async {
+  final core = await CoreService.start(
+    fakePlatform(area, clientFor: (_) => file.client()),
+    CoreData(publicSuffixList: smallSuffixList),
+  );
+  await core.call('createVault', [password]);
+  await before?.call(core);
+  await core.call('signInWebdav', [
+    {'folder': folder, 'username': '', 'password': ''},
+  ]);
+  await core.call('answerStep', [
+    {'step': 'passphrase', 'passphrase': passphrase},
+  ]);
+  await core.call('answerStep', [
+    {'step': 'firstSync', 'go': true},
+  ]);
+  await core.call('syncNow');
+  return core;
+}
+
+/// Changes the sealed cache of Klavidor Server's last answer, as a sync would have left it.
+Future<void> changeCache(CoreService core, void Function(KmCache cache) change) async {
+  final values = SealedValues(core.vault.vault, core.vault.session!);
+  final cache = KmCache.fromJson(await values.load(keyKemlockCache));
+  change(cache);
+  await values.save(keyKemlockCache, cache.toJson());
+}
 
 /// A vault that syncs with the account of [account] on [server], as a browser that signed in.
 Future<CoreService> onServer(FakeKemlockServer server, KmAccount account, MemoryArea area) async {
@@ -254,24 +285,8 @@ void main() {
 
   group('a sync write keeps safe codes', () {
     test('of the vault’s own file in a WebDAV folder, the ones it reads too', () async {
-      const passphrase = 'a long sync passphrase';
       final file = Folder(syncFile);
-      final syncing = await CoreService.start(
-        fakePlatform(MemoryArea(), clientFor: (_) => file.client()),
-        CoreData(publicSuffixList: smallSuffixList),
-      );
-      await syncing.call('createVault', [password]);
-      await seed(syncing, safeCode(name: 'Mine'));
-      await syncing.call('signInWebdav', [
-        {'folder': folder, 'username': '', 'password': ''},
-      ]);
-      await syncing.call('answerStep', [
-        {'step': 'passphrase', 'passphrase': passphrase},
-      ]);
-      await syncing.call('answerStep', [
-        {'step': 'firstSync', 'go': true},
-      ]);
-      await syncing.call('syncNow');
+      final syncing = await onFolder(file, MemoryArea(), before: (core) => seed(core, safeCode(name: 'Mine')));
       final kdf = readKdf(file.body!)!;
       final key = await deriveSyncKey(passphrase, kdf);
 
@@ -381,6 +396,145 @@ void main() {
       expect(codeNames(member.vault.lists), unorderedEquals(['Mine', 'Theirs']));
       expect(rig.server.items[mine]!.deleted, isFalse);
       expect(rig.server.items[theirs]!.deleted, isFalse);
+    });
+  });
+
+  group('a sync write keeps safe codes through', () {
+    test('a “keep” run of a WebDAV folder, after the question about many removals', () async {
+      final file = Folder(syncFile);
+      final syncing = await onFolder(
+        file,
+        MemoryArea(),
+        before: (core) async {
+          for (final name in ['One', 'Two', 'Three', 'Four']) {
+            await seed(core, safeCode(name: name));
+          }
+        },
+      );
+      final kdf = readKdf(file.body!)!;
+      final key = await deriveSyncKey(passphrase, kdf);
+      final there = await decryptSyncFile(file.body!, key);
+      file.body = await encryptSyncFile(SyncDoc(safeCodes: [safeCode(name: 'Theirs')], seq: there.seq), key, kdf: kdf);
+
+      expect((await object(syncing, 'syncNow'))['problem'], 'removals');
+      expect((await object(syncing, 'keepRemovals'))['problem'], isNull);
+
+      const all = ['One', 'Two', 'Three', 'Four', 'Theirs'];
+      expect(codeNames(syncing.vault.lists), unorderedEquals(all));
+      expect(codeNames(await decryptSyncFile(file.body!, key)), unorderedEquals(all));
+    });
+
+    test('“save again”, which takes the newer version that was replaced', () async {
+      final account = await newAccount();
+      final server = FakeKemlockServer(userId: account.accountId)
+        ..checkTokens = false
+        ..publicBundle = account.publicBundle.bytes;
+      final browser = await onServer(server, account, MemoryArea());
+      final id = newUuid();
+      final other = newUuid();
+      await seed(browser, safeCode(id: id));
+      await seed(browser, safeCode(id: other, name: 'Work'));
+      expect((await object(browser, 'syncNow'))['problem'], isNull);
+      await changeCache(browser, (cache) {
+        final item = cache.items[id]!;
+        final newer = KmCachedItem(
+          revision: item.revision,
+          kind: item.kind,
+          keyVersion: item.keyVersion,
+          hash: item.hash,
+          entry: {...item.entry!, 'name': 'Family circle', 'updatedAt': (item.entry!['updatedAt']! as int) + 1},
+          entryId: item.entryId,
+        );
+        cache.items[id] = item.withExtra({...item.extra, kmLostKey: newer.toJson()});
+      });
+
+      await browser.call('saveAgain', [id, 'lost']);
+
+      expect(codeNames(browser.vault.lists), unorderedEquals(['Family circle', 'Work']));
+      expect(server.items[id]!.deleted, isFalse);
+      expect(server.items[other]!.deleted, isFalse);
+    });
+  });
+
+  group('what the extension left before it knew safe codes', () {
+    test('a stored vault with no list of them opens, and takes one', () async {
+      await addLogin(core, 'Orbit');
+      expect(area.values.keys.where((key) => key.contains('safe_code')), isEmpty);
+
+      final updated = await startCore(area, wordList: wordListText);
+      await updated.call('unlock', [password]);
+      expect(await list(updated, 'safeCodes'), isEmpty);
+      await seed(updated, safeCode(id: 'family'));
+
+      final again = await startCore(area, wordList: wordListText);
+      await again.call('unlock', [password]);
+      expect(codeNames(again.vault.lists), ['Family']);
+      expect(again.vault.lists.logins, hasLength(1));
+    });
+
+    test('a WebDAV sync file and its state: the safe codes added meanwhile arrive, and none is deleted', () async {
+      final file = Folder(syncFile);
+      final area = MemoryArea();
+      // The state of a run that knew of no safe code
+      await onFolder(file, area, before: (core) => addLogin(core, 'Orbit'));
+      final kdf = readKdf(file.body!)!;
+      final key = await deriveSyncKey(passphrase, kdf);
+      final there = await decryptSyncFile(file.body!, key);
+      // The phone adds one, which the older extension kept in the file as a key it did not know
+      final written = SyncDoc.fromJson({
+        ...there.toJson(),
+        'safeCodes': [safeCode(name: 'Theirs').toJson()],
+      });
+      file.body = await encryptSyncFile(written, key, kdf: kdf);
+
+      final updated = await CoreService.start(
+        fakePlatform(area, clientFor: (_) => file.client()),
+        CoreData(publicSuffixList: smallSuffixList),
+      );
+      await updated.call('unlock', [password]);
+      for (var run = 0; run < 2; run++) {
+        expect((await object(updated, 'syncNow'))['problem'], isNull);
+        expect(codeNames(updated.vault.lists), ['Theirs']);
+        final after = await decryptSyncFile(file.body!, key);
+        expect(codeNames(after), ['Theirs']);
+        expect(after.deleted, isEmpty);
+      }
+    });
+
+    test('a Klavidor Server cache that could not read one: it is read again, and not deleted', () async {
+      final account = await newAccount();
+      final server = FakeKemlockServer(userId: account.accountId)
+        ..checkTokens = false
+        ..publicBundle = account.publicBundle.bytes;
+      final phone = await onServer(server, account, MemoryArea());
+      final id = newUuid();
+      await seed(phone, safeCode(id: id));
+      expect((await object(phone, 'syncNow'))['problem'], isNull);
+      final browser = await onServer(server, account, MemoryArea());
+      await addLogin(browser, 'Orbit');
+      expect((await object(browser, 'syncNow'))['problem'], isNull);
+
+      // As the older extension left it: the item held unread, behind the cursor, and no safe code here or in the scope's state
+      await changeCache(browser, (cache) {
+        final item = cache.items[id]!;
+        cache.items[id] = KmCachedItem(
+          revision: item.revision,
+          kind: item.kind,
+          keyVersion: item.keyVersion,
+          hash: item.hash,
+          opaque: true,
+        );
+        cache.knew = [KmKind.login];
+      });
+      await browser.vault.applyReshaped((held) => listsWith(held, safeCodes: []));
+      final state = browser.sync.scopeStates[kemlockScope]!;
+      final known = [...state.known]..remove(id);
+      browser.sync.scopeStates[kemlockScope] = ScopeState(known: known, lastSyncAt: state.lastSyncAt, extra: state.extra);
+      await browser.sync.saveScopeStates();
+
+      expect((await object(browser, 'syncNow'))['problem'], isNull);
+      expect(codeNames(browser.vault.lists), ['Family']);
+      expect(server.items[id]!.deleted, isFalse);
     });
   });
 
