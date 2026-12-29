@@ -26,6 +26,7 @@
   "trash_kind_login": "Identifiant",
   "trash_kind_note": "Note",
   "trash_kind_passkey": "Clé d’accès",
+  "trash_kind_safeCode": "Code sûr",
   "trash_note": "Ce que vous supprimez reste ici 30 jours, puis est supprimé définitivement.",
   "trash_readOnly": "Cet élément est dans un espace partagé que vous ne pouvez pas modifier : seules les personnes qui peuvent le modifier peuvent le restaurer ou le supprimer.",
   "trash_restore": "Restaurer",

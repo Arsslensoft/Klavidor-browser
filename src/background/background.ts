@@ -830,6 +830,7 @@ export class Background {
         needOpen: () => this.needOpen(),
         touch: () => this.touch(),
         changed: () => this.changed(),
+        now: () => this.d.now(),
         requireReprompt: (options) => this.requireReprompt(options),
       }),
 
@@ -841,6 +842,7 @@ export class Background {
           needOpen: () => this.needOpen(),
           touch: () => this.touch(),
           changed: () => this.changed(),
+          now: () => this.d.now(),
           checkAutomation: (reported) => this.checkAutomation(reported),
           requireReprompt: (options) => this.requireReprompt(options),
         },
@@ -861,6 +863,11 @@ export class Background {
         else if (what === 'password') text = (await core.revealLogin(id)).password
         else if (what === 'code') text = (await core.liveCodes([id], now()))[0]?.code
         else if (what === 'backupCode') text = (await this.backupCode(id, 'copy')).code
+        // As the app copies them: "word · word", and the digits in two groups of three
+        else if (what === 'safeCodeWords')
+          text = (await core.liveSafeCode(id, now())).words?.join(' · ')
+        else if (what === 'safeCodeDigits')
+          text = (await core.liveSafeCode(id, now())).digits.replace(/^(\d{3})(\d{3})$/, '$1 $2')
         else if (itemCopies.has(what))
           text = await copyText(core, what, id, documentId, {
             ref,

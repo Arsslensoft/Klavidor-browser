@@ -12,9 +12,11 @@ import type {
   ItemExtras,
   ItemKind,
   ItemRef,
+  LiveSafeCode,
   NoteFull,
   NoteInput,
   NoteView,
+  SafeCodeView,
 } from '../../shared/api'
 import type { FakeExtras, StoredExtras } from './fake-extras'
 import { cardDigits, cardNumberMaxDigits, cardNumberMinDigits, cardYear, isCardNumberText } from '../../shared/card'
@@ -26,6 +28,16 @@ type Plain<T> = Omit<T, keyof ItemExtras>
 export type StoredNote = Plain<NoteFull>
 export type StoredCard = Plain<CardFull>
 export type StoredIdentity = Plain<IdentityFull>
+
+/** A safe code as the fake keeps it: it has no secret, and its words and digits are made up from its id and the time. */
+export type StoredSafeCode = Omit<Plain<SafeCodeView>, 'order' | 'compatibility'>
+
+/** Made-up words for the fake's safe codes. */
+const safeWords = ['anchor', 'bottle', 'candle', 'dragon', 'engine', 'forest', 'garden', 'hammer']
+
+/** A number from a text, the same on every run. */
+const numberOf = (text: string): number =>
+  [...text].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) % 1_000_003, 7)
 
 /** A File item as the fake keeps it; its bytes are fake-files.ts's. */
 export interface StoredFile {
@@ -47,6 +59,7 @@ export interface ItemsDisk {
   notes: StoredNote[]
   cards: StoredCard[]
   identities: StoredIdentity[]
+  safeCodes: StoredSafeCode[]
   nextId: number
   /** Fields and links by `refKey`, for every kind that has them. */
   extras: Record<string, StoredExtras>
@@ -57,6 +70,7 @@ export const emptyItems = (): ItemsDisk => ({
   notes: [],
   cards: [],
   identities: [],
+  safeCodes: [],
   nextId: 1,
   extras: {},
   files: [],
@@ -90,6 +104,39 @@ export class FakeItems {
     private readonly fail: (word: string) => Error,
     private readonly extras: FakeExtras,
   ) {}
+
+  safeCodes(): SafeCodeView[] {
+    return this.disk().safeCodes.map((code, order) => ({
+      ...structuredClone(code),
+      order,
+      compatibility: code.period <= 30,
+      ...this.more('safe-code', code.id),
+    }))
+  }
+
+  /** As the real core does: the previous code always in the 30 second mode, else for 45 seconds after a change. */
+  liveSafeCode(id: string, now: number): LiveSafeCode {
+    const code = this.find(this.disk().safeCodes, id)
+    const seconds = Math.floor(now / 1000)
+    const counter = Math.floor(seconds / code.period)
+    const at = (window: number) => {
+      const made = numberOf(`${id}:${window}`)
+      return {
+        digits: String(made % 1_000_000).padStart(6, '0'),
+        words: [safeWords[made % safeWords.length]!, safeWords[(made + 3) % safeWords.length]!],
+      }
+    }
+    const previous = code.period <= 30 || seconds % code.period < 45 ? at(counter - 1) : undefined
+    return {
+      id,
+      ...at(counter),
+      remaining: code.period - (seconds % code.period),
+      period: code.period,
+      ...(previous === undefined
+        ? {}
+        : { previousDigits: previous.digits, previousWords: previous.words }),
+    }
+  }
 
   private ref(kind: ItemKind, id: string): ItemRef {
     return { kind, id }

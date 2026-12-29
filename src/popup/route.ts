@@ -16,6 +16,8 @@ export type Route =
   | { name: 'home' }
   | { name: 'login'; id: string }
   | { name: 'passkey'; id: string }
+  // A safe code's page (safe-code-page.tsx)
+  | { name: 'safeCode'; id: string }
   | { name: 'edit'; id: string | null; prefill?: Prefill; restore?: Record<string, unknown> }
   // `prefill` is a code an image's right-click menu read (Add code to Klavidor): shown as found, not scanned for
   | { name: 'addCode'; prefill?: CodePreview }

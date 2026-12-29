@@ -24,7 +24,7 @@ import { flaggedKeys } from './health'
 import { loadKeys } from './keys/data'
 import { allTags, codeMatches, healthCounts, hostOf, loginMatches } from './format'
 import { kindName } from './item-extras'
-import { fileMatches } from './items-data'
+import { fileMatches, pinnedFirst, safeCodeMatches } from './items-data'
 import { findItems, ItemPanels } from './items-rows'
 import { useLiveCodes, secondsLeft, warnSeconds } from './live'
 import { MoreRows, RowList, rowsShown } from './rows'
@@ -34,6 +34,7 @@ import { LeakBanner } from './report-settings'
 import { byOrder as passkeysByOrder, passkeyMatches } from './passkey-format'
 import { PasskeysEmpty, PasskeysList } from './passkeys'
 import type { Route } from './route'
+import { SafeCodesPanel } from './safe-codes'
 import { ask } from './send'
 import { SendsEntry } from './sends'
 import { SiteCards, siteItems } from './site'
@@ -47,7 +48,8 @@ import { taggableKind } from './tools/tag-kinds'
 import { byPinnedThenOrder } from './tools/order'
 
 /** The lists Home has tabs for. */
-export type HomeList = 'logins' | 'codes' | 'passkeys' | 'notes' | 'cards' | 'identities' | 'files'
+export type HomeList =
+  'logins' | 'codes' | 'passkeys' | 'notes' | 'cards' | 'identities' | 'safeCodes' | 'files'
 const homeLists: readonly string[] = [
   'logins',
   'codes',
@@ -55,6 +57,7 @@ const homeLists: readonly string[] = [
   'notes',
   'cards',
   'identities',
+  'safeCodes',
   'files',
 ]
 
@@ -230,6 +233,11 @@ export function Home(props: {
     (passkey) => passkeyMatches(passkey, needle) && inTag({ tags: passkey.tags ?? [] }),
   )
   const files = byOrder(allFiles).filter((file) => fileMatches(file, needle) && inTag(file))
+  const safeCodes = pinnedFirst(vault.safeCodes).filter(
+    (code) => safeCodeMatches(code, needle) && inTag(code),
+  )
+  // The Safe codes tab is there once the vault holds one (they are made on the phone or the web vault)
+  const hasSafeCodes = vault.safeCodes.length > 0
   // The Passkeys tab is there once the vault holds one (a passkey is made when a site asks for one)
   const hasPasskeys = allPasskeys.length > 0
   const found = findItems(vault, needle, tag)
@@ -239,6 +247,7 @@ export function Home(props: {
     vault.notes,
     vault.cards,
     vault.identities,
+    vault.safeCodes,
     allPasskeys.map((passkey) => ({ tags: passkey.tags ?? [] })),
     allFiles,
   )
@@ -248,8 +257,13 @@ export function Home(props: {
   const fileSync = sync === undefined ? undefined : fileSyncOf(sync)
   const hasFilesTab = filesWritable(fileSync) || allFiles.length > 0
   const shownList =
-    (list === 'passkeys' && !hasPasskeys) || (list === 'files' && !hasFilesTab) ? 'logins' : list
+    (list === 'passkeys' && !hasPasskeys) ||
+    (list === 'safeCodes' && !hasSafeCodes) ||
+    (list === 'files' && !hasFilesTab)
+      ? 'logins'
+      : list
   const showFiles = searching ? files.length > 0 : shownList === 'files'
+  const showSafeCodes = searching ? safeCodes.length > 0 : shownList === 'safeCodes'
   const showCodes = searching || shownList === 'codes'
   const showLogins = searching || shownList === 'logins'
   const showPasskeys = searching ? passkeys.length > 0 : shownList === 'passkeys'
@@ -274,7 +288,8 @@ export function Home(props: {
     vault.logins.length === 0 &&
     vault.notes.length === 0 &&
     vault.cards.length === 0 &&
-    vault.identities.length === 0
+    vault.identities.length === 0 &&
+    vault.safeCodes.length === 0
   const first = vault.backups[0]
   const backupsSub =
     vault.backups.length === 0 || first === undefined
@@ -354,6 +369,7 @@ export function Home(props: {
     notes: 'note',
     cards: 'card',
     identities: 'identity',
+    safeCodes: 'login',
     files: 'file',
   }
 
@@ -515,6 +531,16 @@ export function Home(props: {
                   icon: 'idCard' as const,
                   count: vault.identities.length,
                 },
+                ...(hasSafeCodes
+                  ? [
+                      {
+                        id: 'safeCodes',
+                        label: t('safecodes_title'),
+                        icon: 'shieldCheck' as const,
+                        count: vault.safeCodes.length,
+                      },
+                    ]
+                  : []),
                 ...(hasFilesTab
                   ? [
                       {
@@ -743,6 +769,14 @@ export function Home(props: {
           onRoute={props.onRoute}
         />
 
+        {showSafeCodes && (
+          <SafeCodesPanel
+            items={safeCodes}
+            searching={searching}
+            onOpen={(id) => props.onRoute({ name: 'safeCode', id })}
+          />
+        )}
+
         {showFiles && (
           <FilesPanel
             files={files}
@@ -761,6 +795,7 @@ export function Home(props: {
           logins.length === 0 &&
           passkeys.length === 0 &&
           files.length === 0 &&
+          safeCodes.length === 0 &&
           found.notes.length === 0 &&
           found.cards.length === 0 &&
           found.identities.length === 0 && (

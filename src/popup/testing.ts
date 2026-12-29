@@ -19,6 +19,8 @@ import passkeysEn from '../../locales/parts/passkeys.en.json'
 import passkeysFr from '../../locales/parts/passkeys.fr.json'
 import itemsEn from '../../locales/parts/items.en.json'
 import itemsFr from '../../locales/parts/items.fr.json'
+import safecodesEn from '../../locales/parts/safecodes.en.json'
+import safecodesFr from '../../locales/parts/safecodes.fr.json'
 import extrasEn from '../../locales/parts/extras.en.json'
 import extrasFr from '../../locales/parts/extras.fr.json'
 import filesEn from '../../locales/parts/files.en.json'
@@ -55,6 +57,7 @@ import type {
   LiveCode,
   LoginView,
   NoteView,
+  SafeCodeView,
   PageApi,
   PopupView,
   Settings,
@@ -304,6 +307,7 @@ export interface World {
   notes?: NoteView[]
   cards?: CardView[]
   identities?: IdentityView[]
+  safeCodes?: SafeCodeView[]
   /** The live code each id shows; every code shows 123456 ending in 20 seconds by default. */
   live?: (id: string, now: number) => LiveCode
 }
@@ -321,6 +325,7 @@ export function unlockedHandlers(world: World = {}): Partial<Record<keyof PageAp
     notes: () => world.notes ?? [],
     cards: () => world.cards ?? [],
     identities: () => world.identities ?? [],
+    safeCodes: () => world.safeCodes ?? [],
     liveCodes: ((args: { ids: string[] }) =>
       args.ids.map(
         (id) =>
@@ -354,6 +359,7 @@ const messageSets = {
     ...reportsEn,
     ...passkeysEn,
     ...itemsEn,
+    ...safecodesEn,
     ...extrasEn,
     ...filesEn,
     ...transferEn,
@@ -378,6 +384,7 @@ const messageSets = {
     ...reportsFr,
     ...passkeysFr,
     ...itemsFr,
+    ...safecodesFr,
     ...extrasFr,
     ...filesFr,
     ...transferFr,

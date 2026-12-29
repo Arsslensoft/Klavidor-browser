@@ -20,6 +20,9 @@ export type ItemRequestKind =
   | 'revealIdentity'
   | 'saveIdentity'
   | 'deleteIdentity'
+  | 'safeCodes'
+  | 'liveSafeCode'
+  | 'deleteSafeCode'
   | 'showSecret'
   // Added by item format
   | 'customFieldDefs'
@@ -53,6 +56,8 @@ export interface ItemAccess {
   touch(): Promise<void>
   /** Something changed in the browser: sync follows shortly. */
   changed(): Promise<void>
+  /** Epoch ms now, for what changes with the time. */
+  now(): number
   /** True when the browser reports automation and the guard keeps the vault locked. */
   checkAutomation?(reported?: boolean): Promise<boolean>
   /** Verifies the vault password when whole-vault or per-item re-prompt applies. */
@@ -172,6 +177,22 @@ export function itemHandlers(a: ItemAccess): ItemHandlers {
     deleteIdentity: async ({ id }, sender) => {
       await write(sender)
       await core.deleteIdentity(id)
+      await a.changed()
+    },
+    safeCodes: async (_message, sender) => {
+      await read(sender)
+      return core.safeCodes()
+    },
+    // Asked every second while the safe code's page shows it: no touch, so a page left open does not hold the vault open
+    liveSafeCode: async ({ id, password }, sender) => {
+      a.check(sender, pages)
+      await a.needOpen()
+      await a.requireReprompt({ refs: [{ kind: 'safe-code', id }], password })
+      return core.liveSafeCode(id, a.now())
+    },
+    deleteSafeCode: async ({ id }, sender) => {
+      await write(sender)
+      await core.deleteSafeCode(id)
       await a.changed()
     },
     showSecret: async ({ what, id, documentId, password }, sender) => {

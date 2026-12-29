@@ -1,6 +1,6 @@
 // Notes, cards, identities and files as the popup's lists show them: searching, the order (pinned first, then the vault's own), and the
 // short lines under a name. Pure, so the lists' tests need no page.
-import type { CardView, FileView, IdentityView, NoteView } from '../shared/api'
+import type { CardView, FileView, IdentityView, NoteView, SafeCodeView } from '../shared/api'
 import { monthYearText } from '../shared/card'
 import { countryLabel } from '../shared/countries'
 
@@ -43,6 +43,12 @@ export function identityMatches(identity: IdentityView, text: string): boolean {
       needle,
     )
   )
+}
+
+/** Search a safe code by its name or its note. */
+export function safeCodeMatches(code: SafeCodeView, text: string): boolean {
+  const needle = query(text)
+  return needle === '' || contains([code.name, code.note], needle)
 }
 
 /** "Visa •••• 1111 · 05/2029": what tells a card apart in a row. */

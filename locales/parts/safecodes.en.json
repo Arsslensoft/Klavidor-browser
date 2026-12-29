@@ -1,0 +1,23 @@
+{
+  "safecodes_copiedDigits": "6-digit code copied.",
+  "safecodes_copiedWords": "Spoken words copied.",
+  "safecodes_copyDigits": "Copy digits",
+  "safecodes_copyWords": "Copy words",
+  "safecodes_elsewhere": "Make, edit, rotate or share a safe code on your phone or the web vault.",
+  "safecodes_gone": "This safe code is no longer in the vault.",
+  "safecodes_hide": "Hide",
+  "safecodes_locked": "Show the words and digits after entering your vault password.",
+  "safecodes_modeCompat": "30s compatibility mode",
+  "safecodes_modeStandard": "5-minute rotation",
+  "safecodes_note": "Note",
+  "safecodes_open": "Open {name}",
+  "safecodes_previousBoth": "Just changed · Previous: {words} ({digits})",
+  "safecodes_previousDigits": "Just changed · Previous: {digits}",
+  "safecodes_prompt": "Ask the caller to read these words or digits back",
+  "safecodes_renews": "Renews in {time}",
+  "safecodes_rotatedOn": "Secret last rotated on {date}",
+  "safecodes_show": "Show",
+  "safecodes_title": "Safe codes",
+  "safecodes_trash": "Move to Trash",
+  "safecodes_trashTitle": "Move safe code to Trash?"
+}

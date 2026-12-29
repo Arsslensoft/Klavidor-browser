@@ -1,12 +1,16 @@
 // What this browser takes once a WebDAV space has moved to Klavidor Server: the server's copy, and everything done here while the
 // move was running, which that copy was made without.
 import 'package:kemlock_core/features/sync/sync_merge.dart';
+import 'package:kemlock_core/models/safe_code.dart';
 import 'package:kemlock_core/models/secure_note.dart';
 import 'package:kemlock_extension_core/src/spaces_service.dart' show takeMovedSpace;
 import 'package:test/test.dart';
 
 SecureNote note(String id, String title, {String? space = 'team', int updatedAt = 10}) =>
     SecureNote(id: id, title: title, spaceId: space, addedAt: 1, updatedAt: updatedAt);
+
+SafeCode code(String id, {String? space = 'team'}) =>
+    SafeCode(id: id, name: id, secret: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', spaceId: space, addedAt: 1, updatedAt: 10);
 
 Map<String, String> titles(Lists lists) => {for (final n in lists.notes) n.id: n.title};
 
@@ -39,5 +43,13 @@ void main() {
     final read = Lists(notes: [note('kept', 'Kept'), note('changed', 'Old')]);
     final after = takeMovedSpace(read, 'team', read, merged, now: 100, known: ['kept', 'changed', 'deleted']);
     expect(titles(after), {'kept': 'Kept', 'changed': 'Old'});
+  });
+
+  test('keeps the safe codes the server holds, and one added while the move ran', () {
+    final read = Lists(safeCodes: [code('moved')]);
+    final server = Lists(safeCodes: [code('moved', space: '3f1c2a9e-5b7d-4c1e-8a2b-9d4e6f708192')]);
+    final held = Lists(safeCodes: [code('own', space: null), ...read.safeCodes, code('added')]);
+    final after = takeMovedSpace(held, 'team', read, server, now: 100);
+    expect({for (final c in after.safeCodes) c.id: c.spaceId}, {'own': null, 'moved': 'team', 'added': 'team'});
   });
 }

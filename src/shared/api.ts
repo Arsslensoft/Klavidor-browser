@@ -128,6 +128,45 @@ export interface LiveCode {
   expiresAt?: number
 }
 
+/**
+ * A safe code's row: a secret two people share to check who is calling. Never the secret, and no words or digits: a page asks for
+ * those a second at a time (`liveSafeCode`). Made, edited, rotated and shared on the phone and the web vault.
+ */
+export interface SafeCodeView extends ItemExtras {
+  id: string
+  name: string
+  tags: string[]
+  order: number
+  pinned: boolean
+  changedAt: number
+  note?: string
+  /** Seconds between two changes. */
+  period: number
+  /** The 30 second mode for comparing with an authenticator app. */
+  compatibility: boolean
+  /** Epoch ms the secret was last replaced. */
+  rotatedAt?: number
+  /** Its space hides secrets from this account: its hidden fields can't be shown or copied. */
+  secretsHidden?: boolean
+  /** The shared space it is in, as for a note. */
+  space?: Record<string, unknown>
+}
+
+/** What a safe code says right now, worked out by the core. */
+export interface LiveSafeCode {
+  id: string
+  /** The six digits. */
+  digits: string
+  /** The two words; absent when the word list could not be read. */
+  words?: string[]
+  /** Seconds until it changes. */
+  remaining: number
+  period: number
+  /** The code before the last change, while it is still to be accepted. */
+  previousDigits?: string
+  previousWords?: string[]
+}
+
 /** The findings a login is in (src/shared/reports-api.ts), as its row and its page show them; a dismissed finding is not here. */
 export interface LoginHealth {
   reused: boolean
@@ -261,6 +300,7 @@ export type ItemKind =
   | 'backup-codes'
   | 'card'
   | 'identity'
+  | 'safe-code'
   | 'contact'
   | 'ssh-key'
   | 'pgp-key'
@@ -1115,6 +1155,11 @@ export interface CoreApi
   saveIdentity(id: string | null, input: IdentityInput): Promise<IdentityView>
   deleteIdentity(id: string): Promise<void>
 
+  // Safe codes (core/lib/src/vault_items.dart). The list carries no secret, and the secret never leaves the core.
+  safeCodes(): Promise<SafeCodeView[]>
+  liveSafeCode(id: string, now: number): Promise<LiveSafeCode>
+  deleteSafeCode(id: string): Promise<void>
+
   // Added by item format: custom fields, links and files. A hidden field's value and a file's key are one call each and never in a
   // list; a file's key never leaves the core.
   /** The administrator's field definitions on this server (kept for the session; `refresh` asks again). None, and `allowOwn`, off Klavidor Server. */
@@ -1479,6 +1524,9 @@ export interface PageApi
       | 'field'
       // Added by item history: a secret of an earlier version of the item `ref` (`index` is the version, `key` the field)
       | 'history'
+      // What a safe code says now: its two words, or its six digits
+      | 'safeCodeWords'
+      | 'safeCodeDigits'
     id: string
     value?: string
     /** With `documentNumber`: the document of the identity. */
@@ -1560,6 +1608,10 @@ export interface PageApi
     password?: string
   }): Promise<IdentityView>
   deleteIdentity(args: { id: string }): Promise<void>
+  safeCodes(): Promise<SafeCodeView[]>
+  /** The words and digits of one safe code now: asked every second while its page shows it. */
+  liveSafeCode(args: { id: string; password?: string }): Promise<LiveSafeCode>
+  deleteSafeCode(args: { id: string }): Promise<void>
   /** A card's number, security code or PIN, or a document's number, to show on its page. */
   showSecret(args: {
     what: ItemSecret

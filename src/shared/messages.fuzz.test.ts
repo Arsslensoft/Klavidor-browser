@@ -320,6 +320,8 @@ const pageArgs: Record<string, Spec> = {
         'backupCode',
         'generated',
         'generatedUsername',
+        'safeCodeWords',
+        'safeCodeDigits',
       ),
       id: short(),
     },
@@ -443,6 +445,9 @@ const pageArgs: Record<string, Spec> = {
   revealIdentity: rec({ id: short(1) }),
   saveIdentity: rec({ id: fc.option(short(1), { nil: null }), input: identityInput }),
   deleteIdentity: rec({ id: short(1) }),
+  safeCodes: rec({}),
+  liveSafeCode: rec({ id: short(1) }),
+  deleteSafeCode: rec({ id: short(1) }),
   showSecret: rec(
     { what: fc.constantFrom('cardNumber', 'cardCode', 'cardPin', 'documentNumber'), id: short(1) },
     { documentId: short(1) },

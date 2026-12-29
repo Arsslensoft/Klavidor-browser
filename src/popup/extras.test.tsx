@@ -116,6 +116,7 @@ const vaultOf = (over: Partial<Vault> = {}): Vault => ({
   notes: [],
   cards: [],
   identities: [],
+  safeCodes: [],
   reload: async () => undefined,
   ...over,
 })

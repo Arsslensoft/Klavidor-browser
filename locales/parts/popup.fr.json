@@ -171,6 +171,7 @@
   "popup_removalKindNote": "Note",
   "popup_removalKindOther": "Élément",
   "popup_removalKindPasskey": "Clé d’accès",
+  "popup_removalKindSafeCode": "Code sûr",
   "popup_removalsBody": "Une synchronisation qui supprime beaucoup d’éléments attend votre accord. Vérifiez que rien n’a été supprimé par erreur de l’autre côté.",
   "popup_removalsCount": "Cette synchronisation supprimerait {count} éléments.",
   "popup_removalsHide": "Masquer la liste",

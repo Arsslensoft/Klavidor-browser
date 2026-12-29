@@ -28,6 +28,8 @@ const said: Record<What, string> = {
   field: 'extras_copiedField',
   history: 'itemhist_copied',
   decrypted: 'keys_copied',
+  safeCodeWords: 'safecodes_copiedWords',
+  safeCodeDigits: 'safecodes_copiedDigits',
 }
 
 /** The seconds the clipboard keeps what was copied (the setting), for the toast's second line. */

@@ -171,6 +171,7 @@
   "popup_removalKindNote": "Note",
   "popup_removalKindOther": "Item",
   "popup_removalKindPasskey": "Passkey",
+  "popup_removalKindSafeCode": "Safe code",
   "popup_removalsBody": "A sync that removes many entries waits for you. Check that nothing was deleted by mistake on the other side.",
   "popup_removalsCount": "This sync would remove {count} items.",
   "popup_removalsHide": "Hide the list",

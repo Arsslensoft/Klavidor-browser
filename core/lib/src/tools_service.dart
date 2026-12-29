@@ -11,6 +11,7 @@ import 'package:kemlock_core/models/login.dart';
 import 'package:kemlock_core/models/otp_account.dart';
 import 'package:kemlock_core/models/passkey.dart';
 import 'package:kemlock_core/models/payment_card.dart';
+import 'package:kemlock_core/models/safe_code.dart';
 import 'package:kemlock_core/models/secure_note.dart';
 import 'package:kemlock_core/models/vault_key.dart';
 
@@ -51,6 +52,7 @@ Lists listsWith(
   List<Login>? logins,
   List<PaymentCard>? cards,
   List<Identity>? identities,
+  List<SafeCode>? safeCodes,
 }) => Lists(
   accounts: accounts ?? lists.accounts,
   backupServices: backupServices ?? lists.backupServices,
@@ -63,6 +65,7 @@ Lists listsWith(
   cards: cards ?? lists.cards,
   identities: identities ?? lists.identities,
   files: lists.files,
+  safeCodes: safeCodes ?? lists.safeCodes,
 );
 
 /// The kinds of item that hold tags, as `ItemKind` in src/shared/tools-api.ts names them.
@@ -277,6 +280,9 @@ class ToolsService {
     for (final item in lists.keyAccounts) {
       count(item.tags);
     }
+    for (final item in lists.safeCodes) {
+      count(item.tags);
+    }
     final order = [for (var i = 0; i < names.length; i++) i]..sort((a, b) => fold(names[a]).compareTo(fold(names[b])));
     return [
       for (final i in order) {'name': names[i], 'count': counts[i]},
@@ -342,6 +348,7 @@ class ToolsService {
       identities: each(lists.identities, (a) => a.tags, (a, tags) => a.copyWith(tags: tags)),
       keys: each(lists.keys, (a) => a.tags, (a, tags) => a.copyWith(tags: tags)),
       keyAccounts: each(lists.keyAccounts, (a) => a.tags, (a, tags) => a.copyWith(tags: tags)),
+      safeCodes: each(lists.safeCodes, (a) => a.tags, (a, tags) => a.copyWith(tags: tags)),
     );
   }
 

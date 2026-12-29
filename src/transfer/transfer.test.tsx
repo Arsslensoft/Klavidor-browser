@@ -49,6 +49,7 @@ const zero = (): TransferCounts => ({
   identities: 0,
   contacts: 0,
   keyAccounts: 0,
+  safeCodes: 0,
 })
 const counts = (over: Partial<TransferCounts>): TransferCounts => ({ ...zero(), ...over })
 
@@ -687,6 +688,25 @@ describe('import', () => {
     expect(text()).toContain('Google Authenticator transfer')
     expect(text()).toContain('1 picture held no QR code')
     expect(text()).toContain('Import 3 items')
+  })
+
+  it('counts the safe codes of a file and names the first of them', async () => {
+    handlers.transferOpen = () => opened({ format: 'kemlock' })
+    handlers.transferPreview = () =>
+      preview({
+        format: 'kemlock',
+        held: counts({ safeCodes: 1 }),
+        samples: [{ kind: 'safeCode', name: 'Family', detail: '' }],
+      })
+    handlers.transferPlan = () =>
+      plan({ adding: counts({ safeCodes: 1 }), held: counts({ safeCodes: 1 }), duplicates: zero() })
+    await open()
+
+    await chooseFile(csvFile())
+
+    expect(text()).toContain('Safe codes')
+    expect(text()).toContain('Safe code')
+    expect(text()).toContain('Family')
   })
 
   it('reloads what an export holds once an import has changed the vault', async () => {

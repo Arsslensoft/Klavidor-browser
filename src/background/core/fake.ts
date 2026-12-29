@@ -28,6 +28,8 @@ import type {
   IdentityFull,
   IdentityInput,
   IdentityView,
+  LiveSafeCode,
+  SafeCodeView,
   ItemKind,
   ItemRef,
   KemlockSignIn,
@@ -1200,6 +1202,32 @@ export class FakeCore implements CoreApi {
     })
   }
 
+  async safeCodes(): Promise<SafeCodeView[]> {
+    return this.items().safeCodes()
+  }
+
+  async liveSafeCode(id: string, now: number): Promise<LiveSafeCode> {
+    return this.items().liveSafeCode(id, now)
+  }
+
+  async deleteSafeCode(id: string): Promise<void> {
+    this.log('deleteSafeCode')
+    const items = this.need().items
+    const code = items.safeCodes.find((held) => held.id === id)
+    if (code === undefined) throw new FakeError('notFound')
+    const at = items.safeCodes.indexOf(code)
+    items.safeCodes = items.safeCodes.filter((held) => held !== code)
+    this.trashStore.add({
+      kind: 'safeCode',
+      id,
+      name: code.name,
+      put: () => {
+        items.safeCodes.splice(Math.min(at, items.safeCodes.length), 0, code)
+      },
+      drop: () => this.extras.forget({ kind: 'safe-code', id }),
+    })
+  }
+
   /* Remembered picks, recent passwords (the optional parts of CoreApi) ----------------------- */
 
   async rememberPick(host: string, itemId: string): Promise<void> {
@@ -1944,6 +1972,10 @@ export class FakeCore implements CoreApi {
         const identity = disk.items.identities.find((i) => i.id === ref.id)
         return identity === undefined ? undefined : named(identity.name, identity.email)
       }
+      case 'safe-code': {
+        const code = disk.items.safeCodes.find((c) => c.id === ref.id)
+        return code === undefined ? undefined : named(code.name)
+      }
       case 'file': {
         const file = disk.items.files.find((f) => f.id === ref.id)
         return file === undefined ? undefined : named(file.name, file.fileName)
@@ -1963,6 +1995,7 @@ export class FakeCore implements CoreApi {
       ['note', disk.items.notes.map((n) => n.id)],
       ['card', disk.items.cards.map((c) => c.id)],
       ['identity', disk.items.identities.map((i) => i.id)],
+      ['safe-code', disk.items.safeCodes.map((c) => c.id)],
       ['file', disk.items.files.map((f) => f.id)],
     ]
     const out: { ref: ItemRef; name: string; detail?: string }[] = []

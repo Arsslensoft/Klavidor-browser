@@ -55,6 +55,7 @@ export const transferKinds = [
   'identities',
   'contacts',
   'keyAccounts',
+  'safeCodes',
 ] as const
 export type TransferKind = (typeof transferKinds)[number]
 export type TransferCounts = Record<TransferKind, number>
@@ -79,7 +80,16 @@ export interface TransferOpened {
 
 /** One item of a file, by name only. */
 export interface TransferSample {
-  kind: 'code' | 'login' | 'backupServices' | 'note' | 'passkey' | 'key' | 'card' | 'identity'
+  kind:
+    | 'code'
+    | 'login'
+    | 'backupServices'
+    | 'note'
+    | 'passkey'
+    | 'key'
+    | 'card'
+    | 'identity'
+    | 'safeCode'
   name: string
   detail: string
 }

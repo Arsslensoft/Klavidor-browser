@@ -1,0 +1,23 @@
+{
+  "safecodes_copiedDigits": "Code à 6 chiffres copié.",
+  "safecodes_copiedWords": "Mots copiés.",
+  "safecodes_copyDigits": "Copier les chiffres",
+  "safecodes_copyWords": "Copier les mots",
+  "safecodes_elsewhere": "Créez, modifiez, renouvelez ou partagez un code sûr sur votre téléphone ou le coffre web.",
+  "safecodes_gone": "Ce code sûr n’est plus dans le coffre.",
+  "safecodes_hide": "Masquer",
+  "safecodes_locked": "Affichez les mots et les chiffres après avoir saisi le mot de passe de votre coffre.",
+  "safecodes_modeCompat": "Mode compatibilité 30 s",
+  "safecodes_modeStandard": "Rotation toutes les 5 min",
+  "safecodes_note": "Note",
+  "safecodes_open": "Ouvrir {name}",
+  "safecodes_previousBoth": "Vient de changer · Précédent : {words} ({digits})",
+  "safecodes_previousDigits": "Vient de changer · Précédent : {digits}",
+  "safecodes_prompt": "Demandez à votre interlocuteur de lire ces mots ou ces chiffres",
+  "safecodes_renews": "Change dans {time}",
+  "safecodes_rotatedOn": "Secret renouvelé le {date}",
+  "safecodes_show": "Afficher",
+  "safecodes_title": "Codes sûrs",
+  "safecodes_trash": "Déplacer dans la corbeille",
+  "safecodes_trashTitle": "Déplacer le code sûr dans la corbeille ?"
+}

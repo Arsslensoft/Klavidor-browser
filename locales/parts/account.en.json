@@ -419,6 +419,8 @@
   "account_move_kind_key": "Keys",
   "account_move_kind_keyotp": "MFA codes on a security key",
   "account_move_kind_contact": "Contacts",
+  "account_move_kind_safecode": "Safe codes",
+  "account_move_kind_file": "Files",
   "account_move_screenTitle": "Move this vault to Klavidor Server",
   "account_move_screenLeadWebdav": "This vault syncs with a WebDAV folder. Moving writes each entry to Klavidor Server and checks it before the folder is let go.",
   "account_move_screenFiles_one": "This vault's notes have {count} attached file, which a browser doesn't keep. Move it from your phone.",

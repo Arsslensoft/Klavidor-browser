@@ -14,4 +14,5 @@ Map<String, ({String name, String kind})> entryNames(Lists lists) => {
   for (final passkey in lists.passkeys) passkey.id: (name: passkey.rpName ?? passkey.rpId, kind: 'passkey'),
   for (final contact in lists.contacts) contact.id: (name: contact.name, kind: 'contact'),
   for (final file in lists.files) file.id: (name: file.name, kind: 'file'),
+  for (final code in lists.safeCodes) code.id: (name: code.name, kind: 'safeCode'),
 };

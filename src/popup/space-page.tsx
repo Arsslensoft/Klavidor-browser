@@ -163,6 +163,14 @@ export function SpacePage(props: {
             name: backup.issuer,
             canEdit: true,
           })),
+        ...props.vault.safeCodes
+          .filter((code) => code.space?.id === props.id)
+          .map((code) => ({
+            id: code.id,
+            kind: 'safeCode' as const,
+            name: code.name,
+            canEdit: true,
+          })),
       ]
     : []
   const items = props.dav ? davItems : (view?.items ?? [])
@@ -364,8 +372,8 @@ export function SpacePage(props: {
               busy={busy}
               onOpen={(item) =>
                 props.onRoute(
-                  item.kind === 'passkey'
-                    ? { name: 'passkey', id: item.id }
+                  item.kind === 'passkey' || item.kind === 'safeCode'
+                    ? { name: item.kind, id: item.id }
                     : { name: 'login', id: item.id },
                 )
               }
@@ -681,7 +689,9 @@ function ItemsByKind(props: {
                       )}
                     </span>
                   </span>
-                  {(item.kind === 'login' || item.kind === 'passkey') && (
+                  {(item.kind === 'login' ||
+                    item.kind === 'passkey' ||
+                    item.kind === 'safeCode') && (
                     <button type="button" class="link-btn hov" onClick={() => props.onOpen(item)}>
                       {t('spaces_open')}
                     </button>
@@ -706,7 +716,7 @@ function ItemsByKind(props: {
   )
 }
 
-/** The vault's own items that can go in the space: a login, a code, a backup-code service or a passkey the person picks. */
+/** The vault's own items that can go in the space: a login, a code, a backup-code service, a safe code or a passkey the person picks. */
 function AddExisting(props: {
   vault: Vault
   space: string
@@ -736,6 +746,9 @@ function AddExisting(props: {
         id: backup.serviceId,
         name: backup.issuer,
       })),
+    ...props.vault.safeCodes
+      .filter((code) => code.space === undefined)
+      .map((code) => ({ kind: 'safeCode' as const, id: code.id, name: code.name })),
     ...(passkeys.value ?? [])
       .filter((passkey) => passkey.space === undefined)
       .map((passkey) => ({

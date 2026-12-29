@@ -42,6 +42,7 @@
   "extras_kind_otp": "Code MFA",
   "extras_kind_passkey": "Clé d’accès",
   "extras_kind_pgp_key": "Clé PGP",
+  "extras_kind_safe_code": "Code sûr",
   "extras_kind_ssh_key": "Clé SSH",
   "extras_linkAnItem": "Lier un élément",
   "extras_linkFailed": "Enregistré, mais le lien n’a pas pu être écrit sur {names}.",
