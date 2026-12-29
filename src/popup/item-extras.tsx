@@ -59,6 +59,8 @@ export function routeOfRef(item: ItemRef): Route | undefined {
     case 'passkey':
     case 'file':
       return { name: item.kind, id: item.id }
+    case 'safe-code':
+      return { name: 'safeCode', id: item.id }
     case 'otp':
       return { name: 'codeEdit', id: item.id }
     case 'backup-codes':

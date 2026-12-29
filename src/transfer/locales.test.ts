@@ -37,7 +37,17 @@ const formats = [
   'qr',
   'kemlockQr',
 ]
-const samples = ['code', 'login', 'backupServices', 'note', 'passkey', 'key', 'card', 'identity']
+const samples = [
+  'code',
+  'login',
+  'backupServices',
+  'note',
+  'passkey',
+  'key',
+  'card',
+  'identity',
+  'safeCode',
+]
 const skips = [
   'file',
   'wifi',
@@ -69,6 +79,8 @@ const choices = [
 const plain = ['plain', 'csv', 'links', 'bitwarden', 'cxf', 'qrGoogle', 'qrKemlockPlain']
 // What the core's CxfLeftOutReason and the Google writer's MigrationLeftOutReason name
 const cxfReasons = ['notSshKey', 'protectedKey', 'notTotp', 'onCard', 'algorithm']
+// What Credential Exchange has no kind for: a count only, never one item by name
+const cxfUnnamed = ['safeCodes']
 const migrationReasons = ['steam', 'period', 'digits', 'algorithm', 'secret', 'tooLong']
 // The words the background and the core answer with (src/background/errors.ts, core/lib/src/failure.dart, transfer_service.dart)
 const errors = [
@@ -135,7 +147,7 @@ const counted = [
   'transfer_done_filesMissing',
   'transfer_qr_shown',
   ...['items', 'credentials', 'urls', 'collections', 'values'].map((n) => `transfer_cut_${n}`),
-  ...cxfReasons.map((reason) => `transfer_export_cxfLeft_${reason}`),
+  ...[...cxfReasons, ...cxfUnnamed].map((reason) => `transfer_export_cxfLeft_${reason}`),
 ]
 const dynamic = [
   ...transferKinds.map((kind) => `transfer_kind_${kind}`),

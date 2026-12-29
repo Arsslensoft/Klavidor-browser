@@ -69,6 +69,7 @@ const vaultOf = (): Vault => ({
   notes: [],
   cards: [],
   identities: [],
+  safeCodes: [],
   reload: async () => undefined,
 })
 

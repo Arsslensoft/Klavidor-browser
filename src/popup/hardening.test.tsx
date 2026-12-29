@@ -352,6 +352,7 @@ describe('audit UI hardening regressions (Items 3b, 6, 7, 8, 9)', () => {
       notes: [],
       cards: [],
       identities: [],
+      safeCodes: [],
       settings: settings(),
       reload: vi.fn(async () => undefined),
     }

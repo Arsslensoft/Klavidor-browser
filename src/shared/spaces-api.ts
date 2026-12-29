@@ -10,7 +10,7 @@
 
 /** The kinds of item a space page lists. */
 export type SpaceItemKind =
-  'login' | 'code' | 'backupCodes' | 'note' | 'card' | 'identity' | 'key' | 'passkey'
+  'login' | 'code' | 'backupCodes' | 'note' | 'card' | 'identity' | 'key' | 'passkey' | 'safeCode'
 
 /** What an item's view says of the space it is in. */
 export interface SpaceNote {
@@ -25,7 +25,7 @@ export interface SpaceNote {
   collection?: string
   /** The collection's name, when the chain's commitment opened it (the start of `collection` stands in until it does). */
   collectionName?: string
-  /** A passkey only: its key may not go back to the vault (a grant hides passwords from this account, or exports are off). */
+  /** A passkey or a safe code only: its secret may not go back to the vault (a grant hides passwords from this account, or exports are off). */
   keyHidden?: boolean
   /** A login only: this account manages its collection, so it may ask the editors to change the password. */
   canRequestChange?: boolean
@@ -159,7 +159,7 @@ export interface SpaceItemView {
   passwordHidden?: boolean
   /** A passkey only: this account may sign in with it. */
   passkeyUse?: boolean
-  /** A passkey only: its key may not go back to the vault (a grant hides passwords from this account, or exports are off). */
+  /** A passkey or a safe code only: its secret may not go back to the vault (a grant hides passwords from this account, or exports are off). */
   keyHidden?: boolean
   collection?: string
   collectionName?: string

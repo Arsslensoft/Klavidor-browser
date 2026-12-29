@@ -49,6 +49,7 @@ const zero = (): TransferCounts => ({
   identities: 0,
   contacts: 0,
   keyAccounts: 0,
+  safeCodes: 0,
 })
 const counts = (over: Partial<TransferCounts>): TransferCounts => ({ ...zero(), ...over })
 

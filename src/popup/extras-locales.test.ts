@@ -46,6 +46,7 @@ const dynamic = [
     'otp',
     'passkey',
     'pgp_key',
+    'safe_code',
     'ssh_key',
   ].map((kind) => `extras_kind_${kind}`),
   ...['default', 'domain', 'exact', 'host', 'never', 'regex', 'startsWith'].map(

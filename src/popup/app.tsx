@@ -28,6 +28,7 @@ import { EditNote, NotePage } from './note-page'
 import { PasskeyPage } from './passkeys'
 import { Recent } from './recent'
 import { RepromptHost } from './reprompt'
+import { SafeCodePage } from './safe-code-page'
 import { dropDraft, readDraft, type DraftForm, type FormDraft } from '../shared/drafts'
 import type { Route } from './route'
 import { ask, lockedEvent, notStoredEvent } from './send'
@@ -213,6 +214,10 @@ function Unlocked(props: {
             onRoute={go}
             onMoved={(id) => follow(route.id, { name: 'passkey', id })}
           />
+        )
+      case 'safeCode':
+        return (
+          <SafeCodePage key={route.id} id={route.id} vault={vault} onBack={back} onRoute={go} />
         )
       case 'edit':
         return (

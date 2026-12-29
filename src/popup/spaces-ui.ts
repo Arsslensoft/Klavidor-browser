@@ -34,6 +34,7 @@ export const kindOrder: readonly SpaceItemKind[] = [
   'identity',
   'key',
   'passkey',
+  'safeCode',
 ]
 
 export const kindText: Record<SpaceItemKind, string> = {
@@ -45,6 +46,7 @@ export const kindText: Record<SpaceItemKind, string> = {
   identity: 'spaces_kindIdentity',
   key: 'spaces_kindKey',
   passkey: 'spaces_kindPasskey',
+  safeCode: 'spaces_kindSafeCode',
 }
 
 /** A sync problem of a space in the app's words, or the popup's general line. */

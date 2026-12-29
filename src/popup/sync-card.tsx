@@ -30,6 +30,7 @@ const kindNames: Record<string, string> = {
   file: 'popup_removalKindFile',
   card: 'popup_removalKindCard',
   identity: 'popup_removalKindIdentity',
+  safeCode: 'popup_removalKindSafeCode',
   key: 'popup_removalKindKey',
   passkey: 'popup_removalKindPasskey',
   contact: 'popup_removalKindContact',

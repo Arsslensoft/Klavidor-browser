@@ -1,7 +1,7 @@
 /* Notes, cards and identities: the lists beside Codes and Logins, and the pages of each (docs/plans/add-items.md). Uses the
    popup's tokens and rows; only what they don't have is here. */
 
-/* Up to seven lists in the tab strip: they share one row evenly, with their words while those fit and as icons with their counts when
+/* Up to eight lists in the tab strip: they share one row evenly, with their words while those fit and as icons with their counts when
    they do not (Tabs measures, and adds .compact; the look of that is in the shared ui.css). A strip that wrapped onto a second row, or
    scrolled sideways, hid Cards, Identities and Files past the edge. Tighter than a strip of two, to give the words room. */
 .tabs.many {
@@ -304,4 +304,36 @@ button.extras-linked-main {
 
 .history-intro {
   padding: 0 4px 6px;
+}
+
+/* A safe code's page: the two words large, the digits under them, then how long they last */
+.safe-code {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.safe-code p {
+  margin: 0;
+}
+
+.safe-words {
+  font-size: 24px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.safe-digits {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 3px;
+  color: var(--accentText);
+}
+
+.safe-timing {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
