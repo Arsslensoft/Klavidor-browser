@@ -690,6 +690,25 @@ describe('import', () => {
     expect(text()).toContain('Import 3 items')
   })
 
+  it('counts the safe codes of a file and names the first of them', async () => {
+    handlers.transferOpen = () => opened({ format: 'kemlock' })
+    handlers.transferPreview = () =>
+      preview({
+        format: 'kemlock',
+        held: counts({ safeCodes: 1 }),
+        samples: [{ kind: 'safeCode', name: 'Family', detail: '' }],
+      })
+    handlers.transferPlan = () =>
+      plan({ adding: counts({ safeCodes: 1 }), held: counts({ safeCodes: 1 }), duplicates: zero() })
+    await open()
+
+    await chooseFile(csvFile())
+
+    expect(text()).toContain('Safe codes')
+    expect(text()).toContain('Safe code')
+    expect(text()).toContain('Family')
+  })
+
   it('reloads what an export holds once an import has changed the vault', async () => {
     handlers.transferOpen = () => opened()
     handlers.transferPreview = () => preview()
