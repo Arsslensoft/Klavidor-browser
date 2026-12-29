@@ -95,12 +95,15 @@ function useLiveSafeCode(id: string, locked: boolean) {
     }
   }
 
-  return { value, reveal, hide: () => setShown(undefined) }
+  // Known once an answer came: the word list could not be read
+  const noWords = shown !== undefined && shown.value.words === undefined
+
+  return { value, noWords, reveal, hide: () => setShown(undefined) }
 }
 
 function LiveCard(props: { code: SafeCodeView; locked: boolean }) {
   const { code, locked } = props
-  const { value, reveal, hide } = useLiveSafeCode(code.id, locked)
+  const { value, noWords, reveal, hide } = useLiveSafeCode(code.id, locked)
   const copy = useCopy()
   // The app turns the countdown to the warning colour in the last seconds
   const warn = value !== undefined && value.remaining <= (code.compatibility ? 5 : 20)
@@ -153,9 +156,11 @@ function LiveCard(props: { code: SafeCodeView; locked: boolean }) {
           </>
         )}
         <div class="actions start">
-          <Button icon="copy" onClick={() => void copy('safeCodeWords', code.id)}>
-            {t('safecodes_copyWords')}
-          </Button>
+          {!noWords && (
+            <Button icon="copy" onClick={() => void copy('safeCodeWords', code.id)}>
+              {t('safecodes_copyWords')}
+            </Button>
+          )}
           <Button icon="copy" onClick={() => void copy('safeCodeDigits', code.id)}>
             {t('safecodes_copyDigits')}
           </Button>

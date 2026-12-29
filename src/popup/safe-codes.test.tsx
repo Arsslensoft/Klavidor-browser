@@ -150,6 +150,13 @@ describe('a safe code’s page', () => {
     expect(button(root, t('extras_copyField', 'Answer'))).toBeNull()
   })
 
+  it('offers to copy no words where there is no word list', async () => {
+    const root = await open({}, { liveSafeCode: () => ({ ...now, words: undefined }) })
+    expect(text(root)).toContain('482 910')
+    expect(button(root, t('safecodes_copyWords'))).toBeNull()
+    expect(button(root, t('safecodes_copyDigits'))).not.toBeNull()
+  })
+
   it('takes the words off the screen once their time is over when nothing new can be had', async () => {
     let gone = false
     const root = await open(
