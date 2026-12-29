@@ -19,6 +19,9 @@ const shownFor = 30_000
 /** Six digits in two groups of three, as the app writes them. */
 export const digitGroups = (digits: string): string => digits.replace(/^(\d{3})(\d{3})$/, '$1 $2')
 
+/** The groups of digits inside a sentence, which never wraps between them. */
+const digitsInText = (digits: string): string => digitGroups(digits).replace(' ', '\u00a0')
+
 /** The two words, as the app writes them. */
 export const wordPair = (words: string[]): string => words.join(' · ')
 
@@ -143,11 +146,11 @@ function LiveCard(props: { code: SafeCodeView; locked: boolean }) {
             {value.previousDigits !== undefined && (
               <p class="label safe-previous">
                 {value.previousWords === undefined
-                  ? t('safecodes_previousDigits', digitGroups(value.previousDigits))
+                  ? t('safecodes_previousDigits', digitsInText(value.previousDigits))
                   : t(
                       'safecodes_previousBoth',
                       wordPair(value.previousWords),
-                      digitGroups(value.previousDigits),
+                      digitsInText(value.previousDigits),
                     )}
               </p>
             )}

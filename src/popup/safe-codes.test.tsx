@@ -125,6 +125,8 @@ describe('a safe code’s page', () => {
     expect(text(root)).toContain('482 910')
     expect(text(root)).toContain(t('safecodes_renews', '4:31'))
     expect(text(root)).toContain(t('safecodes_previousBoth', 'candle · dragon', '111 222'))
+    // Never split over two lines
+    expect(root.querySelector('.safe-previous')?.textContent).toContain('111\u00a0222')
     expect(text(root)).toContain('Ask about the dog')
     expect(text(root)).toContain(t('safecodes_elsewhere'))
   })
