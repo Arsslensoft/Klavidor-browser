@@ -12,7 +12,8 @@ export function pickGroups(): number[] {
   const groups = Array.from({ length: 12 }, (_, index) => index + 1)
   const picked: number[] = []
   while (picked.length < askedGroups) {
-    const at = crypto.getRandomValues(new Uint32Array(1))[0]! % groups.length
+    // Four random bits; a number past the last group is drawn again, so that every group is as likely as another
+    const at = crypto.getRandomValues(new Uint8Array(1))[0]! & 15
     picked.push(...groups.splice(at, 1))
   }
   return picked.sort((a, b) => a - b)
