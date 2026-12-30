@@ -72,6 +72,16 @@ test.describe('autofill, with access to all sites', () => {
       expect(await kemlock.hasButton(page, password(page))).toBe(false)
     })
 
+    test('the menu opens and fills on a page that isolates itself (Cross-Origin-Embedder-Policy)', async ({
+      kemlock,
+    }) => {
+      const page = await kemlock.visit(hosts.orbit, '/signin-isolated')
+      expect(await page.evaluate(() => crossOriginIsolated)).toBe(true)
+      await pick(kemlock, page, email(page))
+      await expect(email(page)).toHaveValue(ORBIT.username)
+      await expect(password(page)).toHaveValue(ORBIT.password)
+    })
+
     test("the menu lists the site's login, is read by neither the page nor its script, and nothing fills by itself", async ({
       kemlock,
       site,

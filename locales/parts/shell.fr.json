@@ -4,7 +4,7 @@
   "shell_sectionWindow": "Fenêtre du coffre",
   "shell_windowNote": "Ouvrez le coffre dans un onglet, ou à côté de la page que vous consultez, avec la place pour la liste et un élément côte à côte.",
   "shell_pickItem": "Choisissez un élément dans la liste.",
-  "shell_idleRestart": "redémarrage du navigateur",
+  "shell_locksOnRestart": "Se verrouille au redémarrage du navigateur",
   "shell_locksNever": "Ne se verrouille jamais seul",
   "shell_lockAfter240": "4 heures",
   "shell_lockAfter480": "8 heures",

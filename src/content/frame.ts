@@ -195,6 +195,9 @@ export class MenuFrame {
     this.iframe = doc.createElement('iframe')
     this.iframe.setAttribute('title', 'Klavidor')
     this.iframe.setAttribute('allow', '')
+    // A page may refuse every frame that doesn't allow it (`Cross-Origin-Embedder-Policy`), which Chrome applies to the extension's
+    // own too. A frame without credentials is let in; the menu keeps nothing in its own storage, so it loses nothing.
+    this.iframe.setAttribute('credentialless', '')
     // Tab doesn't reach a menu that nobody asked for: the person's keys are for the page's form
     if (this.waiting) this.iframe.setAttribute('tabindex', '-1')
     this.iframe.addEventListener('load', () => this.handshake(nonce), { once: true })
