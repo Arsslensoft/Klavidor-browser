@@ -4,7 +4,7 @@
   "shell_sectionWindow": "Vault window",
   "shell_windowNote": "Open the vault in a tab, or beside the page you are on, with room for the list and an item side by side.",
   "shell_pickItem": "Choose an item from the list.",
-  "shell_idleRestart": "browser restart",
+  "shell_locksOnRestart": "Locks on browser restart",
   "shell_locksNever": "Never locks by itself",
   "shell_lockAfter240": "4 hours",
   "shell_lockAfter480": "8 hours",
