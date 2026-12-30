@@ -1,7 +1,7 @@
 // Uploads a zip to the Chrome Web Store and submits it for review, for the Release workflow's
 // Chrome job (README.md, Releases). Chrome Web Store API v2, signed in as a service account.
 //
-//   node .github/scripts/publish-chrome.mjs kemlock-0.1.0-chrome.zip
+//   node .github/scripts/publish-chrome.mjs klavidor-0.1.0-chrome.zip
 //
 // The credentials come from the environment and are never printed: CWS_PUBLISHER_ID and
 // CWS_EXTENSION_ID, and CWS_SERVICE_ACCOUNT_KEY, the service account's JSON key. The service

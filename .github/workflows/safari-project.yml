@@ -91,11 +91,12 @@ jobs:
         run: |
           set -euo pipefail
           version="${TAG#v}"
-          gh release download "${TAG}" --repo "${REPO}" --pattern "kemlock-${version}-safari.zip" --dir "${RUNNER_TEMP}/download"
-          unzip -q "${RUNNER_TEMP}/download/kemlock-${version}-safari.zip" -d "${RUNNER_TEMP}/safari"
+          # Releases up to 0.14.0 have the zip as kemlock-<version>-safari.zip
+          gh release download "${TAG}" --repo "${REPO}" --pattern "*-${version}-safari.zip" --dir "${RUNNER_TEMP}/download"
+          unzip -q "${RUNNER_TEMP}/download/"*"-${version}-safari.zip" -d "${RUNNER_TEMP}/safari"
           bash tool/safari/convert.sh "${RUNNER_TEMP}/safari" "${RUNNER_TEMP}/xcode"
           mkdir -p files
-          ditto -c -k --sequesterRsrc --keepParent "${RUNNER_TEMP}/xcode" "files/kemlock-${version}-safari-xcode.zip"
+          ditto -c -k --sequesterRsrc --keepParent "${RUNNER_TEMP}/xcode" "files/klavidor-${version}-safari-xcode.zip"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

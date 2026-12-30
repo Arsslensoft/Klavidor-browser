@@ -1,4 +1,4 @@
-// Zips each browser's build in dist/ (Chrome's, Firefox's and Safari's) as kemlock-<version>-<browser>.zip, the
+// Zips each browser's build in dist/ (Chrome's, Firefox's and Safari's) as klavidor-<version>-<browser>.zip, the
 // same bytes for the same files (design decision 18): entries in path
 // order, every date 1980-01-01, one mode and one compression level, and
 // nothing of the machine. `node tool/zip.mjs <dist> <out>`.
@@ -97,7 +97,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const browser of browsers) {
     const dir = join(dist, browser)
     const { version } = JSON.parse(await readFile(join(dir, 'manifest.json'), 'utf8'))
-    const file = join(out, `kemlock-${version}-${browser}.zip`)
+    const file = join(out, `klavidor-${version}-${browser}.zip`)
     await writeFile(file, await zipFolder(dir))
     console.log(file)
   }
