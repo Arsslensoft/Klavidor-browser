@@ -319,7 +319,11 @@ void main() {
       if (lands) wrapped = (jsonDecode(request.body) as Map<String, Object?>)['wrappedRootKey']! as String;
       return movedOn();
     };
-    Future<Object?> change() => changePassword(c, current: 'the old password 12', next: 'the next password 12', opaque: RotationOpaque());
+    // One key per password, without the real stretching: on the test VM that is now and then a hundred times slower
+    Future<Uint8List> quickArgon2(Uint8List password, Uint8List salt, Argon2idSettings settings) async =>
+        Uint8List(32)..setAll(0, password);
+    Future<Object?> change() =>
+        changePassword(c, current: 'the old password 12', next: 'the next password 12', argon2: quickArgon2, opaque: RotationOpaque());
 
     await expectLater(change(), _failure('accountChanged'));
     readable = false;

@@ -19,7 +19,7 @@
   "tools_breachAccounts": "{size} accounts",
   "tools_breachAdvice": "Change this service’s password, and turn on two-step sign-in if you haven’t. Make new recovery codes if the service lets you.",
   "tools_breachChecks": "Checks",
-  "tools_breachCredit": "Breach data from Have I Been Pwned ({source}), licensed under Creative Commons Attribution 4.0.",
+  "tools_breachCredit": "Breach data from Have I Been Pwned, licensed under Creative Commons Attribution 4.0:",
   "tools_breachEntryBackup": "Recovery codes: {name}",
   "tools_breachEntryCode": "MFA code: {name}",
   "tools_breachNoPasswords": "no passwords taken",

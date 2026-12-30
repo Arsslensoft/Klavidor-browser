@@ -156,10 +156,12 @@ jobs:
       - name: Tests
         run: npm test
 
-      # The Dart core's own tests (core/test), on the VM
+      # The Dart core's own tests (core/test), on the VM. The VM stops optimising a function whose
+      # optimised code failed 16 times. The parallel workers of Argon2id sometimes get there, and it is
+      # then about a hundred times slower, past every time limit: allow more
       - name: The core's tests
         working-directory: core
-        run: dart test
+        run: dart --max-deoptimization-counter-threshold=1000 test
 
   # The whole suite again, with the Klavidor app's checkout where the tests compare the extension's
   # copies with it (tool/app.mjs): its fonts, field cases, strings, colours and logo. Not

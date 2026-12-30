@@ -22,7 +22,7 @@ describe('publish-firefox.mjs', () => {
 
   beforeEach(async () => {
     folder = mkdtempSync(join(tmpdir(), 'kemlock-publish-firefox-'))
-    writeFileSync(join(folder, 'kemlock-1.0.0-firefox.zip'), 'the built zip')
+    writeFileSync(join(folder, 'klavidor-1.0.0-firefox.zip'), 'the built zip')
     writeFileSync(join(folder, 'source.zip'), 'the source')
     requests = []
     valid = true
@@ -62,7 +62,7 @@ describe('publish-firefox.mjs', () => {
     new Promise((done) => {
       const child = spawn(
         process.execPath,
-        [script, join(folder, 'kemlock-1.0.0-firefox.zip'), join(folder, 'source.zip')],
+        [script, join(folder, 'klavidor-1.0.0-firefox.zip'), join(folder, 'source.zip')],
         {
           env: {
             PATH: process.env.PATH,
@@ -93,7 +93,7 @@ describe('publish-firefox.mjs', () => {
     ])
     const [upload, , , version, source] = requests
     expect(upload.body).toMatch(/name="channel"\r\n\r\nlisted\r\n/)
-    expect(upload.body).toContain('filename="kemlock-1.0.0-firefox.zip"')
+    expect(upload.body).toContain('filename="klavidor-1.0.0-firefox.zip"')
     expect(upload.body).toContain('the built zip')
     expect(JSON.parse(version.body)).toEqual({ version: { upload: 'abc123' } })
     expect(source.body).toContain('name="source"; filename="source.zip"')

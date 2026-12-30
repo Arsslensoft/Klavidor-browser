@@ -3,7 +3,7 @@
 // v5 (https://mozilla.github.io/addons-server/topics/api/). Node's own crypto and fetch only:
 // nothing is installed where the secrets are.
 //
-//   node .github/scripts/publish-firefox.mjs kemlock-0.1.0-firefox.zip source.zip
+//   node .github/scripts/publish-firefox.mjs klavidor-0.1.0-firefox.zip source.zip
 //
 // The credentials come from the environment and are never printed: AMO_JWT_ISSUER and
 // AMO_JWT_SECRET, the key and secret of addons.mozilla.org's "Manage API Keys". The add-on is the

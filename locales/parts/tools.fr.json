@@ -19,7 +19,7 @@
   "tools_breachAccounts": "{size} comptes",
   "tools_breachAdvice": "Changez le mot de passe de ce service, et activez la connexion en deux étapes si ce n’est pas fait. Créez de nouveaux codes de récupération si le service le permet.",
   "tools_breachChecks": "Vérifications",
-  "tools_breachCredit": "Données de fuites de Have I Been Pwned ({source}), sous licence Creative Commons Attribution 4.0.",
+  "tools_breachCredit": "Données de fuites de Have I Been Pwned, sous licence Creative Commons Attribution 4.0 :",
   "tools_breachEntryBackup": "Codes de récupération : {name}",
   "tools_breachEntryCode": "Code MFA : {name}",
   "tools_breachNoPasswords": "aucun mot de passe pris",
