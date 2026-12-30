@@ -5,7 +5,7 @@
 #
 #   tool/safari/convert.sh [<folder> [<output>]]
 #
-#   <folder>   the built extension: dist/safari (`npm run build:safari`, or the release's kemlock-<version>-safari.zip unzipped)
+#   <folder>   the built extension: dist/safari (`npm run build:safari`, or the release's klavidor-<version>-safari.zip unzipped)
 #   <output>   where the project goes: dist/safari-xcode. It is made new each time.
 #
 # What it takes, as environment variables (all optional; the defaults make an unsigned project that builds):

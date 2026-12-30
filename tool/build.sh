@@ -11,7 +11,7 @@
 # checkout's line endings or untracked files change nothing. The packages
 # come from package-lock.json, which npm checks, and core/'s from its pubspec.lock
 # (dart pub get --enforce-lockfile), which pins Klavidor-core to a commit. The zips land in
-# dist/release as kemlock-<version>-<browser>.zip, and their SHA-256 is
+# dist/release as klavidor-<version>-<browser>.zip, and their SHA-256 is
 # printed. With Podman, set CONTAINER_ENGINE=podman.
 #
 # A release's version is its tag's: for a tag named v<x.y.z>, the build is made

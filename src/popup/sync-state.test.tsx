@@ -15,6 +15,7 @@ import {
   login,
   message,
   mount,
+  settings,
   syncStatus,
   text,
   unlockedHandlers,
@@ -59,6 +60,16 @@ describe('Home says where the vault syncs', () => {
     expect(root.querySelector('.sync-banner')).toBeNull()
     // The place is kept for the lock screen
     expect(fake.storage['kemlock_sync_place']).toBe('kemlock')
+  })
+
+  it('says the vault locks on a browser restart, with no idle time, when that is chosen', async () => {
+    background.reset({
+      ...unlockedHandlers({ codes: [code()], logins: [login()] }),
+      settings: (() => settings({ autoLockMinutes: 0 })) as never,
+      syncStatus: (() => syncStatus({ place: 'kemlock', lastSync: Date.now() })) as never,
+    })
+    const root = await openPopup()
+    expect(root.querySelector('footer .idle')?.textContent).toBe('Locks on browser restart')
   })
 
   it('says the vault is syncing only until the sync is done', async () => {

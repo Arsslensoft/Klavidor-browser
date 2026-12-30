@@ -402,6 +402,7 @@ cryptography, zxing2, http, web and what they need (`licenses/dart/<package>/`, 
 packages by `tool/build.mjs`, which fails when one has none); and the notices of the data the core
 reads: the Public Suffix List (MPL-2.0, `public-suffix-list.txt`), the EFF's large word list
 (CC BY 3.0 US, `eff-wordlist.txt`) and the 2FA directory of 2fa.directory (MIT,
-`2fa-directory.txt`). The Licences check holds the npm packages
+`2fa-directory.txt`). Two more are for code Klavidor-core ported: noble's (MIT, `noble.txt`) and
+OpenBSD's bcrypt and Blowfish (ISC and BSD, `openbsd-bcrypt.txt`). The Licences check holds the npm packages
 (`.github/scripts/check-licences.mjs`) and the Dart packages
 (`.github/scripts/check-pub-licences.mjs`) to licences an AGPL-3.0-only project may build with and ship.

@@ -319,7 +319,7 @@ jobs:
           AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
         run: |
           git archive --format=zip -o "${RUNNER_TEMP}/source.zip" HEAD
-          node .github/scripts/publish-firefox.mjs files/kemlock-*-firefox.zip "${RUNNER_TEMP}/source.zip"
+          node .github/scripts/publish-firefox.mjs files/klavidor-*-firefox.zip "${RUNNER_TEMP}/source.zip"
 
   # The Chrome Web Store: the Chrome zip uploaded and submitted for review (API v2, as a service
   # account)
@@ -375,7 +375,7 @@ jobs:
           CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
           CWS_EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
           CWS_SERVICE_ACCOUNT_KEY: ${{ secrets.CWS_SERVICE_ACCOUNT_KEY }}
-        run: node .github/scripts/publish-chrome.mjs files/kemlock-*-chrome.zip
+        run: node .github/scripts/publish-chrome.mjs files/klavidor-*-chrome.zip
 
   # Microsoft Edge Add-ons: the same Chrome zip, uploaded and submitted for review
   edge:
@@ -430,4 +430,4 @@ jobs:
           EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
           EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
           VERSION: ${{ needs.version.outputs.version }}
-        run: node .github/scripts/publish-edge.mjs files/kemlock-*-chrome.zip "Release ${VERSION}"
+        run: node .github/scripts/publish-edge.mjs files/klavidor-*-chrome.zip "Release ${VERSION}"

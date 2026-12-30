@@ -403,10 +403,18 @@ export function strengthLicence(data) {
   ].join('\n')
 }
 
+/** The notices in core/licenses/: of data the core reads, and of code Klavidor-core ported (its THIRD-PARTY-NOTICES.txt). */
+export const coreNotices = [
+  'public-suffix-list.txt',
+  'eff-wordlist.txt',
+  'noble.txt',
+  'openbsd-bcrypt.txt',
+]
+
 /**
  * The licences the zip carries beside the code and the data it ships, in [outDir]/licenses: Geist's, Lucide's, the Dart packages' (the
  * core is compiled from them), and the notices of the data files in core/data (core/licenses/ holds those of the Public
- * Suffix List and the EFF's word list; the 2FA directory's text is the one its own file carries, and the report lists' and the
+ * Suffix List, the EFF's word list and the code core ported; the 2FA directory's text is the one its own file carries, and the report lists' and the
  * strength data's are the notices of the files in core/data/reports).
  */
 async function writeLicences(outDir) {
@@ -425,7 +433,7 @@ async function writeLicences(outDir) {
     join(findDartSdk(process.env, dartExecutables()), 'LICENSE'),
     join(licenses, 'dart-sdk.txt'),
   )
-  for (const file of ['public-suffix-list.txt', 'eff-wordlist.txt'])
+  for (const file of coreNotices)
     await copyFile(join(root, 'core', 'licenses', file), join(licenses, file))
   const directory = await readJson(join('core', 'data', 'two_factor_directory.json'))
   await writeFile(join(licenses, '2fa-directory.txt'), twoFactorLicence(directory))

@@ -285,12 +285,14 @@ export function HomeChangeQuestion(props: {
 export function SyncFooter(props: { status: SyncStatus | null | undefined; settings: Settings }) {
   const { status } = props
   const minutes = props.settings.autoLockMinutes
-  const idle =
-    minutes === 0
-      ? t('shell_idleRestart')
-      : minutes >= 60
-        ? t('popup_idleHours', minutes / 60)
-        : t('popup_idleMinutes', minutes)
+  let locks: string
+  if (minutes < 0) locks = t('shell_locksNever')
+  else if (minutes === 0) locks = t('shell_locksOnRestart')
+  else
+    locks = t(
+      'popup_locksAfter',
+      minutes >= 60 ? t('popup_idleHours', minutes / 60) : t('popup_idleMinutes', minutes),
+    )
   let line = ''
   let tone: 'ok' | 'warn' = 'ok'
   if (status !== null && status !== undefined) {
@@ -312,7 +314,7 @@ export function SyncFooter(props: { status: SyncStatus | null | undefined; setti
       ) : (
         <span />
       )}
-      <span class="idle">{minutes < 0 ? t('shell_locksNever') : t('popup_locksAfter', idle)}</span>
+      <span class="idle">{locks}</span>
     </footer>
   )
 }

@@ -42,6 +42,17 @@ const pages = new Set([
   'shadow',
 ])
 
+/**
+ * A page that asks every frame and file in it to allow it (`Cross-Origin-Embedder-Policy`), as Klavidor Server's web vault does:
+ * the browser refuses a frame that doesn't, the extension's own too.
+ */
+const isolated: Record<string, string> = { 'signin-isolated': 'signin.html' }
+const isolatedHeaders = {
+  'Cross-Origin-Embedder-Policy': 'require-corp',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+}
+
 /** Where a form's post goes next. */
 const after: Record<string, string> = {
   '/session': '/welcome',
@@ -120,7 +131,7 @@ export class SiteServer {
         ? path.slice(1)
         : pages.has(path.slice(1))
           ? `${path.slice(1)}.html`
-          : undefined
+          : isolated[path.slice(1)]
     if (req.method !== 'GET' || !name) {
       res.writeHead(404, { 'Content-Type': 'text/plain' })
       return void res.end('Not found')
@@ -129,6 +140,7 @@ export class SiteServer {
     res.writeHead(200, {
       'Content-Type': types[ext] ?? 'application/octet-stream',
       'Cache-Control': 'no-store',
+      ...(path.slice(1) in isolated ? isolatedHeaders : {}),
     })
     res.end(await readFile(join(pagesDir, name)))
   }

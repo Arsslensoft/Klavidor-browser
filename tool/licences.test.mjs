@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   breachLicence,
   copyDartLicences,
+  coreNotices,
   directoryListsLicence,
   findDartSdk,
   licenceFilesIn,
@@ -28,6 +29,16 @@ const graph = {
     { name: 'c', version: '3.0.0', dependencies: [] },
   ],
 }
+
+describe('coreNotices', () => {
+  it('names every notice in core/licenses, and the authors of the ported code are in theirs', async () => {
+    const folder = join(root, 'core', 'licenses')
+    expect([...coreNotices].sort()).toEqual((await readdir(folder)).sort())
+    expect(await readFile(join(folder, 'noble.txt'), 'utf8')).toContain('Paul Miller')
+    const bcrypt = await readFile(join(folder, 'openbsd-bcrypt.txt'), 'utf8')
+    for (const author of ['Ted Unangst', 'Niels Provos']) expect(bcrypt).toContain(author)
+  })
+})
 
 describe('shippedPackages', () => {
   it("holds the core's dependencies and theirs once, and no development dependency", () => {

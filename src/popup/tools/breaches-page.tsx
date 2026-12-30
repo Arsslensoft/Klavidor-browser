@@ -150,7 +150,10 @@ export function BreachesPage(props: { vault: Vault; onBack: () => void }) {
               </Group>
             </Section>
             <p class="note-faint">
-              {t('tools_breachCredit', data.source.replace(/^https?:\/\//, ''))}
+              {t('tools_breachCredit')}{' '}
+              <a href="https://haveibeenpwned.com" target="_blank" rel="noopener noreferrer">
+                haveibeenpwned.com
+              </a>
             </p>
             <p class="note-faint">{data.license}</p>
           </>

@@ -755,12 +755,14 @@ button.item-main:disabled {
   font-size: 13px;
 }
 
+/* Two texts side by side; when they don't fit, the second goes on its own line */
 .home-foot {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 2px 8px;
   padding: 11px 16px 12px;
   border-top: 1px solid var(--line);
   color: var(--text2);
@@ -772,7 +774,6 @@ button.item-main:disabled {
   align-items: center;
   gap: 7px;
   min-width: 0;
-  white-space: nowrap;
 }
 
 .home-foot .dot {
@@ -785,10 +786,6 @@ button.item-main:disabled {
 
 .home-foot .dot.warn {
   background: var(--warn);
-}
-
-.home-foot .idle {
-  white-space: nowrap;
 }
 
 /* Lock screen */
