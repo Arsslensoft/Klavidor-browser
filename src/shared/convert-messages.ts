@@ -50,7 +50,7 @@ export function convertPageSpecs(p: Primitives, inputs: ConvertInputParsers): Co
           fields: opt(inputs.fields),
         }),
       ),
-      code: opt(obj({ otpauth: req(text(4096, 1)), fields: opt(inputs.fields) })),
+      code: opt(obj({ name: req(text(512, 1)), fields: opt(inputs.fields) })),
       backupCodes: opt(
         obj({
           name: req(text(200)),

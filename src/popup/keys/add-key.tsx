@@ -271,6 +271,7 @@ export function Import(props: {
           canBeSsh: drafted.canBeSsh,
           userIds: drafted.userIds,
           protected: false,
+          ...(drafted.warnings === undefined ? {} : { warnings: drafted.warnings }),
           held: drafted.held === undefined ? null : { ...drafted.held, update: false },
         },
   )

@@ -154,9 +154,9 @@ extension VaultConversion on VaultService {
       final SecureNote note => {'title': note.title, 'text': note.text},
       final PaymentCard card => cardFull(card, order: 0, now: now),
       final Identity identity => identityFull(identity, order: 0, now: now),
+      // What the add form shows of a code found: never its secret, which stays here
       final OtpAccount code => {
-        'otpauth': buildOtpUri(code),
-        'issuer': code.issuer,
+        'issuer': _shownCode(code),
         'account': code.label,
         // The same account is saved already
         if (_heldCode(code) case final held?) 'existing': _codeView(held, live.accounts.indexOf(held)),
@@ -179,6 +179,8 @@ extension VaultConversion on VaultService {
     };
   }
 
+  String _shownCode(OtpAccount code) => code.name ?? code.issuer;
+
   OtpAccount? _heldCode(OtpAccount code) => live.accounts
       .where((held) => held.issuer == code.issuer && comparableSecret(held.secret) == comparableSecret(code.secret))
       .firstOrNull;
@@ -200,6 +202,7 @@ extension VaultConversion on VaultService {
       // An algorithm this code doesn't read
     }
     final held = _heldKey(key);
+    final warnings = crypto.warningsForParsedKey(parsed, now: DateTime.fromMillisecondsSinceEpoch(nowMs, isUtc: true));
     return {
       'name': key.name,
       'kind': key.kind,
@@ -207,6 +210,7 @@ extension VaultConversion on VaultService {
       'fingerprint': fingerprint,
       'userIds': parsed.pgp?.userIdsMainFirst ?? const <String>[],
       'canBeSsh': parsed.hasSshForm && parsed.kind != crypto.KeyKind.ssh,
+      if (warnings.isNotEmpty) 'warnings': cryptoWarningsView(warnings),
       if (held != null) 'held': {'id': held.id, 'name': held.name},
     };
   }
@@ -396,14 +400,11 @@ extension VaultConversion on VaultService {
         if (!next.isComplete) throw const CoreFailure(CoreFailure.invalid, 'an identity needs a detail besides its name');
         return next;
       case final OtpAccount code:
-        // The form changes the code's name, never its secret
-        final parsed = parseOtpUri(asString(input['otpauth']));
-        if (parsed == null || comparableSecret(parsed.secret) != comparableSecret(code.secret)) {
-          throw const CoreFailure(CoreFailure.notAnOtpauth, 'not the link of this code');
-        }
-        final next = code.copyWith(issuer: parsed.issuer, label: parsed.label, fields: fields);
-        if (_heldCode(next) != null) throw const CoreFailure(CoreFailure.duplicate, 'this code is saved already');
-        return next;
+        // The form changes what the code is called, as the add form does, and nothing of its secret
+        final name = text('name');
+        if (name == null) throw const CoreFailure(CoreFailure.invalid, 'a code needs a name');
+        if (_heldCode(code) != null) throw const CoreFailure(CoreFailure.duplicate, 'this code is saved already');
+        return code.copyWith(name: name == _shownCode(code) ? keep : name, fields: fields);
       case final BackupService service:
         final name = text('name', max: 200);
         final codes = parseCodes(asString(input['text']));
@@ -412,9 +413,9 @@ extension VaultConversion on VaultService {
         }
         // A code the draft marked used stays used
         final held = {for (final code in service.codes) code.code: code};
+        // The field is the service's name: an item's own title stays what it is called
         return service.copyWith(
           serviceName: name,
-          name: service.name == null ? keep : name,
           codes: [for (final code in codes) held[code] ?? BackupCode(code: code)],
           note: !input.containsKey('note') ? keep : (asString(input['note']).trim().isEmpty ? unset : asString(input['note'])),
           fields: fields,

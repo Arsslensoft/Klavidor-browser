@@ -51,7 +51,9 @@ export function AddCode(props: {
   convert?: ConvertForm
 }) {
   const { vault, tab, convert } = props
-  const prefill = convert?.draft.code ?? props.prefill
+  const drafted = convert?.draft.code
+  // A change of type has no link to add: the core holds the secret
+  const prefill = drafted === undefined ? props.prefill : { otpauth: '', ...drafted }
   const tabId = tab?.tabId
   const say = useToast()
   const [link, setLink] = useState('')
@@ -116,12 +118,10 @@ export function AddCode(props: {
 
   const addFound = (found: CodePreview) => {
     const edited = name.trim()
-    const otpauth =
-      edited !== '' && edited !== nameOf(found) ? withIssuer(found.otpauth, edited) : found.otpauth
     if (convert !== undefined) {
       setBusy(true)
       setError(undefined)
-      convert.save('code', { otpauth }).then(
+      convert.save('code', { name: edited }).then(
         () => setBusy(false),
         (failure: unknown) => {
           setError(errorMessage(failure))
@@ -130,6 +130,8 @@ export function AddCode(props: {
       )
       return
     }
+    const otpauth =
+      edited !== '' && edited !== nameOf(found) ? withIssuer(found.otpauth, edited) : found.otpauth
     void attempt(
       () =>
         ask('addCodeFromLink', {

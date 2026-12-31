@@ -14,6 +14,7 @@ import type {
   NoteInput,
   WebsiteRuleView,
 } from './api'
+import type { CryptoWarning } from './keys-api'
 
 /** The types an item can become, by the core's names. A safe code is only ever a source. */
 export type ConvertKind =
@@ -67,6 +68,9 @@ export interface ConvertNoteDraft {
   text: string
 }
 
+/** As a code read from a page: what it would be called, and the code that has its secret already. No secret comes. */
+export type ConvertCodeDraft = Pick<CodePreview, 'issuer' | 'account' | 'existing'>
+
 export interface ConvertBackupDraft {
   name: string
   /** The codes, one to a line. */
@@ -91,6 +95,7 @@ export interface ConvertKeyDraft {
   fingerprint: string
   userIds: string[]
   canBeSsh: boolean
+  warnings?: CryptoWarning[]
   /** The vault holds this key already. */
   held?: { id: string; name: string }
 }
@@ -107,8 +112,7 @@ export interface ConvertDraft {
   reprompt: boolean
   login?: ConvertLoginDraft
   note?: ConvertNoteDraft
-  /** As a code read from a page: what it would add, and the code that has its secret already. */
-  code?: CodePreview
+  code?: ConvertCodeDraft
   backupCodes?: ConvertBackupDraft
   card?: CardFull
   identity?: IdentityFull
@@ -117,7 +121,7 @@ export interface ConvertDraft {
 }
 
 export interface ConvertCodeInput {
-  otpauth: string
+  name: string
   fields?: FieldInput[]
 }
 
