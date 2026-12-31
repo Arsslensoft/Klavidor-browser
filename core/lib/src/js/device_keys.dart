@@ -168,7 +168,14 @@ class _WebCryptoSecondKey implements KmSecondKeyStore {
     // Only beside the key it belongs to, and never in place of one that is there but doesn't open
     if (record == null) return null;
     if (record.getProperty<JSAny?>(_second.toJS).isDefinedAndNotNull) return read();
-    await _keys._addSecond(_tag, await _sealed(KmSoftwarePqDeviceKey.newSeed()));
+    final seed = KmSoftwarePqDeviceKey.newSeed();
+    final JSObject sealed;
+    try {
+      sealed = await _sealed(seed);
+    } finally {
+      seed.fillRange(0, seed.length, 0);
+    }
+    await _keys._addSecond(_tag, sealed);
     // What is stored, which another may have saved first
     return read();
   }
@@ -179,7 +186,10 @@ class _WebCryptoSecondKey implements KmSecondKeyStore {
         (await _subtle.callMethod<JSPromise<JSAny?>>('generateKey'.toJS, algorithm, false.toJS, ['encrypt', 'decrypt'].jsify()).toDart)!
             as JSObject;
     final iv = randomBytes(12);
-    final sealed = await _subtle.callMethod<JSPromise<JSAny?>>('encrypt'.toJS, _gcm(iv.toJS), key, seed.toJS).toDart;
+    // The JavaScript copy of the seed, which may not be [seed] itself: wiped once it is sealed
+    final clear = seed.toJS;
+    final sealed = await _subtle.callMethod<JSPromise<JSAny?>>('encrypt'.toJS, _gcm(iv.toJS), key, clear).toDart;
+    clear.toDart.fillRange(0, clear.toDart.length, 0);
     return JSObject()
       ..setProperty('key'.toJS, key)
       ..setProperty('iv'.toJS, iv.toJS)
@@ -197,7 +207,9 @@ class _WebCryptoSecondKey implements KmSecondKeyStore {
             held.getProperty<JSAny>('seed'.toJS),
           )
           .toDart;
-      final seed = Uint8List.fromList((opened! as JSArrayBuffer).toDart.asUint8List());
+      final clear = (opened! as JSArrayBuffer).toDart.asUint8List();
+      final seed = Uint8List.fromList(clear);
+      clear.fillRange(0, clear.length, 0);
       return KmSoftwarePqDeviceKey(seed, protection: DeviceKeyProtection.browser);
     } catch (_) {
       return null;
