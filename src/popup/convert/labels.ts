@@ -37,6 +37,7 @@ const messages: Record<string, string> = {
   issuingCountry: 'items_fieldIssuingCountry',
   keyKind: 'keys_kind',
   middleName: 'items_fieldMiddleName',
+  neverFill: 'convert_fieldNeverFill',
   number: 'items_fieldNumber',
   passport: 'items_doc_passport',
   password: 'popup_password',
@@ -53,9 +54,11 @@ const messages: Record<string, string> = {
   taxNumber: 'items_doc_taxNumber',
   title: 'items_fieldTitle',
   type: 'items_fieldDocumentType',
+  usedOn: 'convert_fieldUsedOn',
   username: 'popup_username',
   validFrom: 'items_fieldValidFrom',
   website: 'popup_fieldWebsite',
+  websiteRule: 'convert_fieldWebsiteRule',
   wordlist: 'convert_fieldWordlist',
 }
 
