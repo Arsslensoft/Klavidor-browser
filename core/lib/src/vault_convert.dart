@@ -39,6 +39,10 @@ Lists _listsAdding(Lists lists, VaultEntry<Object?> entry) {
   );
 }
 
+/// The entry a page names. The keys screens call every key a `key`, whatever it holds.
+VaultEntry<Object?>? _named(Lists lists, ItemRef ref) =>
+    findEntry(lists, ref.kind, ref.id) ?? (ref.kind == 'key' ? lists.keys.where((key) => key.id == ref.id).firstOrNull : null);
+
 extension VaultConversion on VaultService {
   /// Why the item [entry] can't change its type here, or null when it can: a passkey, a file, an account on a security key, an item
   /// of a space this account may only read, or one whose secrets it may not see.
@@ -61,8 +65,7 @@ extension VaultConversion on VaultService {
   /// The item [ref] (an `ItemRef`) outside the Trash, which may change its type.
   VaultEntry<Object?> _convertSource(Object? ref) {
     requireSession();
-    final (:kind, :id) = parseRef(ref);
-    final entry = findEntry(live, kind, id) ?? (throw const CoreFailure(CoreFailure.notFound, 'no such item'));
+    final entry = _named(live, parseRef(ref)) ?? (throw const CoreFailure(CoreFailure.notFound, 'no such item'));
     if (_convertRefusal(entry) case final refusal?) throw refusal;
     return entry;
   }
@@ -74,8 +77,7 @@ extension VaultConversion on VaultService {
   /// What the item [ref] can become, the types recognised in its content first; none for an item that can't change its type.
   Future<List<Map<String, Object?>>> convertTargetViews(Object? ref) async {
     requireSession();
-    final (:kind, :id) = parseRef(ref);
-    final entry = findEntry(live, kind, id);
+    final entry = _named(live, parseRef(ref));
     if (entry == null || _convertRefusal(entry) != null) return const [];
     return [for (final target in await convertTargets(entry)) {'kind': target.kind.name, 'suggested': target.suggested}];
   }
@@ -157,7 +159,7 @@ extension VaultConversion on VaultService {
         'issuer': code.issuer,
         'account': code.label,
         // The same account is saved already
-        if (_heldCode(code) case final held?) 'existing': {'issuer': held.issuer, 'account': held.label},
+        if (_heldCode(code) case final held?) 'existing': _codeView(held, live.accounts.indexOf(held)),
       },
       final BackupService service => {
         'name': service.serviceName,
@@ -320,6 +322,9 @@ extension VaultConversion on VaultService {
       return value.isEmpty ? null : value;
     }
 
+    // A note can hold the free text of the item this one takes the place of, which is longer than a detail: it is never cut
+    String? noteText(String? held) => text('note', max: held != null && held.length > noteTextLimit ? held.length : noteTextLimit);
+
     switch (draft) {
       case final Login login:
         final name = text('name');
@@ -351,7 +356,7 @@ extension VaultConversion on VaultService {
         }
         return note.copyWith(title: title, text: body, pinned: pinned(keep), fields: fields);
       case final PaymentCard card:
-        final values = VaultItems(this)._readCard(input);
+        final values = VaultItems(this)._readCard({...input, 'note': null});
         return card.copyWith(
           name: values.name,
           cardholder: values.holder ?? unset,
@@ -363,7 +368,7 @@ extension VaultConversion on VaultService {
           pin: values.pin.isEmpty ? unset : values.pin,
           validFromMonth: values.fromMonth ?? unset,
           validFromYear: values.fromYear ?? unset,
-          note: values.note ?? unset,
+          note: noteText(card.note) ?? unset,
           pinned: pinned(keep),
           fields: fields,
         );
@@ -384,7 +389,7 @@ extension VaultConversion on VaultService {
           birthDate: VaultItems(this)._date(input['birthDate'], 'the birth date') ?? unset,
           address: VaultItems(this)._addressOf(input['address'], identity.address) ?? unset,
           documents: documents == null || documents.isEmpty ? unset : documents,
-          note: text('note') ?? unset,
+          note: noteText(identity.note) ?? unset,
           pinned: pinned(keep),
           fields: fields,
         );
