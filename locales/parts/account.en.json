@@ -623,6 +623,7 @@
   "account_secretKey_show": "Show Emergency Sheet",
   "account_secretKey_add": "Add a Secret Key",
   "account_secretKey_stronger": "Add a stronger Secret Key. Someone who copied data from your server couldn’t guess your password without it.",
+  "account_secretKey_strongerApp": "Add a stronger Secret Key in the Klavidor app. Someone who copied data from your server couldn’t guess your password without it.",
   "account_secretKey_olderWarn": "Devices with an older version of Klavidor can't sign in once the account has a Secret Key. Update them first.",
   "account_secretKey_make": "Make the Emergency Sheet",
   "account_secretKey_browserPassword": "This browser's password",
