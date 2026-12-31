@@ -3,6 +3,7 @@
 // known fields, and read back what a well-formed sender wrote.
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
+import { convertTargetKinds } from './convert-api'
 import { fillRefused, parseContentMessage, parseContextTarget, parsePageMessage } from './messages'
 
 const numRuns = 200
@@ -169,6 +170,8 @@ const itemKinds = [
   'key-otp',
 ] as const
 const itemRef = rec({ kind: fc.constantFrom(...itemKinds), id: short(1) })
+const convertKind = fc.constantFrom(...convertTargetKinds)
+const convertLabels = fc.dictionary(fc.constantFrom('username', 'password', 'number'), short())
 const fieldRow = rec(
   { name: short(), kind: fc.constantFrom('text', 'hidden', 'boolean') },
   {
@@ -511,6 +514,35 @@ const pageArgs: Record<string, Spec> = {
   deleteFromTrash: rec({ ids }),
   emptyTrash: rec({}),
   // Added by trash (end)
+  // A change of type (convert-messages.ts)
+  convertTargets: rec({ ref: itemRef }),
+  convertDraft: rec(
+    { ref: itemRef, to: convertKind, labels: convertLabels },
+    { passphrase: free, password: free },
+  ),
+  convertSave: rec(
+    { ref: itemRef, to: convertKind, labels: convertLabels },
+    {
+      passphrase: free,
+      password: free,
+      old: fc.constantFrom('delete', 'keep'),
+      login: loginInput,
+      note: rec(
+        { title: free, text: free },
+        { pinned: fc.boolean(), reprompt: fc.boolean(), fields: itemExtras.fields },
+      ),
+      code: rec({ name: short(1) }, { fields: itemExtras.fields }),
+      backupCodes: rec({ name: short(), text: free }, { note: free }),
+      card: cardInput,
+      identity: identityInput,
+      contact: rec(
+        { name: free },
+        { company: free, email: free, phone: free, address: free, note: free },
+      ),
+      key: rec({ name: free }, { asSsh: fc.boolean() }),
+    },
+  ),
+  convertUndo: rec({ undo: short(1) }),
 }
 
 const contextTarget = fc.oneof(
