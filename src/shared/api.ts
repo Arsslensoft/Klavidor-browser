@@ -783,6 +783,8 @@ export type SyncProblem =
   | 'kemlockOlder'
   | 'sessionEnded'
   | 'sessionReused'
+  | 'deviceKeyRefused'
+  | 'deviceKeyBusy'
   | 'spaceCantBeChecked'
   | 'spaceKeysPending'
   | (string & {})

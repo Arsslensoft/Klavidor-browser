@@ -27,7 +27,14 @@ const password = 'correct horse battery staple';
 
 /// Device keys that keep a second key beside each, as the browser's records do.
 class _SecondKeys extends FakeDeviceKeys implements SecondDeviceKeys {
-  final seconds = <String, KmSoftwarePqDeviceKey>{};
+  final seconds = <String, Uint8List>{};
+
+  /// A key of its own each time, as the browser's store opens one: core wipes it after a request.
+  KmPqDeviceKey? held(String tag) {
+    final seed = seconds[tag];
+    return seed == null ? null : KmSoftwarePqDeviceKey(Uint8List.fromList(seed), protection: 'browser');
+  }
+
   var made = 0;
 
   @override
@@ -47,13 +54,16 @@ class _Store implements KmSecondKeyStore {
   final String tag;
 
   @override
-  Future<KmPqDeviceKey?> read() async => keys.seconds[tag];
+  Future<KmPqDeviceKey?> read() async => keys.held(tag);
 
   @override
-  Future<KmPqDeviceKey?> readOrMake() async => keys.seconds[tag] ??= () {
-    keys.made++;
-    return KmSoftwarePqDeviceKey(KmSoftwarePqDeviceKey.newSeed(), protection: 'browser');
-  }();
+  Future<KmPqDeviceKey?> readOrMake() async {
+    keys.seconds[tag] ??= () {
+      keys.made++;
+      return KmSoftwarePqDeviceKey.newSeed();
+    }();
+    return keys.held(tag);
+  }
 }
 
 void main() {
@@ -129,12 +139,31 @@ void main() {
     final body = jsonDecode(renewals.single.body) as Map<String, Object?>;
     final proof = body['deviceProof']! as Map<String, Object?>;
     final publicKey = b64urlDecode(proof['publicKey']! as String);
-    expect(publicKey, await keys.seconds[tag]!.publicKey());
+    expect(publicKey, await keys.held(tag)!.publicKey());
     final message = kmDeviceProofMessage(KmDeviceProofPurpose.refresh, renewals.single.headers['DPoP']!, refresh);
     expect(mlDsa.verify(MlDsaLevel.l87, publicKey, message, b64urlDecode(proof['signature']! as String)), isTrue);
     final saved = KmSession.fromJson((await values.load(keyKemlockSession))! as Map<String, Object?>);
     expect(saved.extra[kmSecondKeyMember], kmSecondKeyHash(publicKey));
 
+    // A server that refuses the signature: a sign-in is offered, and the session stays
+    await values.save(keyKemlockSession, session({kmSecondKeyMember: kmSecondKeyHash(publicKey)}).toJson());
+    server.respond = (request) async {
+      if (!request.url.path.endsWith('/auth/token')) return server.handle(request);
+      return http.Response(
+        jsonEncode({'type': 'urn:kemlock:problem:device-proof-invalid'}),
+        401,
+        headers: {'content-type': 'application/json'},
+      );
+    };
+    final refused = (await core.call('syncNow'))! as Map<String, Object?>;
+    expect(refused['problem'], 'deviceKeyRefused');
+    expect(await values.load(keyKemlockSession), isNotNull);
+
+    server.respond = (request) async {
+      if (!request.url.path.endsWith('/auth/token')) return server.handle(request);
+      renewals.add(request);
+      return server.handle(request);
+    };
     keys.seconds.clear();
     await values.save(keyKemlockSession, session({kmSecondKeyMember: kmSecondKeyHash(publicKey)}).toJson());
     await core.call('syncNow');
