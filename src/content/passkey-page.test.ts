@@ -234,6 +234,21 @@ describe('wrapping the credentials container', () => {
 })
 
 describe('creating a credential', () => {
+  it('tells the page the algorithm of an ML-DSA answer', async () => {
+    const { json } = await madeCredential()
+    const answer = { ...json, response: { ...json.response, publicKeyAlgorithm: -50 } }
+    const { win, container } = makeWindow(reply({ outcome: 'credential', credential: answer }))
+    installPasskeyPage(win)
+    const promise = (container as unknown as CredentialsContainer).create({
+      publicKey: publicKey(),
+    })
+    await settle()
+    const credential = (await promise) as PublicKeyCredential & {
+      response: AuthenticatorAttestationResponse
+    }
+    expect(credential.response.getPublicKeyAlgorithm()).toBe(-50)
+  })
+
   it('gives the page a credential built from the answer, and the bridge the request as data', async () => {
     const { json } = await madeCredential()
     const { win, seen, container } = makeWindow(reply({ outcome: 'credential', credential: json }))

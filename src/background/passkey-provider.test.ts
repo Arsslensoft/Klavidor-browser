@@ -165,6 +165,10 @@ describe('a creation', () => {
         { options: creation({ pubKeyCredParams: [{ type: 'public-key', alg: -257 }] }) },
       ],
       [
+        'ML-DSA alone, which is not made yet',
+        { options: creation({ pubKeyCredParams: [{ type: 'public-key', alg: -50 }] }) },
+      ],
+      [
         'a security key only',
         {
           options: creation({
@@ -800,6 +804,37 @@ describe('a sign-in with passkeys of a space', () => {
     })
     expect(view!.space!.keyHidden).toBe(false)
     expect(JSON.stringify(view)).not.toContain('privateKey')
+  })
+})
+
+describe('a passkey of a kind this version doesn’t know', () => {
+  /** A passkey whose algorithm a later version made, as a sync would bring it. */
+  const newer = async () => {
+    const made = await h.core.createPasskey(creation(), origin)
+    h.core.disk.passkeys!.find((passkey) => passkey.id === made.passkeyId)!.algorithm = -999
+    return made
+  }
+
+  it('is listed as needing an update, and not offered to sign in', async () => {
+    const made = await newer()
+    const [view] = await h.ok<PasskeyView[]>({ kind: 'passkeys' }, popup)
+    expect(view).toMatchObject({ id: made.passkeyId, needsUpdate: true })
+    const id = rid()
+    await begin({ id, type: 'get', options: assertion() })
+    expect((await card())!.choices).toEqual([])
+    expect(await answer('use', made.passkeyId)).toEqual({ ok: false, error: 'refused' })
+  })
+
+  it('still stops a second registration for the account', async () => {
+    const made = await newer()
+    const id = rid()
+    await begin({
+      id,
+      options: creation({ excludeCredentials: [{ type: 'public-key', id: made.response.id }] }),
+    })
+    expect((await card())!.alreadyHeld).toBe(true)
+    await answered('dismiss')
+    expect(endOf(id)!.message.result).toEqual({ outcome: 'error', name: 'InvalidStateError' })
   })
 })
 

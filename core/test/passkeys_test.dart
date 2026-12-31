@@ -5,7 +5,9 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:kemlock_core/crypto/bytes.dart';
+import 'package:kemlock_core/crypto/ml_dsa.dart';
 import 'package:kemlock_core/crypto/p256.dart';
+import 'package:kemlock_core/features/passkeys/passkey_algorithm.dart';
 import 'package:kemlock_core/features/passkeys/passkey_bytes.dart';
 import 'package:kemlock_core/models/passkey.dart';
 import 'package:kemlock_extension_core/src/core_service.dart';
@@ -283,6 +285,75 @@ void main() {
               as Map<String, Object?>;
       final clientData = utf8.decode(unb64url((response['response']! as Map<String, Object?>)['clientDataJSON']! as String));
       expect(clientData, contains('"crossOrigin":true,"topOrigin":"https://embedder.test"'));
+    });
+  });
+
+  group('passkeys of another kind', () {
+    /// Gives the vault's only passkey the algorithm and key another client would have synced.
+    Future<void> remake(int algorithm, {String? privateKey}) => core.vault.updatePasskeys(
+      (held) => [
+        for (final passkey in held)
+          Passkey.fromJson({...passkey.toJson(), 'algorithm': algorithm, 'privateKey': privateKey ?? passkey.privateKey}),
+      ],
+    );
+
+    test('signs in with an ML-DSA-87 passkey', () async {
+      final made = await make(core);
+      final key = newPasskeyKey(PasskeyAlgorithm.mlDsa87);
+      final spki = key.spki();
+      await remake(PasskeyAlgorithm.mlDsa87.cose, privateKey: b64(key.toPkcs8()));
+      expect(await list(core, 'findPasskeys', ['orbit.test', <String>[]]), hasLength(1));
+      final response = (await core.call('signPasskey', [made['passkeyId'], challenge, 'https://orbit.test']))! as Map<String, Object?>;
+      final inner = response['response']! as Map<String, Object?>;
+      final signed = Uint8List.fromList([
+        ...unb64url(inner['authenticatorData']! as String),
+        ...sha256.convert(unb64url(inner['clientDataJSON']! as String)).bytes,
+      ]);
+      expect(MlDsa87.verify(spki.sublist(spki.length - 2592), signed, unb64url(inner['signature']! as String)), isTrue);
+    });
+
+    test('one of an unknown algorithm is listed as needing an update, never offered, and still held', () async {
+      final made = await make(core);
+      final id = (made['response']! as Map<String, Object?>)['id']! as String;
+      await remake(-999);
+      final view = (await list(core, 'passkeys')).single;
+      expect(view['needsUpdate'], isTrue);
+      expect(await list(core, 'findPasskeys', ['orbit.test', <String>[]]), isEmpty);
+      expect(
+        await core.call('holdsPasskey', [
+          'orbit.test',
+          [id],
+        ]),
+        isTrue,
+      );
+      expect(await core.call('holdsPasskey', ['orbit.test', <String>[]]), isFalse);
+      expect(
+        await core.call('holdsPasskey', [
+          'other.test',
+          [id],
+        ]),
+        isFalse,
+      );
+      await expectLater(
+        core.call('signPasskey', [made['passkeyId'], challenge, 'https://orbit.test']),
+        failure(PasskeyFailures.notSupported),
+      );
+      await expectLater(
+        make(
+          core,
+          body: options(
+            exclude: [
+              {'type': 'public-key', 'id': id},
+            ],
+          ),
+        ),
+        failure(PasskeyFailures.invalidState),
+      );
+    });
+
+    test('a passkey this version can use has no update to ask for', () async {
+      await make(core);
+      expect((await list(core, 'passkeys')).single.containsKey('needsUpdate'), isFalse);
     });
   });
 

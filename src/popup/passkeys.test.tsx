@@ -166,6 +166,19 @@ describe('a passkey’s page', () => {
     expect(text(root)).not.toContain(message('en', 'passkeys_changed'))
   })
 
+  it('says to update Klavidor for a passkey this version can’t use, and only for that one', async () => {
+    setUp({}, { passkeys: (() => [passkey({ needsUpdate: true })]) as never })
+    const root = await openPopup()
+    await click(button(root, 'Passkeys 1'))
+    await click(button(root, message('en', 'passkeys_openOf', ['Orbit Cloud'])))
+    expect(text(root)).toContain(message('en', 'passkeys_needsUpdate'))
+  })
+
+  it('says nothing of an update for a passkey it can use', async () => {
+    const root = await open()
+    expect(text(root)).not.toContain(message('en', 'passkeys_needsUpdate'))
+  })
+
   it('says when it was changed, if it was', async () => {
     held = []
     setUp()
