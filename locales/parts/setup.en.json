@@ -1,9 +1,10 @@
 {
-  "setup_identity_changed": "The server at {address} shows another identity than the one this browser saw before. That happens when a server is set up again, and also when something is pretending to be it. Nothing was sent.",
+  "setup_identity_changed": "The server at {address} shows another identity than the one this browser saw before. That happens when a server is set up again, and also when something is pretending to be it. Klavidor didn’t sign you in.",
   "setup_identity_sure": "Accept only if you know the server was set up again. If you are not sure, ask whoever runs it first.",
   "setup_identity_accept": "Accept the new identity…",
   "setup_identity_accept_yes": "Yes, the server was set up again",
   "setup_identity_accepted": "The new identity will be accepted. Sign in again.",
+  "setup_identity_accepted_register": "The new identity will be accepted. Try again.",
   "setup_restored_hint": "If your server was just restored from a backup, choose Server was restored.",
   "setup_restored_action": "Server was restored",
   "setup_restored_warning": "Only continue if you, or the person who runs this server, restored it. If someone is pretending to be your server, continuing makes your password easier to attack.",

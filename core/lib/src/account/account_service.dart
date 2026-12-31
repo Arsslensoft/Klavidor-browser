@@ -517,6 +517,8 @@ class AccountService {
         rethrow;
       }
       await _sync.secretKeys().keep(c.server, c.account.accountId, email, key, keyVersion: c.account.keyVersion);
+      // The account has this key now: a restored server's sign-in no longer tries without one
+      await _sync.kemlockPins().clearRestored(c.server, email);
       // Proved now: a key kept aside for this address is done with
       await _sync.secretKeys().dropPending(c.server, email);
       // Copies of the vault key made before don't need this key: replacing the vault key is offered

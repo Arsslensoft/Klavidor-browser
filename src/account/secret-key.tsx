@@ -111,7 +111,14 @@ export function SecretKeyCard(props: { profile: ProfileView; reload: () => Promi
       </Group>
       {profile.hasPassword && profile.secretKeyVersion < 2 ? (
         <Group pad class="no-print">
-          <Notice kind="info">{t('account_secretKey_stronger')}</Notice>
+          {/* A 128-bit key is replaced in the app: this page can't */}
+          <Notice kind="info">
+            {t(
+              profile.secretKeyVersion === 1
+                ? 'account_secretKey_strongerApp'
+                : 'account_secretKey_stronger',
+            )}
+          </Notice>
         </Group>
       ) : null}
       {profile.secretKeyDiffers === true ? (

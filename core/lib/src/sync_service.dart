@@ -271,6 +271,9 @@ class _PendingKemlock extends _Pending {
   /// The server was restored from a backup, by the person's word ([SyncService.forgetServerProof]).
   var restored = false;
 
+  /// A sign-in or a key added here has shown that the account has a Secret Key: it is never tried without one.
+  var keyPinned = false;
+
   /// The person typed a Secret Key when a passkey sign-in asked for one.
   var typedAnswer = false;
 
@@ -983,6 +986,7 @@ class SyncService implements SpacesHost {
         ? await keys.pendingKeys(server, account)
         : const <KmSecretKeyV2>[];
     final aside = asides.firstOrNull;
+    final minSecretKey = account.isEmpty ? 0 : await keys.minSecretKeyVersion(server, account);
     final signIn = KmSignIn(
       api: KmApi(client, proofs: proofs, clock: _clock, clientFeatures: extensionClientFeatures),
       server: server,
@@ -1002,7 +1006,7 @@ class SyncService implements SpacesHost {
           : held != null
           ? await keys.secretKeyKeyVersion(server, userId!)
           : null,
-      minSecretKeyVersion: account.isEmpty ? 0 : await keys.minSecretKeyVersion(server, account),
+      minSecretKeyVersion: minSecretKey,
       rememberSecretKeyVersion: account.isEmpty ? null : (version) => keys.pinSecretKeyVersion(server, account, version),
       // Those waiting on a change of address too
       minAuthProtocolVersion: await keys.minAuthProtocolVersion(server, account),
@@ -1015,6 +1019,7 @@ class SyncService implements SpacesHost {
     );
     final pending = _PendingKemlock(signIn: signIn, client: client, server: server, email: account, tag: tag)
       ..restored = account.isNotEmpty && await pins.restored(server, account)
+      ..keyPinned = minSecretKey > 0
       ..holdsKey = held != null
       ..triesUnfinished = rotating != null
       ..unfinishedVersion = rotatingVersion
@@ -1209,16 +1214,23 @@ class SyncService implements SpacesHost {
     final KmSignInStep step;
     try {
       step = await pending.signIn.password(pending.email, password, secretKeyV2: typed ?? asides.firstOrNull);
-    } catch (error) {
+    } catch (error, trace) {
       // The server may or may not have taken the replacement: once more with the other key
       if (typed == null && !last && refused(error) && (pending.triesUnfinished || pending.skipsUnfinished)) {
         final other = await _startKemlock(pending.server.toString(), pending.email, unfinished: pending.skipsUnfinished);
         return _byPassword(other, password, null, last: true);
       }
       // A restored server may have the account as it was before it had the key held here
-      if (typed == null && refused(error) && pending.restored && pending.holdsKey) {
+      if (typed == null && refused(error) && pending.restored && pending.holdsKey && !pending.keyPinned) {
         final again = await _startKemlock(pending.server.toString(), pending.email, unfinished: false);
-        final alone = await again.signIn.password(again.email, password, withoutSecretKey: true);
+        final KmSignInStep alone;
+        try {
+          alone = await again.signIn.password(again.email, password, withoutSecretKey: true);
+        } catch (without) {
+          if (!refused(without)) rethrow;
+          // What the held key was refused with says more: a mistyped password is not a missing key
+          Error.throwWithStackTrace(error, trace);
+        }
         again.passwordAlone = true;
         return _afterKemlock(again, alone);
       }

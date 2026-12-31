@@ -897,10 +897,15 @@ void main() {
         'secretKeyVersion': 0,
         'kdf': {'memoryKib': 65536, 'iterations': 3, 'parallelism': 4, 'salt': b64urlEncode(Uint8List(Argon2idSettings.saltLength))},
       });
+      final data = await signedPrelogin();
+      server.routes['GET /kem/v1/config'] = (_) => _json(data.config);
       final c = await _context(server.client);
 
-      await expectLater(freshProof(c, password: 'my password', argon2: spyArgon2), throwsA(anything));
-      await expectLater(deleteAccount(c, typed: 'me@example.com', password: 'my password', argon2: spyArgon2), throwsA(anything));
+      await expectLater(freshProof(c, password: 'my password', argon2: spyArgon2), _failure(CoreFailure.failed));
+      await expectLater(
+        deleteAccount(c, typed: 'me@example.com', password: 'my password', argon2: spyArgon2),
+        _failure(CoreFailure.failed),
+      );
       expect(kdfRan, isFalse);
       expect(server.bodies.containsKey('POST /kem/v1/auth/opaque/start'), isFalse);
 
