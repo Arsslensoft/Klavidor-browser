@@ -1,0 +1,14 @@
+{
+  "convert_action": "Changer le type",
+  "convert_codesUnsure": "Aucune ligne n’est à coup sûr un code : vérifiez-les toutes.",
+  "convert_deleteAsk": "Supprimer définitivement l’original ?",
+  "convert_deleteIt": "Le supprimer",
+  "convert_done": "Type changé",
+  "convert_filesStay": "Cette note a des fichiers joints, que seule une note peut contenir : la note est donc conservée.",
+  "convert_historyStays": "Les versions précédentes restent avec l’original.",
+  "convert_keepBoth": "Garder les deux",
+  "convert_notice": "Vérifiez ce qui a été rempli. L’enregistrement met l’original à la corbeille.",
+  "convert_noticeNoTrash": "Vérifiez ce qui a été rempli. À l’enregistrement, vous choisissez de supprimer ou non l’original.",
+  "convert_suggested": "Suggéré",
+  "convert_to": "Changer en"
+}
