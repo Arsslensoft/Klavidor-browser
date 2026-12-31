@@ -1641,7 +1641,7 @@ export class FakeCore implements CoreApi {
   // The fake's signatures: both say so, or the manifest doesn't pass
   async verifyWebManifest(input: WebManifestSignature): Promise<boolean> {
     this.log('verifyWebManifest')
-    return input.ed25519 === 'signed' && input.mldsa65 === 'signed'
+    return input.ed25519 === 'signed' && input.mldsa87 === 'signed'
   }
 
   async checkServer(server: string): Promise<ServerCheck> {

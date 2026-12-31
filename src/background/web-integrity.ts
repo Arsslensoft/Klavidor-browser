@@ -375,7 +375,7 @@ export class WebIntegrity {
       signed === null ||
       typeof signed.keyId !== 'string' ||
       typeof signed.ed25519 !== 'string' ||
-      typeof signed.mldsa65 !== 'string'
+      typeof signed.mldsa87 !== 'string'
     )
       return { result: 'badSignature' }
     const key = keys.find((one) => one.keyId === signed.keyId)
@@ -383,9 +383,9 @@ export class WebIntegrity {
     const valid = await this.host.verify({
       manifest: base64(manifest.bytes),
       ed25519: signed.ed25519,
-      mldsa65: signed.mldsa65,
+      mldsa87: signed.mldsa87,
       publicEd25519: key.ed25519,
-      publicMldsa65: key.mldsa65,
+      publicMldsa87: key.mldsa87,
     })
     if (!valid) return { result: 'badSignature' }
     // Parsed only once the signatures held: these are the bytes that were signed

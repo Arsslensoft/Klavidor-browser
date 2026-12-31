@@ -12,15 +12,15 @@ void main() {
   final message = Uint8List.fromList([...utf8.encode(webManifestLabel), ...manifest]);
 
   test('takes only a manifest both keys signed', () async {
-    final mlDsa = MlDsa65.keygen();
+    final mlDsa = MlDsa87.keygen();
     final pair = await c.Ed25519().newKeyPair();
     final edKey = (await pair.extractPublicKey()).bytes;
     final args = {
       'manifest': base64.encode(manifest),
       'ed25519': base64.encode((await c.Ed25519().sign(message, keyPair: pair)).bytes),
-      'mldsa65': base64.encode(MlDsa65.sign(mlDsa.secretKey, message)),
+      'mldsa87': base64.encode(MlDsa87.sign(mlDsa.secretKey, message)),
       'publicEd25519': base64.encode(edKey),
-      'publicMldsa65': base64.encode(mlDsa.publicKey),
+      'publicMldsa87': base64.encode(mlDsa.publicKey),
     };
     expect(await verifyWebManifestArgs(args), isTrue);
     expect(
@@ -31,8 +31,8 @@ void main() {
       isFalse,
     );
     // One good signature is not enough, whichever it is
-    final other = MlDsa65.keygen();
-    expect(await verifyWebManifestArgs({...args, 'publicMldsa65': base64.encode(other.publicKey)}), isFalse);
+    final other = MlDsa87.keygen();
+    expect(await verifyWebManifestArgs({...args, 'publicMldsa87': base64.encode(other.publicKey)}), isFalse);
     final stranger = await c.Ed25519().newKeyPair();
     expect(await verifyWebManifestArgs({...args, 'publicEd25519': base64.encode((await stranger.extractPublicKey()).bytes)}), isFalse);
     expect(await verifyWebManifestArgs({...args, 'ed25519': 'not base64'}), isFalse);

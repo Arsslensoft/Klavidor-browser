@@ -8,8 +8,8 @@ export interface WebManifestKey {
   keyId: string
   /** Standard base64 of the 32 bytes. */
   ed25519: string
-  /** Standard base64 of the 1952 bytes. */
-  mldsa65: string
+  /** Standard base64 of the 2592 bytes. */
+  mldsa87: string
 }
 
 export const WEB_MANIFEST_KEYS: readonly WebManifestKey[] = []
