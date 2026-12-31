@@ -622,6 +622,7 @@
   "account_signed_done": "Seules les modifications signées sont désormais acceptées.",
   "account_secretKey_show": "Afficher la fiche de secours",
   "account_secretKey_add": "Ajouter une clé secrète",
+  "account_secretKey_stronger": "Ajoutez une clé secrète plus forte. Sans elle, une personne ayant copié les données de votre serveur ne pourrait pas deviner votre mot de passe.",
   "account_secretKey_olderWarn": "Les appareils avec une ancienne version de Klavidor ne pourront plus se connecter une fois la clé secrète ajoutée. Mettez-les d'abord à jour.",
   "account_secretKey_make": "Créer la fiche de secours",
   "account_secretKey_browserPassword": "Mot de passe de ce navigateur",

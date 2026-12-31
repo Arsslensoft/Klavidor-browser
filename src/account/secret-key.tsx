@@ -109,6 +109,11 @@ export function SecretKeyCard(props: { profile: ProfileView; reload: () => Promi
           )}
         </div>
       </Group>
+      {profile.hasPassword && profile.secretKeyVersion < 2 ? (
+        <Group pad class="no-print">
+          <Notice kind="info">{t('account_secretKey_stronger')}</Notice>
+        </Group>
+      ) : null}
       {profile.secretKeyDiffers === true ? (
         <Group pad>
           <Notice kind="warn">{t('account_secretKey_differs')}</Notice>
