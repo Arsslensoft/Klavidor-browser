@@ -75,9 +75,9 @@ export function EditLogin(props: {
   }))
   const [kept] = useState(
     () =>
-      (convert === undefined
-        ? (props.restore ?? {})
-        : { fields: convert.draft.fields }) as Partial<typeof start> & {
+      (convert === undefined ? (props.restore ?? {}) : { fields: convert.draft.fields }) as Partial<
+        typeof start
+      > & {
         sitesBase?: SiteRow[]
       } & ExtrasDraft,
   )

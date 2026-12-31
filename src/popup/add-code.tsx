@@ -198,9 +198,7 @@ export function AddCode(props: {
         ) : (
           <>
             {convert !== undefined && <ConvertNotices convert={convert} />}
-            <Section
-              {...(convert === undefined ? { title: t('popup_fromPage') } : {})}
-            >
+            <Section {...(convert === undefined ? { title: t('popup_fromPage') } : {})}>
               <Group pad>
                 {state === 'idle' && <p class="muted">{t('popup_fromPageBody')}</p>}
                 {state === 'scanning' && (
@@ -217,17 +215,17 @@ export function AddCode(props: {
                 )}
                 {convert === undefined &&
                   (state === 'idle' || state === 'none' || state === 'already') && (
-                  <div class="actions start">
-                    <Button
-                      icon="scan"
-                      busy={scanning}
-                      disabled={tabId === undefined}
-                      onClick={() => tabId !== undefined && void scan(tabId)}
-                    >
-                      {t('popup_scanPage')}
-                    </Button>
-                  </div>
-                )}
+                    <div class="actions start">
+                      <Button
+                        icon="scan"
+                        busy={scanning}
+                        disabled={tabId === undefined}
+                        onClick={() => tabId !== undefined && void scan(tabId)}
+                      >
+                        {t('popup_scanPage')}
+                      </Button>
+                    </div>
+                  )}
                 {state === 'found' && preview !== undefined && (
                   <>
                     <div class="row found-head">

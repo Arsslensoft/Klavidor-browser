@@ -18,15 +18,7 @@ import type { CryptoWarning } from './keys-api'
 
 /** The types an item can become, by the core's names. A safe code is only ever a source. */
 export type ConvertKind =
-  | 'login'
-  | 'note'
-  | 'code'
-  | 'backupCodes'
-  | 'card'
-  | 'identity'
-  | 'contact'
-  | 'key'
-  | 'safeCode'
+  'login' | 'note' | 'code' | 'backupCodes' | 'card' | 'identity' | 'contact' | 'key' | 'safeCode'
 
 export const convertTargetKinds: readonly ConvertKind[] = [
   'login',

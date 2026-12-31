@@ -57,7 +57,7 @@ export function ConvertPage(props: {
   // The question about an original with no Trash, while it is asked: what answers it
   const [question, setQuestion] = useState<(choice: OldChoice | undefined) => void>()
   // What opened the draft, which the save says again: the vault password of an item that asks for it, and a key's passphrase
-  const password = useRef<string | undefined>()
+  const password = useRef<string | undefined>(undefined)
   const typedPassphrase = useRef('')
   const open = useRef(true)
 
@@ -159,7 +159,11 @@ export function ConvertPage(props: {
       case 'key':
         return (
           <div class="screen">
-            <PageHeader title={t('keys_addKey')} onBack={props.onBack} backLabel={t('popup_back')} />
+            <PageHeader
+              title={t('keys_addKey')}
+              onBack={props.onBack}
+              backLabel={t('popup_back')}
+            />
             <div class="body">
               <Import convert={form} />
             </div>
@@ -173,11 +177,7 @@ export function ConvertPage(props: {
   if (form === undefined) {
     return (
       <div class="screen">
-        <PageHeader
-          title={convertKindName(to)}
-          onBack={props.onBack}
-          backLabel={t('popup_back')}
-        />
+        <PageHeader title={convertKindName(to)} onBack={props.onBack} backLabel={t('popup_back')} />
         <form
           class="body stack-12"
           onSubmit={(event) => {

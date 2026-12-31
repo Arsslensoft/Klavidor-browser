@@ -79,7 +79,9 @@ extension VaultConversion on VaultService {
     requireSession();
     final entry = _named(live, parseRef(ref));
     if (entry == null || _convertRefusal(entry) != null) return const [];
-    return [for (final target in await convertTargets(entry)) {'kind': target.kind.name, 'suggested': target.suggested}];
+    return [
+      for (final target in await convertTargets(entry)) {'kind': target.kind.name, 'suggested': target.suggested},
+    ];
   }
 
   /// [source] as the core makes it a [to], with the id [id]. The labels are the page's, by the core's keys.
@@ -126,8 +128,7 @@ extension VaultConversion on VaultService {
             {'name': field.name, 'kind': fieldKindName(field.kind), 'value': field.value, 'adminField': ?field.adminField},
       ],
       'pinned': _pinnedOf(entry),
-      'reprompt':
-          itemHasReprompt(itemKindOf(source), source.id) && VaultService._repromptKinds.contains(itemKindOf(entry)),
+      'reprompt': itemHasReprompt(itemKindOf(source), source.id) && VaultService._repromptKinds.contains(itemKindOf(entry)),
       to.name: _draftOf(entry),
     };
   }

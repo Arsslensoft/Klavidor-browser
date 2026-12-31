@@ -47,7 +47,10 @@ describe('a change of type', () => {
       { kind: 'convertSave', ref, to: 'backupCodes', labels, backupCodes } as const,
       { kind: 'convertUndo', undo: 'x' } as const,
     ]) {
-      expect(await h.send(message, unlockTab), message.kind).toEqual({ ok: false, error: 'refused' })
+      expect(await h.send(message, unlockTab), message.kind).toEqual({
+        ok: false,
+        error: 'refused',
+      })
     }
     expect(h.core.calls).not.toContain('convertDraft')
     expect(h.core.calls).not.toContain('convertSave')

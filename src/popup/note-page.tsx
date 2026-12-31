@@ -530,9 +530,7 @@ export function EditNote(props: {
             onInput={setText}
           />
           <p class={over > 0 ? 'char-count over' : 'char-count'} aria-live="polite">
-            {over > 0
-              ? tCount('items_noteTooLong', over)
-              : `${shownText.length} / ${limit}`}
+            {over > 0 ? tCount('items_noteTooLong', over) : `${shownText.length} / ${limit}`}
           </p>
           <Group>
             <Switch checked={shownPin} label={t('items_pin')} onChange={setPinned} />
