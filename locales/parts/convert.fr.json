@@ -17,6 +17,7 @@
   "convert_keepBoth": "Garder les deux",
   "convert_notice": "Vérifiez ce qui a été rempli. L’enregistrement met l’original à la corbeille.",
   "convert_noticeNoTrash": "Vérifiez ce qui a été rempli. À l’enregistrement, vous choisissez de supprimer ou non l’original.",
+  "convert_originalKept": "Type changé, mais l’original n’a pas pu être supprimé : les deux sont conservés.",
   "convert_suggested": "Suggéré",
   "convert_to": "Changer en"
 }

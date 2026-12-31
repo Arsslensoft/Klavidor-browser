@@ -82,7 +82,7 @@ function Unlocked(props: {
       const kept = previous.slice(0, -2)
       return [...(kept.length > 0 ? kept : [{ name: 'home' } as const]), routeOfItem(done.ref)]
     })
-    say(t('convert_done'), undefined, {
+    say(t(done.originalKept === true ? 'convert_originalKept' : 'convert_done'), undefined, {
       label: t('tools_undo'),
       run: () => void undoConvert(from, done),
     })

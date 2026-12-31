@@ -19,9 +19,9 @@ class _Conversion {
 
 bool _sameEntry(VaultEntry<Object?> a, VaultEntry<Object?> b) => canonical(a.toJson()) == canonical(b.toJson());
 
-/// [lists] with [entry] added to the list of its kind.
-Lists _listsAdding(Lists lists, VaultEntry<Object?> entry) {
-  List<T> add<T extends VaultEntry<T>>(List<T> list, T item) => [...list, item];
+/// [lists] with [entry] added to the list of its kind, at the place [at] or at the end.
+Lists _listsAdding(Lists lists, VaultEntry<Object?> entry, {int? at}) {
+  List<T> add<T extends VaultEntry<T>>(List<T> list, T item) => [...list]..insert(at == null || at > list.length ? list.length : at, item);
   return Lists(
     accounts: entry is OtpAccount ? add(lists.accounts, entry) : lists.accounts,
     backupServices: entry is BackupService ? add(lists.backupServices, entry) : lists.backupServices,
@@ -35,6 +35,29 @@ Lists _listsAdding(Lists lists, VaultEntry<Object?> entry) {
     identities: entry is Identity ? add(lists.identities, entry) : lists.identities,
     files: lists.files,
     safeCodes: entry is SafeCode ? add(lists.safeCodes, entry) : lists.safeCodes,
+    settings: lists.settings,
+  );
+}
+
+/// [lists] without [gone], its links and everyone else's left as they are.
+Lists _listsWithout(Lists lists, VaultEntry<Object?> gone) {
+  List<T> drop<T extends VaultEntry<T>>(List<T> list) => [
+    for (final item in list)
+      if (gone is! T || item.id != gone.id) item,
+  ];
+  return Lists(
+    accounts: drop(lists.accounts),
+    backupServices: drop(lists.backupServices),
+    keys: drop(lists.keys),
+    notes: drop(lists.notes),
+    passkeys: lists.passkeys,
+    keyAccounts: lists.keyAccounts,
+    contacts: drop(lists.contacts),
+    logins: drop(lists.logins),
+    cards: drop(lists.cards),
+    identities: drop(lists.identities),
+    files: lists.files,
+    safeCodes: drop(lists.safeCodes),
     settings: lists.settings,
   );
 }
@@ -235,10 +258,30 @@ extension VaultConversion on VaultService {
     };
   }
 
+  /// Takes [source] out for good, once what takes its place is written. False when it couldn't be, or was changed in between: it
+  /// then stays as it is.
+  Future<bool> _removeOriginal(String kind, VaultEntry<Object?> source) async {
+    var removed = true;
+    try {
+      await saveChanged((held) {
+        final now = findEntry(held, kind, source.id);
+        if (now == null) return held;
+        removed = _sameEntry(now, source);
+        return removed ? _listsWithout(held, now) : held;
+      });
+    } catch (_) {
+      return false;
+    }
+    return removed;
+  }
+
   /// Saves the item `ref` as a `to`, with what the form holds (`input`) over the draft: the new item is added, the links move to it,
   /// and the old one goes to the Trash, or is kept (a note with files), or, where there is no Trash, is deleted or kept as `old`
-  /// says. One write, so it is all made or none of it. Answers the new item's `ItemRef` and the id [undoConversion] takes.
+  /// says. One write, so it is all made or none of it; only a deletion takes a second one, so that no crash between two lists
+  /// loses both, and when that one fails the original is kept and the answer says so (`originalKept`). Answers the new item's
+  /// `ItemRef` and the id [undoConversion] takes.
   Future<Map<String, Object?>> saveConversion(Map<String, Object?> args) async {
+    final session = requireSession();
     final source = _convertSource(args['ref']);
     final to = _convertKind(args['to']);
     // Changed since the draft was read, by a sync or another page: the form holds what the item no longer does
@@ -283,11 +326,25 @@ extension VaultConversion on VaultService {
           for (final entry in entriesOf(held))
             if (after[_placeOf(entry)] case final other when other == null || !_sameEntry(other, entry)) entry,
         ]);
-      return next;
+      // The lists are written one after another: a deleted original stays until the new item is written
+      return old == OldItem.delete ? _listsAdding(next, now, at: made.undo.place) : next;
     });
     final written = {for (final entry in entriesOf(lists)) _placeOf(entry): entry};
-    _conversion = _Conversion(created, source.id, [for (final was in touched) (was: was, written: written[_placeOf(was)])]);
-    return {'ref': refOf(created), 'undo': created.id};
+    var originalKept = false;
+    if (old == OldItem.delete) {
+      originalKept = !await _removeOriginal(kind, source);
+      if (originalKept) {
+        // It stays as it is, so Undo has nothing of it to give back
+        touched.removeWhere((was) => _placeOf(was) == _placeOf(source));
+      } else {
+        written.remove(_placeOf(source));
+      }
+    }
+    // A vault that locked meanwhile keeps nothing of the change in memory
+    if (identical(_session, session)) {
+      _conversion = _Conversion(created, source.id, [for (final was in touched) (was: was, written: written[_placeOf(was)])]);
+    }
+    return {'ref': refOf(created), 'undo': created.id, if (originalKept) 'originalKept': true};
   }
 
   /// Takes back the change of type [id]: the new item goes, the old one comes back, and the links are as they were. An item changed

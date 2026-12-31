@@ -164,6 +164,8 @@ export interface ConvertSave extends ConvertFrom {
 export interface Converted {
   ref: ItemRef
   undo: string
+  /** The original was to be deleted and could not be: both are there. */
+  originalKept?: boolean
 }
 
 /** What the background calls in the core. */
@@ -171,7 +173,7 @@ export interface ConvertCoreApi {
   /** What the item can become, suggested first; empty for one that can't change its type here. */
   convertTargets(ref: ItemRef): Promise<ConvertTarget[]>
   convertDraft(args: ConvertFrom): Promise<ConvertDraft>
-  /** Adds the new item and moves, deletes or keeps the old one, in one write. */
+  /** Adds the new item and moves, deletes or keeps the old one: a deletion only once the new item is written. */
   convertSave(args: ConvertSave): Promise<Converted>
   /** The new item goes and the old one comes back, links included. */
   convertUndo(undo: string): Promise<void>

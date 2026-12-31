@@ -1,10 +1,12 @@
 // Changing an item's type through the core's calls (docs/change-item-type.md in Klavidor-core): what an item can become, the draft
 // its new type's form takes, the save that moves the old item away with its links, Undo, and the items that may not change.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:kemlock_extension_core/src/core_service.dart';
 import 'package:kemlock_extension_core/src/failure.dart';
 import 'package:kemlock_extension_core/src/storage_area.dart';
+import 'package:kemlock_extension_core/src/tools_service.dart' show listsWith;
 import 'package:test/test.dart';
 
 import 'support.dart';
@@ -151,6 +153,84 @@ void main() {
       await core.call('convertUndo', [done['undo']]);
       expect(core.vault.lists.backupServices.single.id, id);
     });
+  });
+
+  group('deleting an original', () {
+    /// Recovery codes, the only copy of them, and the arguments that make them a note and delete them.
+    Future<(String, Map<String, Object?>)> deletion() async {
+      final note = await addNote(core, 'Orbit recovery codes', codes);
+      await toCodes(core, note);
+      await core.call('emptyTrash');
+      final id = core.vault.lists.backupServices.single.id;
+      final draft = await object(core, 'convertDraft', [from('backup-codes', id, 'note')]);
+      return (id, {...from('backup-codes', id, 'note'), 'seen': draft['seen'], 'input': draft['note'], 'old': 'delete'});
+    }
+
+    test('writes the new item before the original goes', () async {
+      final (_, save) = await deletion();
+      final written = <String>[];
+      core.vault.beforeWrite = (kind) async => written.add(kind);
+      final done = await object(core, 'convertSave', [save]);
+      expect(written, ['notes', 'backupServices']);
+      expect(done.containsKey('originalKept'), isFalse);
+    });
+
+    test('keeps both and says so when the original can not be removed, and Undo takes the new one away', () async {
+      final (id, save) = await deletion();
+      core.vault.beforeWrite = (kind) async {
+        if (kind == 'backupServices') throw StateError('the store is full');
+      };
+      final done = await object(core, 'convertSave', [save]);
+      expect(done['originalKept'], isTrue);
+      expect(core.vault.lists.backupServices.single.id, id);
+      expect(await list(core, 'notes'), hasLength(1));
+
+      core.vault.beforeWrite = null;
+      await core.call('convertUndo', [done['undo']]);
+      expect(core.vault.lists.backupServices.single.id, id);
+      expect(await list(core, 'notes'), isEmpty);
+    });
+
+    test('leaves an original changed in between, with its change, through Undo too', () async {
+      final (id, save) = await deletion();
+      var changed = false;
+      core.vault.beforeWrite = (kind) async {
+        if (changed) return;
+        changed = true;
+        // Waits its turn: it lands after the new item is written and before the original is removed
+        unawaited(
+          core.vault.saveChanged(
+            (held) => listsWith(held, backupServices: [for (final item in held.backupServices) item.copyWith(note: 'kept')]),
+          ),
+        );
+      };
+      final done = await object(core, 'convertSave', [save]);
+      expect(done['originalKept'], isTrue);
+
+      await core.call('convertUndo', [done['undo']]);
+      expect(core.vault.lists.backupServices.single.id, id);
+      expect(core.vault.lists.backupServices.single.note, 'kept');
+    });
+  });
+
+  test('a key made a note becomes a key again, the one in the Trash not counting as held', () async {
+    final made = await object(core, 'generateKey', [
+      {'kind': 'ssh', 'algorithm': 'ed25519', 'name': 'laptop'},
+    ]);
+    Future<Map<String, Object?>> change(String kind, String id, String to) async {
+      final draft = await object(core, 'convertDraft', [from(kind, id, to)]);
+      return object(core, 'convertSave', [
+        {...from(kind, id, to), 'seen': draft['seen'], 'input': draft[to]},
+      ]);
+    }
+
+    final note = (await change('ssh-key', made['id']! as String, 'note'))['ref']! as Map<String, Object?>;
+    final noteId = note['id']! as String;
+    final draft = await object(core, 'convertDraft', [from('note', noteId, 'key')]);
+    expect((draft['key']! as Map<String, Object?>).containsKey('held'), isFalse);
+
+    final back = (await change('note', noteId, 'key'))['ref']! as Map<String, Object?>;
+    expect((await list(core, 'keys')).single['id'], back['id']);
   });
 
   group('a login', () {

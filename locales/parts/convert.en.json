@@ -17,6 +17,7 @@
   "convert_keepBoth": "Keep both",
   "convert_notice": "Check what was filled in. Saving moves the original to the Trash.",
   "convert_noticeNoTrash": "Check what was filled in. When you save, you choose whether to delete the original.",
+  "convert_originalKept": "Type changed, but the original could not be deleted, so both are kept.",
   "convert_suggested": "Suggested",
   "convert_to": "Change to"
 }

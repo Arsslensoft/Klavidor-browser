@@ -219,6 +219,22 @@ describe('Change type', () => {
     expect(background.of('convertSave')[0]?.args).toMatchObject({ old: 'keep' })
   })
 
+  it('says so when the original could not be deleted and both are kept', async () => {
+    const root = await open({
+      convertDraft: (() => ({ ...toCodes, asks: true })) as never,
+      convertSave: (() => ({
+        ref: { kind: 'backup-codes', id: 'b1' },
+        undo: 'b1',
+        originalKept: true,
+      })) as never,
+    })
+    await choose(root, t('extras_kind_backup_codes'))
+    await previewed()
+    await submit(form(root))
+    await click(button(root, t('convert_deleteIt')))
+    expect(text(root)).toContain(t('convert_originalKept'))
+  })
+
   it('asks for the vault password of an item that wants it, and says it again to save', async () => {
     const root = await open({
       convertDraft: ((args: { password?: string }) => {
