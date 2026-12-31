@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:kemlock_core/core/storage/preferences_interface.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_device_key.dart';
+import 'package:kemlock_core/features/sync/kemlock/km_device_proof.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_passkey.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_sso.dart';
 import 'package:kemlock_core/vault/attachment_blob_store.dart';
@@ -24,6 +25,13 @@ abstract interface class DeviceKeyStore {
 
   /// Forgets the key under [tag].
   Future<void> delete(String tag);
+}
+
+/// The second device key (ML-DSA-87) of each of a [DeviceKeyStore]'s keys, kept beside it in the one record under its tag,
+/// so that it is deleted with it.
+abstract interface class SecondDeviceKeys {
+  /// The second key that goes with the device key under [tag].
+  KmSecondKeyStore secondKey(String tag);
 }
 
 /// A credential made by the browser: `PublicKeyCredential.toJSON()` of the new credential, and the PRF output when asked for and given.
