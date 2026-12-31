@@ -33,6 +33,13 @@ const codeLines = (text: string): string[] =>
 const valueOf = (text: string, label: string): string =>
   new RegExp(`^${label}\\s*:\\s*(.+)$`, 'im').exec(text)?.[1]?.trim() ?? ''
 
+/** The core's `seen` is a short hash of the item: this changes when the item does, and is as short. */
+function digest(text: string): string {
+  let hash = 0
+  for (const char of text) hash = (Math.imul(hash, 31) + (char.codePointAt(0) ?? 0)) | 0
+  return (hash >>> 0).toString(16)
+}
+
 export class FakeConvert {
   private last: { made: ItemRef; source: ItemRef } | undefined
 
@@ -54,7 +61,7 @@ export class FakeConvert {
     if (!this.targets(ref).some((target) => target.kind === to)) throw this.host.fail('invalid')
     const draft = {
       kind: to,
-      seen: JSON.stringify(this.host.note(ref.id) ?? this.host.login(ref.id)),
+      seen: digest(JSON.stringify(this.host.note(ref.id) ?? this.host.login(ref.id))),
       notices: [],
       asks: false,
       fields: [],

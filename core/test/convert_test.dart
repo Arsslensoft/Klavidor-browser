@@ -234,6 +234,7 @@ void main() {
   });
 
   test('two addresses of one host both stay when a login becomes a code or recovery codes', () async {
+    // The default rule keeps a host alone, so the login holds each address whole under a rule that reads all of it
     const addresses = ['https://orbit.test/admin', 'https://orbit.test/shop'];
     for (final to in ['code', 'backupCodes']) {
       final login =
@@ -245,7 +246,7 @@ void main() {
                   'password': 'Hunter2-hunter2',
                   'websites': <String>[],
                   'websiteRules': [
-                    for (final uri in addresses) {'uri': uri, 'match': 'default'},
+                    for (final uri in addresses) {'uri': uri, 'match': 'exact'},
                   ],
                   'note': 'totp: JBSWY3DPEHPK3PXP\n$codes',
                 },
@@ -293,7 +294,9 @@ void main() {
       await core.call('deleteKey', [made['id']]);
       final id = await addNote(core, 'Server', '${exported['text']}');
 
-      Future<List<Object?>> offered() async => [for (final target in await list(core, 'convertTargets', [ref('note', id)])) target['kind']];
+      Future<List<Object?>> offered() async => [
+        for (final target in await list(core, 'convertTargets', [ref('note', id)])) target['kind'],
+      ];
       expect(await offered(), containsAll(['key', 'contact']));
 
       await core.call('setItemReprompt', [ref('note', id), true]);

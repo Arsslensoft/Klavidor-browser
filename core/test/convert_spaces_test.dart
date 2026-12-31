@@ -30,8 +30,9 @@ void main() {
       ..create(alice)
       ..invite(alice, bob, grants: {everyone: CollectionPermission.edit})
       ..confirm(alice, bob)
-      ..seal(alice, [spaceKey, everyoneKey])
-      ..policies(alice, {'disableExport': !exports});
+      ..seal(alice, [spaceKey, everyoneKey]);
+    // Export is on until a record turns it off, and a record that says what already holds is refused
+    if (!exports) builder.policies(alice, {'disableExport': true});
     if (hidden) {
       builder
         ..invite(alice, gus, grants: {everyone: CollectionPermission.viewHidePasswords})
@@ -59,10 +60,10 @@ void main() {
     login = made['id']! as String;
     Future<String> note(String title, List<Map<String, Object?>> fields) async =>
         ((await core.call('saveNote', [
-              null,
-              {'title': title, 'text': 'words', 'fields': fields},
-            ]))!
-            as Map<String, Object?>)['id']!
+                  null,
+                  {'title': title, 'text': 'words', 'fields': fields},
+                ]))!
+                as Map<String, Object?>)['id']!
             as String;
     plain = await note('Plain', const []);
     masked = await note('Alarm', [
@@ -85,13 +86,17 @@ void main() {
     space,
     bob.id,
     state,
-    collections: {for (final id in [login, safeCode, plain, masked]) id: everyone},
+    collections: {
+      for (final id in [login, safeCode, plain, masked]) id: everyone,
+    },
   );
 
   Future<List<Object?>> offered(String kind, String id) async => [
-    for (final target in (await core.call('convertTargets', [
-      {'kind': kind, 'id': id},
-    ]))! as List<Object?>)
+    for (final target
+        in (await core.call('convertTargets', [
+              {'kind': kind, 'id': id},
+            ]))!
+            as List<Object?>)
       (target! as Map<String, Object?>)['kind'],
   ];
 
