@@ -26,6 +26,8 @@ export interface StoredPasskey {
   note?: string
   /** PKCS#8, standard base64, as the vault keeps it. */
   privateKey: string
+  /** COSE's number; ES256 when none, which is all the fake makes and signs with (WebCrypto has no ML-DSA). */
+  algorithm?: number
   addedAt: number
   updatedAt: number
   /**
@@ -216,6 +218,10 @@ const standardBytes = (text: string) => Uint8Array.from(atob(text), (c) => c.cha
 /* What the core answers                                                                             */
 /* ----------------------------------------------------------------------------------------------- */
 
+/** The algorithms the real core signs with: ES256 and ML-DSA-44, -65 and -87. */
+const known = (passkey: StoredPasskey): boolean =>
+  [-7, -48, -49, -50].includes(passkey.algorithm ?? -7)
+
 export function view(passkey: StoredPasskey, order: number): PasskeyView {
   const site = passkey.rpName !== undefined && passkey.rpName !== '' ? passkey.rpName : passkey.rpId
   const label = passkey.label !== undefined && passkey.label.trim() !== '' ? passkey.label.trim() : site
@@ -243,18 +249,22 @@ export function view(passkey: StoredPasskey, order: number): PasskeyView {
           },
           canUse: passkey.space.canUse,
         }),
+    ...(known(passkey) ? {} : { needsUpdate: true }),
   }
 }
 
 /** Whether this account may sign in with the passkey: the vault's own always, one of a space as its chain says. */
 export const mayUse = (passkey: StoredPasskey): boolean => passkey.space?.canUse ?? true
 
-/** The passkeys of exactly `rpId`, each credential once, limited to `allowed` when it names any; none of a space that shuts them. */
+/**
+ * The passkeys of exactly `rpId`, each credential once, limited to `allowed` when it names any; none of a space that shuts them,
+ * and none of a kind the core doesn't know.
+ */
 export function findIn(
   list: StoredPasskey[],
   rpId: string,
   allowed: string[],
-  /** A creation excludes against every passkey held, those this account can't sign in with too. */
+  /** A creation excludes against every passkey held, those that can't be signed in with too. */
   includeUnusable = false,
 ): { passkey: StoredPasskey; order: number }[] {
   const wanted = rpId.toLowerCase().replace(/\.$/, '')
@@ -262,7 +272,7 @@ export function findIn(
   const out: { passkey: StoredPasskey; order: number }[] = []
   list.forEach((passkey, order) => {
     if (passkey.rpId.toLowerCase().replace(/\.$/, '') !== wanted) return
-    if (!includeUnusable && !mayUse(passkey)) return
+    if (!includeUnusable && !(mayUse(passkey) && known(passkey))) return
     if (allowed.length > 0 && !allowed.includes(passkey.credentialId)) return
     if (seen.has(passkey.credentialId)) return
     seen.add(passkey.credentialId)
@@ -342,6 +352,7 @@ export async function sign(
   topOrigin?: string,
 ): Promise<PasskeyCredentialJson> {
   if (!mayUse(passkey)) throw new PasskeyFakeError('passkeyNotAllowed')
+  if ((passkey.algorithm ?? -7) !== -7) throw new PasskeyFakeError('passkeyNotSupported')
   if (checkRp(origin, passkey.rpId) !== passkey.rpId) throw new PasskeyFakeError('passkeySecurity')
   if (challenge === '' || fromBase64Url(challenge) === null)
     throw new PasskeyFakeError('passkeyEncoding')

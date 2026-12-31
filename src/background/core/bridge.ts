@@ -243,6 +243,7 @@ export const methods = [
   'deletePasskey',
   'checkPasskeyRp',
   'findPasskeys',
+  'holdsPasskey',
   'createPasskey',
   'signPasskey',
   // Added by transfer

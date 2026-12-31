@@ -25,6 +25,7 @@
   "passkeys_shareWarning": "Everyone in this space who can see this item can sign in as you on {site}. Only move a passkey you are happy to share.",
   "passkeys_sharedNote": "Shared in {space}. Everyone there who can see it can sign in as you on {site}.",
   "passkeys_cantUse": "You can’t sign in with this passkey: the space doesn’t let its members use shared passkeys, or you have no access to it.",
+  "passkeys_needsUpdate": "Update Klavidor on this device to use this passkey.",
   "passkeys_keyHidden": "The space hides secrets from you: you can sign in with this passkey, but you can’t take it out of the space.",
   "passkeys_failed": "Klavidor couldn't finish that. Try again, or use another device or key.",
   "passkeys_create_title": "Save a passkey in Klavidor",

@@ -1412,6 +1412,13 @@ export class FakeCore implements CoreApi {
       .map(({ passkey, order }) => fakePasskeys.view(passkey, order))
   }
 
+  async holdsPasskey(rpId: string, excluded: string[]): Promise<boolean> {
+    return (
+      excluded.length > 0 &&
+      fakePasskeys.findIn(this.passkeyList(), rpId, excluded, true).length > 0
+    )
+  }
+
   async createPasskey(
     options: PasskeyCreationOptions,
     origin: string,

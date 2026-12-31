@@ -455,7 +455,7 @@ export class PasskeyProvider {
   private async holdsExcluded(request: StoredRequest): Promise<boolean> {
     const excluded = descriptorIds((request.options as PasskeyCreationOptions).excludeCredentials)
     if (excluded.length === 0) return false
-    return (await this.d.core.findPasskeys(request.rpId, excluded)).length > 0
+    return this.d.core.holdsPasskey(request.rpId, excluded)
   }
 
   private async make(request: StoredRequest): Promise<void> {

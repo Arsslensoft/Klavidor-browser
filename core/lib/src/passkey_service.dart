@@ -50,6 +50,8 @@ Map<String, Object?> passkeyView(Passkey passkey, {required int order, Map<Strin
   'order': order,
   'space': ?space,
   if (passkey.spaceId != null && passkey.spaceId!.isNotEmpty) 'canUse': canUse,
+  // A kind of passkey this version doesn't know: it is kept and listed, never offered
+  if (!canUsePasskey(passkey)) 'needsUpdate': true,
 };
 
 /// Whether a page at [host] is the site of a passkey for [rpId]: the host is the relying party, or under it.
@@ -123,18 +125,34 @@ class PasskeyService {
     }
   }
 
-  /// The passkeys that answer a sign-in at [rpId]: exactly that relying party's, and only the credentials in [allowed] (base64url)
-  /// when it names any. A passkey of a space this account may not sign in with is not among them, so no provider offers it.
-  List<Map<String, Object?>> find(String rpId, List<String> allowed) {
-    vault.requireSession();
+  /// The credential ids of [list] (base64url), one that doesn't decode left out.
+  static List<Uint8List> _ids(List<String> list) {
     final ids = <Uint8List>[];
-    for (final id in allowed) {
+    for (final id in list) {
       try {
         ids.add(unb64url(id));
       } on FormatException {
         continue;
       }
     }
+    return ids;
+  }
+
+  /// Whether the vault holds a passkey at [rpId] with one of the credential ids [excluded] (base64url), which a creation must
+  /// not make again. Those this account or this version can't sign in with count too.
+  bool holds(String rpId, List<String> excluded) {
+    vault.requireSession();
+    final ids = _ids(excluded);
+    // No id is none held: an empty list means any credential to [heldPasskeys]
+    return ids.isNotEmpty && heldPasskeys(rpId, ids, vault.live.passkeys).isNotEmpty;
+  }
+
+  /// The passkeys that answer a sign-in at [rpId]: exactly that relying party's, and only the credentials in [allowed] (base64url)
+  /// when it names any. A passkey of a space this account may not sign in with is not among them, nor is one of a kind this
+  /// version doesn't know, so no provider offers it.
+  List<Map<String, Object?>> find(String rpId, List<String> allowed) {
+    vault.requireSession();
+    final ids = _ids(allowed);
     final wanted = matchingPasskeys(rpId, ids, vault.live.passkeys.where(_mayUse).toList()).map((passkey) => passkey.id).toSet();
     return [
       for (final (i, passkey) in vault.live.passkeys.indexed)
@@ -143,7 +161,8 @@ class PasskeyService {
   }
 
   /// Makes a passkey for [options] (`PublicKeyCredentialCreationOptionsJSON`) from [origin], keeps it in the vault, and answers
-  /// `{passkeyId, response}`: the `RegistrationResponseJSON` the page gets.
+  /// `{passkeyId, response}`: the `RegistrationResponseJSON` the page gets. It is ES256: ML-DSA passkeys are signed with, and
+  /// made only once every client can use one (the core's `mlDsa`, off here).
   Future<Map<String, Object?>> create(Map<String, Object?> options, String origin, String? topOrigin) async {
     vault.requireSession();
     final CreatedPasskey created;
@@ -183,7 +202,13 @@ class PasskeyService {
       throw const CoreFailure(PasskeyFailures.encoding, 'the challenge is not base64url');
     }
     if (bytes.isEmpty) throw const CoreFailure(PasskeyFailures.encoding, 'no challenge');
-    final asserted = await signPasskey(passkey: passkey, challenge: bytes, origin: origin, topOrigin: topOrigin);
+    final AssertedPasskey asserted;
+    try {
+      asserted = await signPasskey(passkey: passkey, challenge: bytes, origin: origin, topOrigin: topOrigin);
+    } on PasskeyRequestError catch (error) {
+      // A kind of passkey this version can't use, or a key that can't be read
+      throw passkeyFailure(error);
+    }
     // Kept before the site gets the response. A passkey made here has no counter (it stays 0), so nothing is written for it
     final saved = asserted.counterChanged && await _keepSignCount(passkey, asserted.signCount);
     return {...asserted.response, if (saved) 'counterSaved': true};

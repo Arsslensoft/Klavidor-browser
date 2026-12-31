@@ -1347,6 +1347,11 @@ export interface CoreApi
   checkPasskeyRp(origin: string, rpId?: string): Promise<string>
   /** The passkeys of exactly `rpId`, limited to the credentials in `allowed` (base64url) when it names any. */
   findPasskeys(rpId: string, allowed: string[]): Promise<PasskeyView[]>
+  /**
+   * Whether the vault holds a passkey of `rpId` with one of the credential ids `excluded` (base64url), which a creation must not
+   * make again. Those this account or this version can't sign in with count too.
+   */
+  holdsPasskey(rpId: string, excluded: string[]): Promise<boolean>
   /** Makes a passkey, keeps it in the vault, and answers what the page is told. */
   createPasskey(
     options: PasskeyCreationOptions,

@@ -35,12 +35,22 @@ export function asciiRp(rpId: string | undefined): string | undefined | null {
   }
 }
 
-/** A creation request Klavidor makes a passkey for: ES256 allowed, no authenticator of another kind asked for, no extension it lacks. */
-export function serveCreate(options: PasskeyCreationOptions): Served<PasskeyCreationOptions> {
+/** COSE's numbers for ML-DSA-87, -65 and -44. */
+const mlDsaAlgorithms = [-50, -49, -48]
+
+/**
+ * A creation request Klavidor makes a passkey for: ES256 allowed, or ML-DSA when `mlDsa` says it is made (off until every
+ * client can use such a passkey), no authenticator of another kind asked for, no extension it lacks.
+ */
+export function serveCreate(
+  options: PasskeyCreationOptions,
+  mlDsa = false,
+): Served<PasskeyCreationOptions> {
   if (options.rp === undefined || options.user === undefined)
     return { serve: false, reason: 'malformed' }
   const algorithms = options.pubKeyCredParams ?? []
-  if (algorithms.length > 0 && !algorithms.some((param) => param.alg === -7))
+  const made = mlDsa ? [-7, ...mlDsaAlgorithms] : [-7]
+  if (algorithms.length > 0 && !algorithms.some((param) => made.includes(param.alg)))
     return { serve: false, reason: 'algorithm' }
   if (options.authenticatorSelection?.authenticatorAttachment === 'cross-platform')
     return { serve: false, reason: 'attachment' }

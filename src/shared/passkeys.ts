@@ -38,6 +38,8 @@ export interface PasskeyView {
    * can use shared passkeys" is on). Read-only members and members whose passwords are hidden may; a space not checked yet says no.
    */
   canUse?: boolean
+  /** A kind of passkey this version of Klavidor doesn't know: it is kept and listed, never offered to a site. */
+  needsUpdate?: boolean
 }
 
 export interface PasskeyDescriptor {

@@ -310,6 +310,7 @@ export function PasskeyPage(props: {
           <Notice>{t('passkeys_sharedNote', passkey.space.name, passkey.rpId)}</Notice>
         )}
         {passkey.canUse === false && <Notice kind="warn">{t('passkeys_cantUse')}</Notice>}
+        {passkey.needsUpdate === true && <Notice kind="warn">{t('passkeys_needsUpdate')}</Notice>}
         {passkey.space?.keyHidden === true && <Notice>{t('passkeys_keyHidden')}</Notice>}
         <p class="strength-line">{t('passkeys_keyNote')}</p>
 
