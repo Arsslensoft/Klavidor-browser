@@ -8,6 +8,7 @@ import type { NoteFull } from '../shared/api'
 import type { ConvertDraft, ConvertTarget } from '../shared/convert-api'
 import { ToastProvider } from '../shared/ui/components'
 import { App } from './app'
+import { pagesUnder } from './convert/route'
 import {
   background,
   button,
@@ -18,6 +19,7 @@ import {
   message,
   mount,
   note,
+  settle,
   submit,
   text,
   unlockedHandlers,
@@ -92,6 +94,12 @@ const entries = (root: HTMLElement) => [
   ...root.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
 ]
 
+/** Waits a little longer than the pause the pasted-codes preview makes before it asks: Save waits for it. */
+const previewed = async () => {
+  await new Promise((resolve) => setTimeout(resolve, 260))
+  await settle()
+}
+
 const choose = async (root: HTMLElement, name: string) => {
   await click(button(root, t('convert_action')))
   await click(entries(root).find((entry) => entry.textContent?.startsWith(name)) ?? null)
@@ -120,6 +128,7 @@ describe('Change type', () => {
     await choose(root, t('extras_kind_backup_codes'))
     expect(text(root)).toContain(t('convert_notice'))
     expect(input(root, t('tools_serviceName'))?.value).toBe('Orbit')
+    await previewed()
     await submit(form(root))
 
     expect(background.of('convertSave')[0]?.args).toMatchObject({
@@ -156,6 +165,7 @@ describe('Change type', () => {
     await choose(root, t('extras_kind_backup_codes'))
     expect(text(root)).toContain(t('convert_noticeNoTrash'))
 
+    await previewed()
     await submit(form(root))
     expect(text(root)).toContain(t('convert_deleteAsk'))
     await click(button(root, t('convert_keepBoth')))
@@ -174,6 +184,7 @@ describe('Change type', () => {
 
     await change(input(root, t('hardening_promptPasswordLabel')), 'correct horse')
     await submit(root.querySelector('.reprompt-overlay form'))
+    await previewed()
     await submit(form(root))
     expect(background.of('convertSave')[0]?.args).toMatchObject({ password: 'correct horse' })
   })
@@ -189,5 +200,27 @@ describe('Change type', () => {
     await change(input(root, t('keys_importPassphrase')), 'open sesame')
     await submit(root.querySelector('form'))
     expect(text(root)).toContain('SHA256:abcdef')
+  })
+})
+
+describe('the pages under a change of type', () => {
+  const home = { name: 'home' } as const
+
+  it('lead back to the key or contact it started on', () => {
+    expect(pagesUnder([home, { name: 'keys' }], { kind: 'contact', id: 'c1' })).toEqual([
+      home,
+      {
+        name: 'keys',
+        start: { name: 'contact', id: 'c1' },
+        under: { name: 'list', tab: 'contacts' },
+      },
+    ])
+  })
+
+  it('are left as they are where they already lead there', () => {
+    const onKey = [home, { name: 'keys', start: { name: 'key', id: 'k1' } } as const]
+    expect(pagesUnder(onKey, { kind: 'key', id: 'k1' })).toEqual(onKey)
+    const onNote = [home, { name: 'note', id: 'n1' } as const]
+    expect(pagesUnder(onNote, { kind: 'note', id: 'n1' })).toEqual(onNote)
   })
 })
