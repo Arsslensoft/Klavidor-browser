@@ -124,6 +124,9 @@ extension VaultConversion on VaultService {
     }
   }
 
+  /// What says whether [entry] is still as a draft read it: a hash of its body, which itself never leaves here for this.
+  String _seen(VaultEntry<Object?> entry) => sha256.convert(utf8.encode(canonical(entry.toJson()))).toString();
+
   /// The new item the item `ref` would become as a `to`, as that type's form takes it, secrets too, saving nothing: what the form
   /// shows (under the name of the target), the custom fields with their values, and the notices to say on top.
   Future<Map<String, Object?>> convertDraft(Map<String, Object?> args) async {
@@ -133,6 +136,8 @@ extension VaultConversion on VaultService {
     final entry = converted.entry;
     return {
       'kind': to.name,
+      // The save says it again: an item changed while the form is open is not converted from what it was
+      'seen': _seen(source),
       'notices': [for (final notice in converted.notices) notice.name],
       // Recovery codes and contacts have no Trash: saving asks what becomes of the original
       'asks': (source is BackupService || source is Contact) && !converted.notices.contains(ConvertNotice.filesStay),
@@ -236,6 +241,8 @@ extension VaultConversion on VaultService {
   Future<Map<String, Object?>> saveConversion(Map<String, Object?> args) async {
     final source = _convertSource(args['ref']);
     final to = _convertKind(args['to']);
+    // Changed since the draft was read, by a sync or another page: the form holds what the item no longer does
+    if (args['seen'] != _seen(source)) throw const CoreFailure(CoreFailure.stale, 'the item changed: try again');
     final converted = await _converted(source, to, args, newUuid());
     final input = args['input'];
     if (input is! Map<String, Object?>) throw const CoreFailure(CoreFailure.invalid, 'there is nothing to save');

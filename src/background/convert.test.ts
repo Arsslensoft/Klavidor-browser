@@ -44,7 +44,7 @@ describe('a change of type', () => {
     for (const message of [
       { kind: 'convertTargets', ref } as const,
       { kind: 'convertDraft', ref, to: 'backupCodes', labels } as const,
-      { kind: 'convertSave', ref, to: 'backupCodes', labels, backupCodes } as const,
+      { kind: 'convertSave', ref, to: 'backupCodes', labels, seen: 'x', backupCodes } as const,
       { kind: 'convertUndo', undo: 'x' } as const,
     ]) {
       expect(await h.send(message, unlockTab), message.kind).toEqual({
@@ -67,8 +67,9 @@ describe('a change of type', () => {
     expect(draft.backupCodes).toEqual({ name: 'Orbit', text: codes })
     expect((await notes()).map((note) => note.id)).toContain(ref.id)
 
+    const { seen } = draft
     const done = await h.ok<Converted>(
-      { kind: 'convertSave', ref, to: 'backupCodes', labels, backupCodes },
+      { kind: 'convertSave', ref, to: 'backupCodes', labels, seen, backupCodes },
       popup,
     )
     expect(done.ref.kind).toBe('backup-codes')
@@ -80,10 +81,8 @@ describe('a change of type', () => {
 
   it('refuses a save without the input of its type', async () => {
     const ref = await addNote()
-    expect(await h.send({ kind: 'convertSave', ref, to: 'backupCodes', labels })).toEqual({
-      ok: false,
-      error: 'refused',
-    })
+    const save = { kind: 'convertSave', ref, to: 'backupCodes', labels, seen: 'x' } as const
+    expect(await h.send(save)).toEqual({ ok: false, error: 'refused' })
     expect(h.core.calls).not.toContain('convertSave')
   })
 
@@ -97,6 +96,7 @@ describe('a change of type', () => {
       ref,
       to: 'note',
       labels,
+      seen: 'x',
       note: { title: login.name, text: 'x' },
     } as const
 
@@ -110,8 +110,8 @@ describe('a change of type', () => {
     expect(h.core.calls).not.toContain('convertDraft')
     expect(h.core.calls).not.toContain('convertSave')
 
-    await h.ok({ ...draft, password: 'correct horse' })
-    await h.ok({ ...save, password: 'correct horse' })
+    const { seen } = await h.ok<ConvertDraft>({ ...draft, password: 'correct horse' })
+    await h.ok({ ...save, seen, password: 'correct horse' })
   })
 
   it('asks for it too when the whole vault asks', async () => {

@@ -95,6 +95,8 @@ export interface ConvertKeyDraft {
 /** The new item as its type's form takes it, under the member its `kind` names. Nothing is saved yet. */
 export interface ConvertDraft {
   kind: ConvertKind
+  /** What the item was when the draft was read: the save says it again, and is refused as `stale` once the item changed. */
+  seen: string
   notices: ConvertNotice[]
   /** The original has no Trash: saving asks what becomes of it. */
   asks: boolean
@@ -153,6 +155,7 @@ export interface ConvertFrom {
 }
 
 export interface ConvertSave extends ConvertFrom {
+  seen: string
   input: ConvertInputs[keyof ConvertInputs]
   old?: OldChoice
 }
@@ -176,6 +179,7 @@ export interface ConvertCoreApi {
 
 /** A save as a page sends it: the form's input under the member `to` names, so that each is checked as its type's own. */
 export type ConvertSaveRequest = ConvertFrom & { [K in keyof ConvertInputs]?: ConvertInputs[K] } & {
+  seen: string
   old?: OldChoice
   password?: string
 }

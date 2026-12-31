@@ -52,7 +52,15 @@ export class FakeConvert {
 
   draft({ ref, to }: ConvertFrom): ConvertDraft {
     if (!this.targets(ref).some((target) => target.kind === to)) throw this.host.fail('invalid')
-    const draft = { kind: to, notices: [], asks: false, fields: [], pinned: false, reprompt: false }
+    const draft = {
+      kind: to,
+      seen: JSON.stringify(this.host.note(ref.id) ?? this.host.login(ref.id)),
+      notices: [],
+      asks: false,
+      fields: [],
+      pinned: false,
+      reprompt: false,
+    }
     if (to === 'note') {
       const login = this.host.login(ref.id)!
       const text = `${login.username}\n${login.password}`
@@ -80,7 +88,7 @@ export class FakeConvert {
 
   async save(args: ConvertSave): Promise<Converted> {
     const { ref, to, input } = args
-    this.draft(args)
+    if (args.seen !== this.draft(args).seen) throw this.host.fail('stale')
     const made =
       to === 'note'
         ? await this.host.addNote(input as NoteInput)

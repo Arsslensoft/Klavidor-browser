@@ -6,6 +6,8 @@ import { t } from '../../shared/ui/i18n'
 
 export interface ConvertForm {
   draft: ConvertDraft
+  /** The item changed while an earlier form of it was open: this one holds the newest version. */
+  changed?: boolean
   /**
    * Saves the new item from what the form holds, asking first what becomes of an original that has no Trash. It returns without
    * saving when the person leaves that question, and throws as a save does.
@@ -17,6 +19,7 @@ export function ConvertNotices(props: { convert: ConvertForm }) {
   const { notices, asks } = props.convert.draft
   return (
     <>
+      {props.convert.changed === true && <Notice kind="warn">{t('convert_changed')}</Notice>}
       <Notice>
         {t(
           notices.includes('filesStay')

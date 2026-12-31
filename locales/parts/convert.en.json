@@ -1,5 +1,6 @@
 {
   "convert_action": "Change type",
+  "convert_changed": "This item changed in the meantime. Check the form again: it now holds the newest version.",
   "convert_codesUnsure": "No line looked like a code for certain, so check each one.",
   "convert_deleteAsk": "Delete the original for good?",
   "convert_deleteIt": "Delete it",

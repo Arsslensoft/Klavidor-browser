@@ -46,7 +46,7 @@ const targets: ConvertTarget[] = [
   { kind: 'login', suggested: false },
   { kind: 'key', suggested: false },
 ]
-const blank = { notices: [], asks: false, fields: [], pinned: false, reprompt: false }
+const blank = { seen: 's1', notices: [], asks: false, fields: [], pinned: false, reprompt: false }
 const toCodes: ConvertDraft = {
   ...blank,
   kind: 'backupCodes',
@@ -134,11 +134,43 @@ describe('Change type', () => {
     expect(background.of('convertSave')[0]?.args).toMatchObject({
       ref: { kind: 'note', id: 'n1' },
       to: 'backupCodes',
+      seen: 's1',
       backupCodes: { name: 'Orbit', text: codes },
     })
     expect(text(root)).toContain(t('convert_done'))
     await click(button(root, t('tools_undo')))
     expect(background.of('convertUndo').map((call) => call.args)).toEqual([{ undo: 'b1' }])
+  })
+
+  it('draws the form again from the item as it is now, when it changed meanwhile', async () => {
+    let drafts = 0
+    let saves = 0
+    const root = await open({
+      convertDraft: (() => {
+        drafts += 1
+        const name = drafts === 1 ? 'Orbit' : 'Orbit Cloud'
+        return { ...toCodes, seen: `s${drafts}`, backupCodes: { name, text: codes } }
+      }) as never,
+      convertSave: (() => {
+        saves += 1
+        if (saves === 1) throw new Error('stale')
+        return { ref: { kind: 'backup-codes', id: 'b1' }, undo: 'b1' }
+      }) as never,
+    })
+    await choose(root, t('extras_kind_backup_codes'))
+    expect(text(root)).not.toContain(t('convert_changed'))
+    await previewed()
+    await submit(form(root))
+
+    expect(text(root)).toContain(t('convert_changed'))
+    expect(input(root, t('tools_serviceName'))?.value).toBe('Orbit Cloud')
+    await previewed()
+    await submit(form(root))
+    expect(background.of('convertSave').map((call) => call.args)).toMatchObject([
+      { seen: 's1', backupCodes: { name: 'Orbit' } },
+      { seen: 's2', backupCodes: { name: 'Orbit Cloud' } },
+    ])
+    expect(text(root)).toContain(t('convert_done'))
   })
 
   it('changes nothing when the form is left', async () => {

@@ -1,6 +1,7 @@
 // The page of a change of type: the draft of the new item, asked for once (with the vault password for an item that wants it, and a
 // key's passphrase when the key is encrypted), in that type's own add form. Saving adds the new item and moves the old one to the
 // Trash, or deletes or keeps one that has no Trash, as the person says. Leaving the page changes nothing, and nothing of it is kept.
+import { Fragment } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { ItemRef } from '../../shared/api'
 import type {
@@ -34,9 +35,8 @@ import { convertKindName } from './nav'
 const wantsPassphrase = (word: string): boolean =>
   word === 'keyPassphraseNeeded' || word === 'keyWrongPassphrase'
 
-/** A failure as a form can say it: an item changed meanwhile, or nothing left to read, has no words of its own. */
+/** A failure as a form can say it: nothing left to read has no words of its own. */
 function readable(failure: unknown): unknown {
-  if (isStale(failure)) return new Error(t('tools_stale'))
   return wordOf(failure) === 'convertNothingFound' ? new Error(t('popup_errorFailed')) : failure
 }
 
@@ -54,6 +54,8 @@ export function ConvertPage(props: {
   const [needsPassphrase, setNeedsPassphrase] = useState(false)
   const [error, setError] = useState<string | undefined>()
   const [busy, setBusy] = useState(false)
+  // The item changed under the form: the form is drawn again from a new draft, and says why
+  const [round, setRound] = useState(0)
   // The question about an original with no Trash, while it is asked: what answers it
   const [question, setQuestion] = useState<(choice: OldChoice | undefined) => void>()
   // What opened the draft, which the save says again: the vault password of an item that asks for it, and a key's passphrase
@@ -124,18 +126,25 @@ export function ConvertPage(props: {
         const given = typed ?? password.current
         return ask('convertSave', {
           ...from(),
+          seen: draft!.seen,
           [kind]: input,
           ...(old === undefined ? {} : { old }),
           ...(given === undefined ? {} : { password: given }),
         } as ConvertSaveRequest)
       }, 'show')
     } catch (failure) {
-      throw readable(failure)
+      if (!isStale(failure)) throw readable(failure)
+      // Nothing of the old form is kept: what it held is no longer what the item holds
+      setDraft(undefined)
+      setRound((before) => before + 1)
+      void load()
+      return
     }
     if (done !== repromptCancelled) props.onDone(done)
   }
 
-  const form: ConvertForm | undefined = draft === undefined ? undefined : { draft, save }
+  const form: ConvertForm | undefined =
+    draft === undefined ? undefined : { draft, save, changed: round > 0 }
 
   const shown = () => {
     if (form === undefined) return null
@@ -216,7 +225,7 @@ export function ConvertPage(props: {
 
   return (
     <>
-      {shown()}
+      <Fragment key={round}>{shown()}</Fragment>
       {question !== undefined && <OldQuestion onAnswer={question} />}
     </>
   )

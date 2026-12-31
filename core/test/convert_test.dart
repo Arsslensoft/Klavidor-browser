@@ -36,7 +36,7 @@ Future<String> addNote(CoreService core, String title, String text, {List<Map<St
 Future<Map<String, Object?>> toCodes(CoreService core, String id) async {
   final draft = await object(core, 'convertDraft', [from('note', id, 'backupCodes')]);
   return object(core, 'convertSave', [
-    {...from('note', id, 'backupCodes'), 'input': draft['backupCodes']},
+    {...from('note', id, 'backupCodes'), 'seen': draft['seen'], 'input': draft['backupCodes']},
   ]);
 }
 
@@ -93,6 +93,26 @@ void main() {
     });
   });
 
+  test('an item changed while its form is open is not converted from what it was', () async {
+    final id = await addNote(core, 'Orbit recovery codes', codes);
+    final draft = await object(core, 'convertDraft', [from('note', id, 'backupCodes')]);
+    await core.call('saveNote', [
+      id,
+      {'title': 'Orbit recovery codes', 'text': '$codes\ndddd-4444'},
+    ]);
+    await expectLater(
+      core.call('convertSave', [
+        {...from('note', id, 'backupCodes'), 'seen': draft['seen'], 'input': draft['backupCodes']},
+      ]),
+      failure(CoreFailure.stale),
+    );
+    expect(core.vault.lists.backupServices, isEmpty);
+
+    final again = await object(core, 'convertDraft', [from('note', id, 'backupCodes')]);
+    expect(again['seen'], isNot(draft['seen']));
+    expect((again['backupCodes']! as Map<String, Object?>)['text'], contains('dddd-4444'));
+  });
+
   group('recovery codes, which have no Trash,', () {
     Future<String> addService() async {
       final id = await addNote(core, 'Orbit recovery codes', codes);
@@ -108,13 +128,13 @@ void main() {
       final input = draft['note'];
       await expectLater(
         core.call('convertSave', [
-          {...from('backup-codes', id, 'note'), 'input': input},
+          {...from('backup-codes', id, 'note'), 'seen': draft['seen'], 'input': input},
         ]),
         failure(CoreFailure.invalid),
       );
 
       await core.call('convertSave', [
-        {...from('backup-codes', id, 'note'), 'input': input, 'old': 'keep'},
+        {...from('backup-codes', id, 'note'), 'seen': draft['seen'], 'input': input, 'old': 'keep'},
       ]);
       expect(core.vault.lists.backupServices.single.id, id);
       expect(core.vault.lists.notes.where((note) => note.trashedAt == null), hasLength(1));
@@ -124,7 +144,7 @@ void main() {
       final id = await addService();
       final draft = await object(core, 'convertDraft', [from('backup-codes', id, 'note')]);
       final done = await object(core, 'convertSave', [
-        {...from('backup-codes', id, 'note'), 'input': draft['note'], 'old': 'delete'},
+        {...from('backup-codes', id, 'note'), 'seen': draft['seen'], 'input': draft['note'], 'old': 'delete'},
       ]);
       expect(core.vault.lists.backupServices, isEmpty);
 
@@ -143,7 +163,7 @@ void main() {
       expect(login['password'], 'Hunter2-hunter2');
 
       await core.call('convertSave', [
-        {...from('note', id, 'login'), 'input': login},
+        {...from('note', id, 'login'), 'seen': draft['seen'], 'input': login},
       ]);
       final logins = await list(core, 'logins');
       expect(logins.single['reprompt'], isTrue);

@@ -40,6 +40,7 @@ export function convertPageSpecs(p: Primitives, inputs: ConvertInputParsers): Co
     convertDraft: from,
     convertSave: {
       ...from,
+      seen: req(text(64, 1)),
       login: opt(inputs.login),
       note: opt(
         obj({

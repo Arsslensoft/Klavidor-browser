@@ -1,5 +1,6 @@
 {
   "convert_action": "Changer le type",
+  "convert_changed": "Cet élément a changé entre-temps. Vérifiez de nouveau le formulaire : il contient maintenant la dernière version.",
   "convert_codesUnsure": "Aucune ligne n’est à coup sûr un code : vérifiez-les toutes.",
   "convert_deleteAsk": "Supprimer définitivement l’original ?",
   "convert_deleteIt": "Le supprimer",

@@ -29,10 +29,10 @@ const pages: readonly ExtensionPage[] = ['popup', 'setup']
 
 /** The core's arguments of a save: the form's input is the member the target names, and nothing else of the message. */
 function saveArgs(message: ConvertSaveRequest): ConvertSave {
-  const { ref, to, labels, passphrase, old } = message
+  const { ref, to, labels, passphrase, seen, old } = message
   const input = to === 'safeCode' ? undefined : message[to]
   if (input === undefined) throw new BackgroundError('refused')
-  return { ref, to, labels, passphrase, input, old }
+  return { ref, to, labels, passphrase, seen, input, old }
 }
 
 export function convertHandlers(c: ConvertContext): ConvertImpl {

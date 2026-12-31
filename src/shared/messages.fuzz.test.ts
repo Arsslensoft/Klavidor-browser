@@ -521,7 +521,7 @@ const pageArgs: Record<string, Spec> = {
     { passphrase: free, password: free },
   ),
   convertSave: rec(
-    { ref: itemRef, to: convertKind, labels: convertLabels },
+    { ref: itemRef, to: convertKind, labels: convertLabels, seen: fc.string({ minLength: 1, maxLength: 64 }) },
     {
       passphrase: free,
       password: free,
