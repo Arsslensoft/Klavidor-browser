@@ -51,7 +51,13 @@ export function convertPageSpecs(p: Primitives, inputs: ConvertInputParsers): Co
           fields: opt(inputs.fields),
         }),
       ),
-      code: opt(obj({ name: req(text(512, 1)), fields: opt(inputs.fields) })),
+      code: opt(
+        obj({
+          name: req(text(512, 1)),
+          note: opt(text(maxConvertedText)),
+          fields: opt(inputs.fields),
+        }),
+      ),
       backupCodes: opt(
         obj({
           name: req(text(200)),
@@ -72,7 +78,14 @@ export function convertPageSpecs(p: Primitives, inputs: ConvertInputParsers): Co
           fields: opt(inputs.fields),
         }),
       ),
-      key: opt(obj({ name: req(text(512)), asSsh: opt(bool) })),
+      key: opt(
+        obj({
+          name: req(text(512)),
+          asSsh: opt(bool),
+          note: opt(text(maxConvertedText)),
+          fields: opt(inputs.fields),
+        }),
+      ),
       old: opt(oneOf('delete', 'keep')),
     },
     convertUndo: { undo: req(id) },

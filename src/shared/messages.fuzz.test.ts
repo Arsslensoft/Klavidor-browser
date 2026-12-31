@@ -521,7 +521,12 @@ const pageArgs: Record<string, Spec> = {
     { passphrase: free, password: free },
   ),
   convertSave: rec(
-    { ref: itemRef, to: convertKind, labels: convertLabels, seen: fc.string({ minLength: 1, maxLength: 64 }) },
+    {
+      ref: itemRef,
+      to: convertKind,
+      labels: convertLabels,
+      seen: fc.string({ minLength: 1, maxLength: 64 }),
+    },
     {
       passphrase: free,
       password: free,
@@ -531,7 +536,7 @@ const pageArgs: Record<string, Spec> = {
         { title: free, text: free },
         { pinned: fc.boolean(), reprompt: fc.boolean(), fields: itemExtras.fields },
       ),
-      code: rec({ name: short(1) }, { fields: itemExtras.fields }),
+      code: rec({ name: short(1) }, { note: free, fields: itemExtras.fields }),
       backupCodes: rec({ name: short(), text: free }, { note: free }),
       card: cardInput,
       identity: identityInput,
@@ -539,7 +544,7 @@ const pageArgs: Record<string, Spec> = {
         { name: free },
         { company: free, email: free, phone: free, address: free, note: free },
       ),
-      key: rec({ name: free }, { asSsh: fc.boolean() }),
+      key: rec({ name: free }, { asSsh: fc.boolean(), note: free, fields: itemExtras.fields }),
     },
   ),
   convertUndo: rec({ undo: short(1) }),
