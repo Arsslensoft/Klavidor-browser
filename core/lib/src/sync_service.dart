@@ -222,6 +222,9 @@ class NoTrust implements KmKeyWrapper {
   Future<bool> usable(String tag) async => false;
 
   @override
+  Future<DateTime?> madeAt(String tag) async => null;
+
+  @override
   Future<Uint8List> unwrap(String tag, Uint8List wrapped) => Future.error(const KmTrustUnavailable());
 
   @override
