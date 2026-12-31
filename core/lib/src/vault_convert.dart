@@ -59,6 +59,15 @@ extension VaultConversion on VaultService {
     if ((entry is Login && _hidden(entry)) || ((entry is Login || entry is SafeCode) && _secretsHidden(entry))) {
       return const CoreFailure('space_hidden', 'an item whose secrets are hidden');
     }
+    final shared = entry.spaceId?.isNotEmpty ?? false;
+    // A safe code's secret makes the words: one that may not leave its space doesn't become a note, which can be moved out
+    if (entry is SafeCode && shared && !(safeCodeOut?.call(entry.spaceId, entry.id) ?? false)) {
+      return const CoreFailure('space_safeCodeStays', 'a safe code that may not leave');
+    }
+    // No other type hides a secret: where a grant hides passwords from some member, that member would read it after a sync
+    if ((entry is Login || entry is SafeCode) && shared && (hiddenFromSomeone?.call(entry.spaceId, entry.id) ?? true)) {
+      return const CoreFailure('space_hidden', 'an item whose secrets a space hides from a member');
+    }
     return null;
   }
 

@@ -43,6 +43,8 @@ class CoreService {
     vault.editGuard = sync.spaces.requireEdit;
     vault.spaceNote = (space, id, {login = false}) => sync.spaces.note(space, id, login: login);
     vault.passwordHides = sync.spaces.hides;
+    vault.safeCodeOut = sync.spaces.mayTakeSafeCodeOut;
+    vault.hiddenFromSomeone = sync.spaces.hidesFromSomeMember;
     vault.passkeyUse = sync.spaces.mayUsePasskey;
     vault.passkeyKeyOut = sync.spaces.mayExportPasskey;
     // An edit that changes a shared login's password takes back the request to change it

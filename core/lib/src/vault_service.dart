@@ -289,6 +289,14 @@ class VaultService {
   /// this account, and the space allows exports (set by the core service). Without it a passkey of a space keeps its key there.
   bool Function(String? space, String entryId)? passkeyKeyOut;
 
+  /// Whether the safe code [entryId] may leave [space]: the space's policy on exports and this account's grant (set by the core
+  /// service). Without it a safe code of a space stays one.
+  bool Function(String? space, String entryId)? safeCodeOut;
+
+  /// Whether a grant on the collection of [entryId] in [space] hides passwords from any member (set by the core service). Without it
+  /// a space's login or safe code changes its type no more.
+  bool Function(String? space, String entryId)? hiddenFromSomeone;
+
   /// Tells the spaces that a login of theirs was edited, so the change-password request on it can be taken back when the edit changed
   /// its password (set by the core service). It never fails the save: the spaces keep what goes wrong.
   Future<void> Function(Login before, Login after)? loginEdited;

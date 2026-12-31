@@ -1229,6 +1229,19 @@ class SpacesService {
     return !hidesPasswordsFrom(hold.chain, hold.account, _passkeyCollection(hold, entryId));
   }
 
+  /// Whether a grant on the collection of [entryId] hides passwords from some member of [space]. A server space whose chain can't
+  /// be read answers yes, and with the entry's collection unknown a grant on any collection counts; a WebDAV space has no grants.
+  bool hidesFromSomeMember(String? space, String entryId) {
+    if (space == null || space.isEmpty || _plainDav(space)) return false;
+    final hold = _holds[space];
+    if (hold == null || !hold.compared) return true;
+    final collection = hold.collections[entryId];
+    final grants = hold.chain.grants;
+    return (collection == null ? grants.values : [grants[collection] ?? const {}]).any(
+      (held) => held.values.any((permission) => permission.hidesPasswords),
+    );
+  }
+
   /// Whether the server space [space] lets its members use shared passkeys (a passkey moved into one that doesn't would be shut away);
   /// always for a WebDAV space, and for a space nobody checked (the move refuses that one as `space_notChecked` further on).
   bool _spaceAllowsPasskeys(String space) {
