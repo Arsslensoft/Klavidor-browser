@@ -136,7 +136,7 @@ void main() {
   group('a login', () {
     test('made from a note keeps the password re-prompt, and no list holds its password', () async {
       final id = await addNote(core, 'Orbit', 'username: sam\npassword: Hunter2-hunter2');
-      await core.call('setReprompt', [ref('note', id), true, password]);
+      await core.call('setItemReprompt', [ref('note', id), true]);
       final draft = await object(core, 'convertDraft', [from('note', id, 'login')]);
       expect(draft['reprompt'], isTrue);
       final login = draft['login']! as Map<String, Object?>;
@@ -148,6 +148,31 @@ void main() {
       final logins = await list(core, 'logins');
       expect(logins.single['reprompt'], isTrue);
       expect(jsonEncode(logins), isNot(contains('Hunter2-hunter2')));
+    });
+  });
+
+  group('an item that asks for the vault password again', () {
+    test('is not made a key or a contact, which can not ask for it', () async {
+      final made = await object(core, 'generateKey', [
+        {'kind': 'ssh', 'algorithm': 'ed25519', 'name': 'laptop'},
+      ]);
+      final exported = await object(core, 'exportKey', [
+        {'id': made['id'], 'purpose': 'show'},
+      ]);
+      await core.call('deleteKey', [made['id']]);
+      final id = await addNote(core, 'Server', '${exported['text']}');
+
+      Future<List<Object?>> offered() async => [for (final target in await list(core, 'convertTargets', [ref('note', id)])) target['kind']];
+      expect(await offered(), containsAll(['key', 'contact']));
+
+      await core.call('setItemReprompt', [ref('note', id), true]);
+      final kinds = await offered();
+      expect(kinds, isNot(contains('key')));
+      expect(kinds, isNot(contains('contact')));
+      expect(kinds, contains('login'));
+      for (final to in ['key', 'contact']) {
+        await expectLater(core.call('convertDraft', [from('note', id, to)]), failure(CoreFailure.invalid));
+      }
     });
   });
 

@@ -74,13 +74,19 @@ extension VaultConversion on VaultService {
       ConvertKind.values.where((kind) => kind.name == name).firstOrNull ??
       (throw const CoreFailure(CoreFailure.invalid, 'no such kind of item'));
 
+  /// Keys and contacts can't ask for the vault password again, so an item that does is never made one: it would lose that protection
+  /// without a word.
+  bool _losesReprompt(VaultEntry<Object?> source, ConvertKind to) =>
+      (to == ConvertKind.key || to == ConvertKind.contact) && itemHasReprompt(itemKindOf(source), source.id);
+
   /// What the item [ref] can become, the types recognised in its content first; none for an item that can't change its type.
   Future<List<Map<String, Object?>>> convertTargetViews(Object? ref) async {
     requireSession();
     final entry = _named(live, parseRef(ref));
     if (entry == null || _convertRefusal(entry) != null) return const [];
     return [
-      for (final target in await convertTargets(entry)) {'kind': target.kind.name, 'suggested': target.suggested},
+      for (final target in await convertTargets(entry))
+        if (!_losesReprompt(entry, target.kind)) {'kind': target.kind.name, 'suggested': target.suggested},
     ];
   }
 
@@ -88,6 +94,9 @@ extension VaultConversion on VaultService {
   Future<Converted> _converted(VaultEntry<Object?> source, ConvertKind to, Map<String, Object?> args, String id) async {
     final labels = args['labels'] is Map<String, Object?> ? args['labels']! as Map<String, Object?> : const <String, Object?>{};
     final passphrase = asString(args['passphrase']);
+    if (_losesReprompt(source, to)) {
+      throw const CoreFailure(CoreFailure.invalid, 'this item asks for the vault password, which that type can not');
+    }
     try {
       return await convertEntry(
         source,
