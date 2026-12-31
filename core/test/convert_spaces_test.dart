@@ -1,5 +1,6 @@
-// Changing the type of a shared item: a safe code leaves its type only where it may leave its space, and a login or safe code none at
-// all where a grant hides passwords from some member, who would read the secret in the new item.
+// Changing the type of a shared item: a safe code leaves its type only where it may leave its space, and an item that holds what is
+// masked (a login, a safe code, any item with a hidden field) none at all where a grant hides passwords from some member, who would
+// read the secret in the new item.
 import 'package:kemlock_core/features/spaces/space_state.dart';
 import 'package:kemlock_core/models/safe_code.dart';
 import 'package:kemlock_extension_core/src/core_service.dart';
@@ -42,6 +43,8 @@ void main() {
 
   late CoreService core;
   late String login;
+  late String plain;
+  late String masked;
   final safeCode = uuid(0x51);
 
   setUp(() async {
@@ -54,11 +57,23 @@ void main() {
             ]))!
             as Map<String, Object?>;
     login = made['id']! as String;
+    Future<String> note(String title, List<Map<String, Object?>> fields) async =>
+        ((await core.call('saveNote', [
+              null,
+              {'title': title, 'text': 'words', 'fields': fields},
+            ]))!
+            as Map<String, Object?>)['id']!
+            as String;
+    plain = await note('Plain', const []);
+    masked = await note('Alarm', [
+      {'name': 'Code', 'kind': 'hidden', 'value': '4711'},
+    ]);
     // As a sync leaves them: in the space
     await core.vault.applyReshaped(
       (held) => listsWith(
         held,
         logins: [for (final item in held.logins) item.inSpace(space)],
+        notes: [for (final item in held.notes) item.copyWith(spaceId: space)],
         safeCodes: [
           SafeCode(id: safeCode, name: 'Family', secret: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', spaceId: space, addedAt: 1, updatedAt: 1),
         ],
@@ -66,7 +81,12 @@ void main() {
     );
   });
 
-  void report(SpaceState state) => core.sync.spaces.report(space, bob.id, state, collections: {login: everyone, safeCode: everyone});
+  void report(SpaceState state) => core.sync.spaces.report(
+    space,
+    bob.id,
+    state,
+    collections: {for (final id in [login, safeCode, plain, masked]) id: everyone},
+  );
 
   Future<List<Object?>> offered(String kind, String id) async => [
     for (final target in (await core.call('convertTargets', [
@@ -101,6 +121,16 @@ void main() {
     expect(await offered('login', login), isEmpty);
     expect(await offered('safe-code', safeCode), isEmpty);
     await expectLater(draft('login', login), failure('space_hidden'));
+  });
+
+  test('an item with a hidden field changes no type where a grant hides passwords, and one without does', () async {
+    report(chain());
+    expect(await offered('note', masked), contains('login'));
+
+    report(chain(hidden: true));
+    expect(await offered('note', masked), isEmpty);
+    await expectLater(draft('note', masked), failure('space_hidden'));
+    expect(await offered('note', plain), contains('login'));
   });
 
   test('neither changes its type while the chain can not be read', () async {

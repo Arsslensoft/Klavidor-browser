@@ -87,12 +87,17 @@ extension VaultConversion on VaultService {
     if (entry is SafeCode && shared && !(safeCodeOut?.call(entry.spaceId, entry.id) ?? false)) {
       return const CoreFailure('space_safeCodeStays', 'a safe code that may not leave');
     }
-    // No other type hides a secret: where a grant hides passwords from some member, that member would read it after a sync
-    if ((entry is Login || entry is SafeCode) && shared && (hiddenFromSomeone?.call(entry.spaceId, entry.id) ?? true)) {
+    // What such a member sees masked may not be masked in another type: where a grant hides passwords, they would read it after a sync
+    if (shared && _holdsMasked(entry) && (hiddenFromSomeone?.call(entry.spaceId, entry.id) ?? true)) {
       return const CoreFailure('space_hidden', 'an item whose secrets a space hides from a member');
     }
     return null;
   }
+
+  /// Whether [entry] holds what a member whose grant hides passwords sees masked: a login's password, a safe code's secret, or any
+  /// item's hidden custom field.
+  bool _holdsMasked(VaultEntry<Object?> entry) =>
+      entry is Login || entry is SafeCode || VaultLinks(this)._fieldsOf(entry).any((field) => field.kind == CustomFieldKind.hidden);
 
   /// The item [ref] (an `ItemRef`) outside the Trash, which may change its type.
   VaultEntry<Object?> _convertSource(Object? ref) {
@@ -228,7 +233,7 @@ extension VaultConversion on VaultService {
 
   String _shownCode(OtpAccount code) => code.name ?? code.issuer;
 
-  /// The websites a draft carries, for a form that has no box for them.
+  /// The websites a draft carries, for a form that has no box for them: each address as it is, two of one host too.
   String _sitesOf(List<WebsiteRule> rules) => [for (final rule in rules) rule.host ?? rule.uri].join(', ');
 
   OtpAccount? _heldCode(OtpAccount code) => live.accounts
