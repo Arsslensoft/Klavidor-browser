@@ -300,14 +300,13 @@ void main() {
   test('a conflict answering a password change is settled by reading the account’s keys', () async {
     final server = _Routes();
     final c = await _context(server.client);
-    server.routes['GET /kem/v1/account/profile'] = (_) =>
-        _json({
-          'userId': c.account.accountId,
-          'email': 'ada@example.com',
-          'authProtocolVersion': 1,
-          'secretKeyVersion': 0,
-          'hasPassword': true,
-        });
+    server.routes['GET /kem/v1/account/profile'] = (_) => _json({
+      'userId': c.account.accountId,
+      'email': 'ada@example.com',
+      'authProtocolVersion': 1,
+      'secretKeyVersion': 0,
+      'hasPassword': true,
+    });
     server.routes['POST /kem/v1/auth/prelogin'] = (_) => _json({
       'authProtocolVersion': 1,
       'kdf': {'memoryKib': 65536, 'iterations': 3, 'parallelism': 4, 'salt': b64urlEncode(Uint8List(16))},
@@ -880,10 +879,7 @@ void main() {
       });
       final c = await _context(server.client, identity: data.identityPublic);
 
-      await expectLater(
-        passwordProof(c, 'wrong', argon2: cheapArgon2, opaque2: _FakeOpaque2(failAuth: true)),
-        _failure('wrongPassword'),
-      );
+      await expectLater(passwordProof(c, 'wrong', argon2: cheapArgon2, opaque2: _FakeOpaque2(failAuth: true)), _failure('wrongPassword'));
     });
 
     test('refuses prelogin protocol downgrade or secret-key stripping before Argon2id runs', () async {

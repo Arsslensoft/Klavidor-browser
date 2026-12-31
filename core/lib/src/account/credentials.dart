@@ -16,7 +16,6 @@ import 'package:kemlock_core/crypto/account/argon2id.dart';
 import 'package:kemlock_core/crypto/account/encoding.dart';
 import 'package:kemlock_core/crypto/account/secret_key.dart';
 import 'package:kemlock_core/crypto/account/secret_key_copy.dart';
-import 'package:kemlock_core/crypto/bytes.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_account_changes.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_api.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_auth_api.dart' show KmPasskeyOptions;
@@ -350,13 +349,7 @@ Future<Object?> changePassword(
   final (proof, credential) = await _engine(() async {
     final account = await changes.profile();
     final proved = await changes.proveCurrent(account, current, secretKey: held);
-    final record = await changes.newCredential(
-      account,
-      c.account,
-      next,
-      secretKey: held,
-      provedSecretKeyVersion: proved.secretKeyVersion,
-    );
+    final record = await changes.newCredential(account, c.account, next, secretKey: held, provedSecretKeyVersion: proved.secretKeyVersion);
     return (proved.body, record);
   });
   return _replacePassword(c, proof, credential, signOutOthers: signOutOthers, code: code);
