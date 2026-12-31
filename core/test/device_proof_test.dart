@@ -67,8 +67,8 @@ class _Store implements KmSecondKeyStore {
 }
 
 void main() {
-  test('the extension says it does the second proof', () {
-    expect(extensionClientFeatures, contains(kmDeviceProofFeature));
+  test('the extension names everything it supports', () {
+    expect(extensionClientFeatures, ['opaque2', 'passkey-mldsa', kmDeviceProofFeature]);
   });
 
   test('a renewal signs with the second key, and a lost one stops before anything is sent', () async {

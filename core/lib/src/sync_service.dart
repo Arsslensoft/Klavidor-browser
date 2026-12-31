@@ -154,7 +154,7 @@ const _removalListLimit = 200;
 
 /// What the extension supports, as it tells a server that takes it (`clientFeatures`): at a sign-in and at every renewal of
 /// its session, so the same list goes to each [KmApi] that makes one and to [KmHost].
-const extensionClientFeatures = ['passkey-mldsa', kmDeviceProofFeature];
+const extensionClientFeatures = ['opaque2', 'passkey-mldsa', kmDeviceProofFeature];
 
 /// The key version of an unfinished replacement whose Secret Key the server refused at a sign-in.
 const _refusedUnfinishedKey = 'backmycodes_kemlock_unfinished_refused';
