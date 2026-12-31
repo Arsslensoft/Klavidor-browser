@@ -214,13 +214,19 @@ class NoTrust implements KmKeyWrapper {
   String get protection => DeviceKeyProtection.browser;
 
   @override
-  Future<void> create(String tag) => Future.error(const KmTrustUnavailable());
+  bool get makesTrust3 => false;
+
+  @override
+  Future<Uint8List> createAndWrap(String tag, Uint8List key) => Future.error(const KmTrustUnavailable());
 
   @override
   Future<bool> exists(String tag) async => false;
 
   @override
-  Future<Uint8List> wrap(String tag, Uint8List key) => Future.error(const KmTrustUnavailable());
+  Future<bool> usable(String tag, {Uint8List? wrapped}) async => false;
+
+  @override
+  Future<DateTime?> madeAt(String tag) async => null;
 
   @override
   Future<Uint8List> unwrap(String tag, Uint8List wrapped) => Future.error(const KmTrustUnavailable());
