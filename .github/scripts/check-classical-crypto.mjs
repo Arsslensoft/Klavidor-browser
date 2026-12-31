@@ -154,6 +154,19 @@ const withoutHashComments = (text) =>
     )
     .join('\n')
 
+function withoutXmlComments(text) {
+  let out = '';
+  let at = 0;
+  for (;;) {
+    const start = text.indexOf('<!--', at);
+    if (start < 0) return out + text.slice(at);
+    out += text.slice(at, start);
+    const end = text.indexOf('-->', start + 4);
+    if (end < 0) return out;
+    at = end + 3;
+  }
+}
+
 /** The algorithms the code of `path` names. */
 export function algorithmsIn(path, text) {
   const how = kind(path)
@@ -161,7 +174,7 @@ export function algorithmsIn(path, text) {
   let code = text
   if (how === 'slash') code = withoutSlashComments(text, extname(path))
   else if (how === 'hash') code = withoutHashComments(text)
-  else if (how === 'xml') code = text.replace(/<!--[\s\S]*?-->/g, '')
+  else if (how === 'xml') code = withoutXmlComments(text)
   return Object.keys(ALGORITHMS).filter((name) => ALGORITHMS[name].test(code))
 }
 
