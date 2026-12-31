@@ -22,6 +22,7 @@ import { keysPageSpecs } from './keys-messages'
 import { toolsPageSpecs } from './tools-messages'
 import { usernamePageSpecs } from './username-messages'
 import { reportsPageSpecs } from './reports-messages'
+import { convertPageSpecs } from './convert-messages'
 import { trashPageSpecs } from './trash-messages'
 import { fillPageSpecs } from './fill-messages'
 import { uiPageSpecs } from './ui-messages'
@@ -912,6 +913,16 @@ const pageSpecs: PageSpecs = {
   ...reportsPageSpecs({ bad, text, id, bool, int, oneOf, list, obj, req, opt }),
   // The Trash's requests (src/shared/trash-messages.ts)
   ...trashPageSpecs({ bad, text, id, bool, int, oneOf, list, obj, req, opt }),
+  ...convertPageSpecs(
+    { bad, text, id, bool, int, oneOf, list, obj, req, opt },
+    {
+      itemRef,
+      login: loginInput,
+      card: cardInput,
+      identity: identityInput,
+      fields: list(fieldInput, maxFieldRows),
+    },
+  ),
   // Added by fill: the excluded sites, the popup's confirmation and an image's code (src/shared/fill-messages.ts)
   ...fillPageSpecs({ bad, text, id, bool, int, oneOf, list, obj, req, opt }),
   // The browser shell's requests (src/shared/ui-messages.ts)

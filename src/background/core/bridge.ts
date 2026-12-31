@@ -305,10 +305,16 @@ export const methods = [
   'restoreFromTrash',
   'deleteFromTrash',
   'emptyTrash',
+  // A change of an item's type (src/shared/convert-api.ts)
+  'convertTargets',
+  'convertDraft',
+  'convertSave',
+  'convertUndo',
 ] as const satisfies readonly (keyof CoreApi)[]
 
 /** The methods that answer nothing: the Dart side's `null` is `undefined` here. */
 const answersNothing = new Set<string>([
+  'convertUndo',
   'createVault',
   'lock',
   'removeVault',
