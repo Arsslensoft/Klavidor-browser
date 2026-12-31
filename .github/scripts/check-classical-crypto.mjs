@@ -155,15 +155,15 @@ const withoutHashComments = (text) =>
     .join('\n')
 
 function withoutXmlComments(text) {
-  let out = '';
-  let at = 0;
+  let out = ''
+  let at = 0
   for (;;) {
-    const start = text.indexOf('<!--', at);
-    if (start < 0) return out + text.slice(at);
-    out += text.slice(at, start);
-    const end = text.indexOf('-->', start + 4);
-    if (end < 0) return out;
-    at = end + 3;
+    const start = text.indexOf('<!--', at)
+    if (start < 0) return out + text.slice(at)
+    out += text.slice(at, start)
+    const end = text.indexOf('-->', start + 4)
+    if (end < 0) return out
+    at = end + 3
   }
 }
 
