@@ -2168,6 +2168,29 @@ class SpacesService {
     return newId;
   }
 
+  /// Puts the new entry [to] in the collection of [from], which it takes the place of (a change of type), before it is written: the
+  /// scope state names it, so the run that writes it seals it under that collection's key. Nothing to do for the vault's own items and
+  /// a WebDAV space, which has no collections.
+  Future<void> keepCollection(String? space, String from, String to) async {
+    if (space == null || space.isEmpty || _plainDav(space)) return;
+    final hold = _holds[space];
+    final collection = hold == null ? null : _collectionOf(hold, from);
+    if (hold == null || collection == null) throw const CoreFailure('space_notChecked', 'the space has not been checked yet');
+    final held = _host.scopeStates[space] ?? const ScopeState(known: []);
+    _host.scopeStates[space] = ScopeState(
+      known: held.known,
+      lastSyncAt: held.lastSyncAt,
+      extra: withSpaceCollections(held.extra, {...spaceCollectionsOf(held.extra), to: collection}),
+    );
+    await _host.saveScopeStates();
+    _holds[space] = SpaceHold(
+      chain: hold.chain,
+      account: hold.account,
+      collections: {...hold.collections, to: collection},
+      compared: hold.compared,
+    );
+  }
+
   /// Puts the entry [id] of [kind], which is in the server space [space], in its collection [collection] (SP-L1; the web vault's
   /// `recollect`). The entry keeps its id: the scope state names the new collection and the entry is stamped changed, so the next run
   /// writes it there (sealed under that collection's key, with `If-Match`), which the server allows with edit on both collections. An

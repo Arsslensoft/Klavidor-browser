@@ -47,6 +47,7 @@ class CoreService {
     vault.passkeyKeyOut = sync.spaces.mayExportPasskey;
     // An edit that changes a shared login's password takes back the request to change it
     vault.loginEdited = sync.spaces.afterLoginEdit;
+    vault.keepCollection = sync.spaces.keepCollection;
     // A link names an entry whose id isn't a UUID by the Klavidor Server account's own
     vault.accountOwner = () {
       final target = sync.kemlockTarget;
@@ -300,6 +301,11 @@ class CoreService {
     'restoreFromTrash',
     'deleteFromTrash',
     'emptyTrash',
+    // A change of an item's type (vault_convert.dart)
+    'convertTargets',
+    'convertDraft',
+    'convertSave',
+    'convertUndo',
   };
 
   String _string(List<Object?> args, int at) {
@@ -500,6 +506,8 @@ class CoreService {
     'addCode',
     'addContacts',
     'changePassword',
+    'convertSave',
+    'convertUndo',
     'createPasskey',
     'createVault',
     'deleteBackupService',
@@ -920,6 +928,16 @@ class CoreService {
         return null;
       case 'saveBackupCodes':
         return vault.saveBackupCodes(_string(args, 0), _object(args, 1));
+      // A change of an item's type (vault_convert.dart)
+      case 'convertTargets':
+        return vault.convertTargetViews(_object(args, 0));
+      case 'convertDraft':
+        return vault.convertDraft(_object(args, 0));
+      case 'convertSave':
+        return vault.saveConversion(_object(args, 0));
+      case 'convertUndo':
+        await vault.undoConversion(_string(args, 0));
+        return null;
       // Notes, cards and identities (vault_items.dart)
       case 'notes':
         return vault.notes();
