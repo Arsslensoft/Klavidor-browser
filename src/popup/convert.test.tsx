@@ -192,6 +192,21 @@ describe('Change type', () => {
     })
   })
 
+  it('says the earlier versions stay only where the original can not be deleted', async () => {
+    let asks = false
+    const root = await open({
+      convertDraft: (() => ({ ...toCodes, asks, notices: ['historyStays'] })) as never,
+    })
+    await choose(root, t('extras_kind_backup_codes'))
+    expect(text(root)).toContain(t('convert_historyStays'))
+
+    await click(button(root, t('popup_cancel')))
+    asks = true
+    await choose(root, t('extras_kind_backup_codes'))
+    expect(text(root)).toContain(t('convert_noticeNoTrash'))
+    expect(text(root)).not.toContain(t('convert_historyStays'))
+  })
+
   it('asks what becomes of an original with no Trash', async () => {
     const root = await open({ convertDraft: (() => ({ ...toCodes, asks: true })) as never })
     await choose(root, t('extras_kind_backup_codes'))

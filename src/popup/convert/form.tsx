@@ -29,7 +29,8 @@ export function ConvertNotices(props: { convert: ConvertForm }) {
               : 'convert_notice',
         )}
       </Notice>
-      {notices.includes('historyStays') && <Notice>{t('convert_historyStays')}</Notice>}
+      {/* An original with no Trash may be deleted, and its earlier versions with it */}
+      {notices.includes('historyStays') && !asks && <Notice>{t('convert_historyStays')}</Notice>}
       {notices.includes('codesUnsure') && <Notice kind="warn">{t('convert_codesUnsure')}</Notice>}
     </>
   )
