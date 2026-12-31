@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LoginView, NoteView } from '../shared/api'
 import type { ConvertDraft, Converted } from '../shared/convert-api'
-import { harness, popup, useClock, type Harness } from './test/harness'
+import { harness, popup, setup, useClock, type Harness } from './test/harness'
 
 const refused = { ok: false, error: 'repromptRequired' }
 const labels = {}
@@ -39,7 +39,7 @@ async function addNote(): Promise<{ kind: 'note'; id: string }> {
 const backupCodes = { name: 'Orbit', text: codes }
 
 describe('a change of type', () => {
-  it('is for the popup and the setup tab only', async () => {
+  it('is for the popup only', async () => {
     const ref = await addNote()
     for (const message of [
       { kind: 'convertTargets', ref } as const,
@@ -47,10 +47,11 @@ describe('a change of type', () => {
       { kind: 'convertSave', ref, to: 'backupCodes', labels, seen: 'x', backupCodes } as const,
       { kind: 'convertUndo', undo: 'x' } as const,
     ]) {
-      expect(await h.send(message, unlockTab), message.kind).toEqual({
-        ok: false,
-        error: 'refused',
-      })
+      for (const sender of [unlockTab, setup])
+        expect(await h.send(message, sender), message.kind).toEqual({
+          ok: false,
+          error: 'refused',
+        })
     }
     expect(h.core.calls).not.toContain('convertDraft')
     expect(h.core.calls).not.toContain('convertSave')

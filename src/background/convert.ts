@@ -1,5 +1,5 @@
 // The page requests of a change of type (src/shared/convert-api.ts): what an item can become, the new item as that type's form takes
-// it, the save and its Undo. Each is for the popup or the setup tab only, after the sender is checked and the vault is known to be
+// it, the save and its Undo. Each is for the popup (in its own window, a tab or a panel) only, after the sender is checked and the vault is known to be
 // open. A draft shows the item's secrets to a form, and saving moves them into an item that may not ask for the password, so both ask
 // for it when the item does. The core does the work, and refuses a read-only item and one whose secrets are hidden.
 import type { ItemRef, PageRequest } from '../shared/api'
@@ -25,7 +25,7 @@ export type ConvertImpl = {
   ) => ReturnType<ConvertPageApi[K]>
 }
 
-const pages: readonly ExtensionPage[] = ['popup', 'setup']
+const pages: readonly ExtensionPage[] = ['popup']
 
 /** The core's arguments of a save: the form's input is the member the target names, and nothing else of the message. */
 function saveArgs(message: ConvertSaveRequest): ConvertSave {
