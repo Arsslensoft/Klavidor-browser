@@ -150,6 +150,10 @@ typedef RemovalItem = ({String name, String kind});
 /// The most entries a "Review" list names.
 const _removalListLimit = 200;
 
+/// What the extension supports, as it tells a server that takes it (`clientFeatures`): at a sign-in and at every renewal of
+/// its session, so the same list goes to each [KmApi] that makes one and to [KmHost].
+const extensionClientFeatures = ['passkey-mldsa'];
+
 /// The key version of an unfinished replacement whose Secret Key the server refused at a sign-in.
 const _refusedUnfinishedKey = 'backmycodes_kemlock_unfinished_refused';
 
@@ -966,7 +970,7 @@ class SyncService implements SpacesHost {
         : const <KmSecretKeyV2>[];
     final aside = asides.firstOrNull;
     final signIn = KmSignIn(
-      api: KmApi(client, proofs: proofs, clock: _clock),
+      api: KmApi(client, proofs: proofs, clock: _clock, clientFeatures: extensionClientFeatures),
       server: server,
       device: _deviceInfo(),
       opaque: opaque(),
@@ -1832,6 +1836,7 @@ class SyncService implements SpacesHost {
     anchors: kmAnchorsOf(anchors, _vault.requireSession()),
     clock: _clock,
     reads: KmReads(clock: _clock),
+    clientFeatures: extensionClientFeatures,
     // Server matching (the duplicate cleaner): how a login's site is read for its `cred` tags, what the server suggested, and the
     // switch following the server's
     dedupSites: () async => SiteResolver(registrable: _vault.matcher.registrable, isShared: isSharedHost),

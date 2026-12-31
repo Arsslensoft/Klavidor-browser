@@ -157,7 +157,7 @@ extension SyncAccount on SyncService {
       final server = kmServerUrl(input['server']! as String);
       final client = _vault.platform.clientFor(null);
       try {
-        final api = KmApi(client, clock: _clock);
+        final api = KmApi(client, clock: _clock, clientFeatures: extensionClientFeatures);
         // A server that isn't a Klavidor Server stops here, before anything is derived from the password
         final config = await api.config(server);
         if (token.isEmpty && !await signupsOpen(api, server)) return {'step': 'error', 'problem': 'signupsClosed'};
