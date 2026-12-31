@@ -234,7 +234,7 @@ extension VaultConversion on VaultService {
   String _shownCode(OtpAccount code) => code.name ?? code.issuer;
 
   /// The websites a draft carries, for a form that has no box for them: each address as it is, two of one host too.
-  String _sitesOf(List<WebsiteRule> rules) => [for (final rule in rules) rule.host ?? rule.uri].join(', ');
+  String _sitesOf(List<WebsiteRule> rules) => [for (final rule in rules) rule.uri].join(', ');
 
   OtpAccount? _heldCode(OtpAccount code) => live.accounts
       .where((held) => held.issuer == code.issuer && comparableSecret(held.secret) == comparableSecret(code.secret))

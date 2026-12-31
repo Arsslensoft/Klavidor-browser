@@ -233,6 +233,37 @@ void main() {
     expect((await list(core, 'keys')).single['id'], back['id']);
   });
 
+  test('two addresses of one host both stay when a login becomes a code or recovery codes', () async {
+    const addresses = ['https://orbit.test/admin', 'https://orbit.test/shop'];
+    for (final to in ['code', 'backupCodes']) {
+      final login =
+          (await object(core, 'saveLogin', [
+                null,
+                {
+                  'name': 'Orbit $to',
+                  'username': 'sam',
+                  'password': 'Hunter2-hunter2',
+                  'websites': <String>[],
+                  'websiteRules': [
+                    for (final uri in addresses) {'uri': uri, 'match': 'default'},
+                  ],
+                  'note': 'totp: JBSWY3DPEHPK3PXP\n$codes',
+                },
+              ]))['id']!
+              as String;
+      final draft = await object(core, 'convertDraft', [from('login', login, to)]);
+      final shown = draft[to]! as Map<String, Object?>;
+      // The website box is read only: the save says nothing of it
+      expect(shown['website'], addresses.join(', '));
+      final input = to == 'code' ? {'name': 'Orbit'} : {'name': shown['name'], 'text': shown['text']};
+      await core.call('convertSave', [
+        {...from('login', login, to), 'seen': draft['seen'], 'input': input},
+      ]);
+    }
+    expect([for (final rule in core.vault.lists.accounts.single.rules) rule.uri], addresses);
+    expect([for (final rule in core.vault.lists.backupServices.single.rules) rule.uri], addresses);
+  });
+
   group('a login', () {
     test('made from a note keeps the password re-prompt, and no list holds its password', () async {
       final id = await addNote(core, 'Orbit', 'username: sam\npassword: Hunter2-hunter2');
