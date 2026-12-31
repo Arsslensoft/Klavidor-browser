@@ -901,11 +901,9 @@ void main() {
       server.routes['GET /kem/v1/config'] = (_) => _json(data.config);
       final c = await _context(server.client);
 
-      await expectLater(freshProof(c, password: 'my password', argon2: spyArgon2), _failure(CoreFailure.failed));
-      await expectLater(
-        deleteAccount(c, typed: 'me@example.com', password: 'my password', argon2: spyArgon2),
-        _failure(CoreFailure.failed),
-      );
+      // Said as "sign in again": that sign-in then refuses the older protocol by name
+      await expectLater(freshProof(c, password: 'my password', argon2: spyArgon2), _failure('signInAgain'));
+      await expectLater(deleteAccount(c, typed: 'me@example.com', password: 'my password', argon2: spyArgon2), _failure('signInAgain'));
       expect(kdfRan, isFalse);
       expect(server.bodies.containsKey('POST /kem/v1/auth/opaque/start'), isFalse);
 
