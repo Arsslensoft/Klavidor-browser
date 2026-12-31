@@ -1,0 +1,30 @@
+# Files that may use P-256, Ed25519, X25519, RSA or ristretto255, for check-classical-crypto.mjs.
+# One entry a line: a path, then why. "Partner" names the post-quantum half used beside it; "Outside"
+# who needs the older algorithm. Protocol code is Klavidor-core's, with its own list.
+
+# Tests
+*.test.ts  Tests of the listed code.
+*.test.tsx  Tests of the listed code.
+core/test/  Tests of the listed code.
+tests/  Browser tests of the listed code.
+src/background/test/  Test support for passkeys.
+src/background/core/fake.ts  The test double of the core.
+src/background/core/fake-keys.ts  The test double of the core's keys.
+src/background/core/fake-passkeys.ts  The test double of the core's passkeys.
+
+# Our own protocols
+core/lib/src/js/device_keys.dart  The P-256 device key; partner: its ML-DSA-87 key.
+core/lib/src/web_manifest.dart  The web vault's signature; partner: ML-DSA-87.
+src/background/web-integrity.ts  Passes the web vault's two signatures to the core; partner: ML-DSA-87.
+src/shared/web-check.ts  Names both signatures; partner: ML-DSA-87.
+src/shared/web-manifest-keys.ts  The signing public keys; partner: ML-DSA-87.
+
+# SSH, signing and PGP keys people make or import: other programs need these formats, and the
+# post-quantum types are offered first
+src/popup/keys/add-key.tsx  Outside: offers key types; post-quantum first.
+src/popup/keys/parts.tsx  Outside: names key types and warns that one is not post-quantum.
+src/popup/keys/tools-sign.tsx  Outside: an SSH public key's example.
+src/shared/keys-api.ts  Outside: names key types and warnings.
+
+# Stores
+.github/scripts/publish-chrome.mjs  Outside: Google's API takes RSA service account signatures.

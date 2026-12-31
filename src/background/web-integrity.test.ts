@@ -5,7 +5,7 @@ import { installChromeMock, type ChromeMock } from './test/chrome-mock'
 import { compareReleases, isWebVaultPage, WebIntegrity } from './web-integrity'
 
 const server = 'https://vault.example'
-const keys = [{ keyId: 'k1', ed25519: 'ed-public', mldsa65: 'pq-public' }]
+const keys = [{ keyId: 'k1', ed25519: 'ed-public', mldsa87: 'pq-public' }]
 
 let mock: ChromeMock
 let served: Map<string, string>
@@ -44,7 +44,7 @@ async function serve(
   if (signature !== null)
     served.set(
       `${server}/web-manifest.sig.json`,
-      JSON.stringify({ keyId: 'k1', ed25519: signature, mldsa65: signature }),
+      JSON.stringify({ keyId: 'k1', ed25519: signature, mldsa87: signature }),
     )
 }
 
@@ -62,7 +62,7 @@ beforeEach(async () => {
   now = 1_000_000
   fetched.mockClear()
   checker = new WebIntegrity({
-    verify: async (input) => input.ed25519 === 'signed' && input.mldsa65 === 'signed',
+    verify: async (input) => input.ed25519 === 'signed' && input.mldsa87 === 'signed',
     warn: async (_server, problem) => void warned.push(problem),
     now: () => now,
     settle: async () => undefined,
@@ -251,7 +251,7 @@ describe('what a server does between two looks', () => {
 describe('before anything is said', () => {
   const withSettle = (settle: () => Promise<unknown>) =>
     new WebIntegrity({
-      verify: async (input) => input.ed25519 === 'signed' && input.mldsa65 === 'signed',
+      verify: async (input) => input.ed25519 === 'signed' && input.mldsa87 === 'signed',
       warn: async (_server, problem) => void warned.push(problem),
       now: () => now,
       settle: async () => void (await settle()),
