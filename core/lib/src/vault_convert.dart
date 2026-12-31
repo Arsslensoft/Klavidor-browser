@@ -116,7 +116,8 @@ extension VaultConversion on VaultService {
     final entry = _named(live, parseRef(ref));
     if (entry == null || _convertRefusal(entry) != null) return const [];
     return [
-      for (final target in await convertTargets(entry, reprompt: _asksAgain(entry))) {'kind': target.kind.name, 'suggested': target.suggested},
+      for (final target in await convertTargets(entry, reprompt: _asksAgain(entry)))
+        {'kind': target.kind.name, 'suggested': target.suggested},
     ];
   }
 
