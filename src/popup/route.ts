@@ -35,7 +35,7 @@ export type Route =
   | { name: 'sends' }
   | { name: 'send'; id: string }
   // Keys, contacts and the PGP tools, which keep their own pages (src/popup/keys)
-  | { name: 'keys'; start?: KeysRoute }
+  | { name: 'keys'; start?: KeysRoute; under?: KeysRoute }
   // Added by tools: the vault tools' pages (src/popup/tools/)
   | ToolsRoute
   // Notes, cards and identities (items.css, note-page.tsx, card-page.tsx, identity-page.tsx)

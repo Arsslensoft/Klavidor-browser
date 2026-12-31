@@ -1,5 +1,6 @@
-// The page of an item a change of type made, or gave back.
+// The pages a change of type goes to and comes back to.
 import type { ItemRef } from '../../shared/api'
+import type { KeysRoute } from '../keys/route'
 import type { Route } from '../route'
 
 export function routeOfItem(ref: ItemRef): Route {
@@ -26,4 +27,15 @@ export function routeOfItem(ref: ItemRef): Route {
     default:
       return { name: 'home' }
   }
+}
+
+/** The pages under a change of type of `ref`. The keys screens keep their own place, so the item's is written on their page. */
+export function pagesUnder(pages: Route[], ref: ItemRef): Route[] {
+  const at = pages.at(-1)
+  const item = routeOfItem(ref)
+  if (at?.name !== 'keys' || item.name !== 'keys') return pages
+  // Opened on the item itself: leaving goes back there as it is
+  if (at.start !== undefined && 'id' in at.start && at.start.id === ref.id) return pages
+  const list: KeysRoute = { name: 'list', tab: ref.kind === 'contact' ? 'contacts' : 'keys' }
+  return [...pages.slice(0, -1), { ...item, under: list }]
 }

@@ -13,7 +13,7 @@ import { CardPage, EditCard } from './card-page'
 import { BackupEditPage, CodeEditPage } from './code-edit'
 import { ConvertNav } from './convert/nav'
 import { ConvertPage } from './convert/page'
-import { routeOfItem } from './convert/route'
+import { pagesUnder, routeOfItem } from './convert/route'
 import { rememberClipboardSeconds } from './copy'
 import { loadVault, type Vault } from './data'
 import { EditLogin } from './edit'
@@ -319,7 +319,7 @@ function Unlocked(props: {
         return <SendPage id={route.id} vault={vault} onBack={back} />
       // Added by sends (end)
       case 'keys':
-        return <KeysScreen start={route.start} onBack={back} />
+        return <KeysScreen start={route.start} under={route.under} onBack={back} />
       // Notes, cards and identities: after a save the new page replaces the edit page over Home
       case 'note':
         return <NotePage id={route.id} vault={vault} onBack={back} onRoute={go} />
@@ -379,7 +379,8 @@ function Unlocked(props: {
   }
 
   /** An item page's "Change type" opens the new type's form over it. */
-  const change = (ref: ItemRef, to: ConvertKind) => go({ name: 'convert', ref, to })
+  const change = (ref: ItemRef, to: ConvertKind) =>
+    setStack((previous) => [...pagesUnder(previous, ref), { name: 'convert', ref, to }])
   const provided = (child: ComponentChild) => (
     <ConvertNav.Provider value={change}>{child}</ConvertNav.Provider>
   )
