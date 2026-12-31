@@ -201,6 +201,8 @@ extension VaultConversion on VaultService {
       final OtpAccount code => {
         'issuer': _shownCode(code),
         'account': code.label,
+        if (code.rules.isNotEmpty) 'website': _sitesOf(code.rules),
+        'note': ?code.note,
         // The same account is saved already
         if (_heldCode(code) case final held?) 'existing': _codeView(held, live.accounts.indexOf(held)),
       },
@@ -208,6 +210,7 @@ extension VaultConversion on VaultService {
         'name': service.serviceName,
         'text': [for (final code in service.codes) code.code].join('\n'),
         'note': ?service.note,
+        if (service.rules.isNotEmpty) 'website': _sitesOf(service.rules),
       },
       final Contact contact => {
         'name': contact.name,
@@ -223,6 +226,9 @@ extension VaultConversion on VaultService {
   }
 
   String _shownCode(OtpAccount code) => code.name ?? code.issuer;
+
+  /// The websites a draft carries, for a form that has no box for them.
+  String _sitesOf(List<WebsiteRule> rules) => [for (final rule in rules) rule.host ?? rule.uri].join(', ');
 
   OtpAccount? _heldCode(OtpAccount code) => live.accounts
       .where((held) => held.issuer == code.issuer && comparableSecret(held.secret) == comparableSecret(code.secret))
@@ -253,6 +259,8 @@ extension VaultConversion on VaultService {
       'fingerprint': fingerprint,
       'userIds': parsed.pgp?.userIdsMainFirst ?? const <String>[],
       'canBeSsh': parsed.hasSshForm && parsed.kind != crypto.KeyKind.ssh,
+      'note': ?key.note,
+      'expiresOn': ?key.expiresOn,
       if (warnings.isNotEmpty) 'warnings': cryptoWarningsView(warnings),
       if (held != null) 'held': {'id': held.id, 'name': held.name},
     };
@@ -408,6 +416,9 @@ extension VaultConversion on VaultService {
     // A note can hold the free text of the item this one takes the place of, which is longer than a detail: it is never cut
     String? noteText(String? held) => text('note', max: held != null && held.length > noteTextLimit ? held.length : noteTextLimit);
 
+    // The note of a form that may not show one: left alone unless the form holds it
+    Object? typedNote() => !input.containsKey('note') ? keep : (asString(input['note']).trim().isEmpty ? unset : asString(input['note']));
+
     switch (draft) {
       case final Login login:
         final name = text('name');
@@ -483,7 +494,7 @@ extension VaultConversion on VaultService {
         final name = text('name');
         if (name == null) throw const CoreFailure(CoreFailure.invalid, 'a code needs a name');
         if (_heldCode(code) != null) throw const CoreFailure(CoreFailure.duplicate, 'this code is saved already');
-        return code.copyWith(name: name == _shownCode(code) ? keep : name, fields: fields);
+        return code.copyWith(name: name == _shownCode(code) ? keep : name, note: typedNote(), fields: fields);
       case final BackupService service:
         final name = text('name', max: 200);
         final codes = parseCodes(asString(input['text']));
@@ -496,7 +507,7 @@ extension VaultConversion on VaultService {
         return service.copyWith(
           serviceName: name,
           codes: [for (final code in codes) held[code] ?? BackupCode(code: code)],
-          note: !input.containsKey('note') ? keep : (asString(input['note']).trim().isEmpty ? unset : asString(input['note'])),
+          note: typedNote(),
           fields: fields,
         );
       case final Contact contact:
@@ -511,11 +522,12 @@ extension VaultConversion on VaultService {
           note: asString(input['note']).trim().isEmpty ? unset : asString(input['note']),
           fields: fields,
         );
-      case final VaultKey key:
+      case final VaultKey drafted:
         final name = text('name');
         if (name == null) throw const CoreFailure(CoreFailure.invalid, 'a key needs a name');
-        if (_heldKey(key) case final held?) throw CoreFailure(CoreFailure.duplicate, held.name);
-        if (input['asSsh'] != true) return key.copyWith(name: name, fields: fields);
+        if (_heldKey(drafted) case final held?) throw CoreFailure(CoreFailure.duplicate, held.name);
+        final key = drafted.copyWith(name: name, note: typedNote(), fields: fields);
+        if (input['asSsh'] != true) return key;
         final parsed = parsedKeyOf(key);
         if (!parsed.hasSshForm) throw const CoreFailure(CoreFailure.invalid, 'this key has no SSH form');
         return vaultKeyOf(parsed.withKind(crypto.KeyKind.ssh), id: key.id, name: name, origin: key.origin).copyWith(

@@ -266,6 +266,88 @@ describe('Change type', () => {
   })
 })
 
+describe('what a draft carries that the form has no box for', () => {
+  const hidden = { name: 'Password', kind: 'hidden' as const, value: 'Hunter2-hunter2' }
+  const values = () =>
+    [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea')].map(
+      (box) => ({ value: box.value, type: box.type }),
+    )
+
+  it('is shown with recovery codes, hidden values masked, and saved', async () => {
+    const root = await open({
+      convertDraft: (() => ({
+        ...toCodes,
+        fields: [hidden],
+        backupCodes: { ...toCodes.backupCodes!, website: 'orbit.test' },
+      })) as never,
+    })
+    await choose(root, t('extras_kind_backup_codes'))
+    expect(values()).toContainEqual({ value: 'orbit.test', type: 'text' })
+    expect(values()).toContainEqual({ value: 'Hunter2-hunter2', type: 'password' })
+    await previewed()
+    await submit(form(root))
+    expect(background.of('convertSave')[0]?.args).toMatchObject({
+      backupCodes: { fields: [hidden] },
+    })
+  })
+
+  it('is shown with a one-time code, and saved', async () => {
+    const found = { issuer: 'Orbit', account: 'sam', website: 'orbit.test', note: 'spare phone' }
+    const root = await open({
+      convertTargets: (() => [{ kind: 'code', suggested: true }]) as never,
+      convertDraft: (() => ({ ...blank, kind: 'code', code: found, fields: [hidden] })) as never,
+    })
+    await choose(root, t('extras_kind_otp'))
+    expect(text(root)).toContain('orbit.test')
+    expect(values()).toContainEqual({ value: 'spare phone', type: 'textarea' })
+    expect(values()).toContainEqual({ value: 'Hunter2-hunter2', type: 'password' })
+    await click(button(root, t('popup_add')))
+    expect(background.of('convertSave')[0]?.args).toMatchObject({
+      code: { name: 'Orbit', note: 'spare phone', fields: [hidden] },
+    })
+  })
+
+  it('is shown with a contact, a password among its fields masked', async () => {
+    const root = await open({
+      convertTargets: (() => [{ kind: 'contact', suggested: false }]) as never,
+      convertDraft: (() => ({
+        ...blank,
+        kind: 'contact',
+        contact: { name: 'Sam' },
+        fields: [hidden],
+      })) as never,
+    })
+    await choose(root, t('extras_kind_contact'))
+    expect(values()).toContainEqual({ value: 'Hunter2-hunter2', type: 'password' })
+  })
+
+  it('offers a new login no code to link, so never the one being changed', async () => {
+    const login = { name: 'Orbit', username: 'sam', password: 'p', websites: [], websiteRules: [] }
+    const root = await open({
+      convertDraft: (() => ({ ...blank, kind: 'login', login })) as never,
+    })
+    await choose(root, t('extras_kind_login'))
+    expect(input(root, t('popup_fieldName'))?.value).toBe('Orbit')
+    expect(input(root, t('popup_twoStepCode'))).toBeNull()
+    expect(text(root)).not.toContain(t('extras_linksTitle'))
+  })
+
+  it('is shown with a key: its note, its expiry and its fields', async () => {
+    const key = { ...toKey.key!, note: 'the laptop key', expiresOn: '2030-01-01' }
+    const root = await open({
+      convertDraft: (() => ({ ...toKey, fields: [hidden], key })) as never,
+    })
+    await choose(root, t('extras_kind_key'))
+    expect(values()).toContainEqual({ value: 'the laptop key', type: 'textarea' })
+    expect(values()).toContainEqual({ value: '2030-01-01', type: 'text' })
+    expect(values()).toContainEqual({ value: 'Hunter2-hunter2', type: 'password' })
+    await submit(root.querySelector('form.keys-form'))
+    expect(background.of('convertSave')[0]?.args).toMatchObject({
+      key: { note: 'the laptop key', fields: [hidden] },
+    })
+  })
+})
+
 describe('the pages under a change of type', () => {
   const home = { name: 'home' } as const
 

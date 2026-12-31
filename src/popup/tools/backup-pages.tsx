@@ -19,7 +19,7 @@ import type { Vault } from '../data'
 import { repromptCancelled, withReprompt } from '../reprompt'
 import { useDraft } from '../use-draft'
 import { isStale, toolsError } from './errors'
-import { ConvertNotices, type ConvertForm } from '../convert/form'
+import { ConvertNotices, useCarried, type ConvertForm } from '../convert/form'
 import { ChangeType } from '../convert/nav'
 import { ask } from '../send'
 import type { ToolsRoute } from './routes'
@@ -84,6 +84,7 @@ export function AddBackupPage(props: {
   const [text, setText] = useState(drafted?.text ?? restored?.text ?? '')
   // The free text the new item keeps beside the codes
   const [note, setNote] = useState(drafted?.note)
+  const carried = useCarried(convert, 'backup-codes', { website: drafted?.website })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | undefined>()
   const codes = useParsedCodes(text)
@@ -103,10 +104,16 @@ export function AddBackupPage(props: {
     setError(undefined)
     try {
       if (convert !== undefined) {
+        if (carried.problem !== undefined) {
+          setError(carried.problem)
+          setBusy(false)
+          return
+        }
         await convert.save('backupCodes', {
           name: name.trim(),
           text,
           ...(note === undefined ? {} : { note }),
+          ...carried.members(),
         })
         setBusy(false)
         return
@@ -157,6 +164,7 @@ export function AddBackupPage(props: {
           {note !== undefined && (
             <TextField label={t('tools_field_note')} value={note} multiline onInput={setNote} />
           )}
+          {carried.shown}
         </div>
         <div class="foot-bar">
           <Button tall onClick={cancel}>

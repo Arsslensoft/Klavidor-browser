@@ -18,7 +18,7 @@ import { errorMessage, t } from '../shared/ui/i18n'
 import { Icon } from '../shared/ui/icons'
 import { codeName } from './codes'
 import type { Vault } from './data'
-import { ConvertNotices, type ConvertForm } from './convert/form'
+import { ConvertNotices, useCarried, type ConvertForm } from './convert/form'
 import { ask } from './send'
 
 /** The name a preview starts with: its issuer, else its account. */
@@ -66,6 +66,7 @@ export function AddCode(props: {
   const [linkTo, setLinkTo] = useState<string | undefined>()
   const [added, setAdded] = useState<CodeView | undefined>()
   const [linkedTo, setLinkedTo] = useState<string | undefined>()
+  const carried = useCarried(convert, 'otp', { note: drafted?.note })
 
   // The site's logins that have no code yet: the ones a new code may belong to.
   const offers: LoginView[] =
@@ -119,9 +120,13 @@ export function AddCode(props: {
   const addFound = (found: CodePreview) => {
     const edited = name.trim()
     if (convert !== undefined) {
+      if (carried.problem !== undefined) {
+        setError(carried.problem)
+        return
+      }
       setBusy(true)
       setError(undefined)
-      convert.save('code', { name: edited }).then(
+      convert.save('code', { name: edited, ...carried.members() }).then(
         () => setBusy(false),
         (failure: unknown) => {
           setError(errorMessage(failure))
@@ -241,6 +246,7 @@ export function AddCode(props: {
                       )}
                     </div>
                     <TextField label={t('popup_codeName')} value={name} onInput={setName} />
+                    {carried.shown}
                     {offers.length > 0 && (
                       <div class="link-offers">
                         {offers.map((login) => (

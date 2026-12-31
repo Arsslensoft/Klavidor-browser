@@ -20,7 +20,7 @@ import {
   useToast,
 } from '../../shared/ui/components'
 import { t, tCount } from '../../shared/ui/i18n'
-import { ConvertNotices, type ConvertForm } from '../convert/form'
+import { ConvertNotices, useCarried, type ConvertForm } from '../convert/form'
 import { ask } from '../send'
 import type { KeysData } from './data'
 import { keysError, wordOf } from './data'
@@ -280,6 +280,7 @@ export function Import(props: {
   const [error, setError] = useState<string | undefined>()
   const [publicOnly, setPublicOnly] = useState(false)
   const [busy, setBusy] = useState(false)
+  const carried = useCarried(convert, drafted?.kind === 'pgp' ? 'pgp-key' : 'ssh-key', drafted)
 
   const source = (chosen: PickedFile | null = file): Source | null => sourceOf(text, chosen)
 
@@ -318,10 +319,18 @@ export function Import(props: {
 
   const addConverted = async (form: ConvertForm) => {
     if (name.trim() === '') return
+    if (carried.problem !== undefined) {
+      setError(carried.problem)
+      return
+    }
     setBusy(true)
     setError(undefined)
     try {
-      await form.save('key', { name: name.trim(), ...(asSsh ? { asSsh: true } : {}) })
+      await form.save('key', {
+        name: name.trim(),
+        ...(asSsh ? { asSsh: true } : {}),
+        ...carried.members(),
+      })
     } catch (failure) {
       setError(keysError(failure))
     }
@@ -469,6 +478,7 @@ export function Import(props: {
                   onChange={setAsSsh}
                 />
               )}
+              {carried.shown}
               <div class="actions">
                 <Button
                   kind="primary"

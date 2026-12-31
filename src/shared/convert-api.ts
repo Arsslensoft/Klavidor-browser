@@ -61,13 +61,16 @@ export interface ConvertNoteDraft {
 }
 
 /** As a code read from a page: what it would be called, and the code that has its secret already. No secret comes. */
-export type ConvertCodeDraft = Pick<CodePreview, 'issuer' | 'account' | 'existing'>
+export type ConvertCodeDraft = Pick<CodePreview, 'issuer' | 'account' | 'website' | 'existing'> & {
+  note?: string
+}
 
 export interface ConvertBackupDraft {
   name: string
   /** The codes, one to a line. */
   text: string
   note?: string
+  website?: string
 }
 
 export interface ConvertContactDraft {
@@ -88,6 +91,8 @@ export interface ConvertKeyDraft {
   userIds: string[]
   canBeSsh: boolean
   warnings?: CryptoWarning[]
+  note?: string
+  expiresOn?: string
   /** The vault holds this key already. */
   held?: { id: string; name: string }
 }
@@ -116,6 +121,7 @@ export interface ConvertDraft {
 
 export interface ConvertCodeInput {
   name: string
+  note?: string
   fields?: FieldInput[]
 }
 
@@ -132,6 +138,8 @@ export interface ConvertContactInput extends ConvertContactDraft {
 export interface ConvertKeyInput {
   name: string
   asSsh?: boolean
+  note?: string
+  fields?: FieldInput[]
 }
 
 /** What each type's form holds, by the type. */
