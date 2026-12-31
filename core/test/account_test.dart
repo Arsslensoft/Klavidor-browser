@@ -1037,5 +1037,6 @@ class _FakeOpaque implements KmOpaque {
   ({Uint8List request, Object state}) start(Uint8List masterKey) => throw UnimplementedError();
 
   @override
-  ({Uint8List finalization, Uint8List exportKey}) finish(Object state, Uint8List response) => throw UnimplementedError();
+  ({Uint8List finalization, Uint8List exportKey, Uint8List sessionKey}) finish(Object state, Uint8List response) =>
+      throw UnimplementedError();
 }

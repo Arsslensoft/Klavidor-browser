@@ -188,6 +188,8 @@ extension SyncAccount on SyncService {
               password: password,
               secretKey: secretKey,
               sealCopy: config.features.contains('secret-key'),
+              offersOpaque2: config.features.contains('opaque2'),
+              pinnedOpaque2ServerKey: await kemlockPins().opaque2ServerKey(server),
               inviteToken: token.isEmpty ? null : token,
               // Nothing is made for a vault that locked meanwhile
               stillWanted: () {

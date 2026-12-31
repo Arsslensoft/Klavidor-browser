@@ -126,12 +126,32 @@ class KemlockSecretKeys implements KmSecretKeyStore {
   @override
   Future<void> dropAddressChangePins(Uri server, String email) => _set('changePins', _address(server, email), null);
 
+  /// Drops what a sign-in of [email] at [server] is required to be, for a person who said the server was restored from a
+  /// backup: the protocol pin and the Secret Key version pin, those waiting on a change of address too, and those of the
+  /// same account at its other addresses, which [move] would bring back. The keys stay.
+  Future<void> forgetServerProof(Uri server, String email) async {
+    final mail = email.trim().toLowerCase();
+    final origins = {server.origin};
+    final users = await _section('users');
+    final userId = users[_address(server, email)];
+    if (userId != null) {
+      for (final MapEntry(:key, :value) in users.entries) {
+        if (value == userId && key.endsWith('|$mail')) origins.add(key.substring(0, key.lastIndexOf('|')));
+      }
+    }
+    for (final origin in origins) {
+      await _set('pins', '$origin|$mail', null);
+      await _set('changePins', '$origin|$mail', null);
+    }
+    await pins.forgetAuthProtocolVersion(server, email, origins);
+  }
+
   /// Notes that a change of [userId] to the address [email] waits to be confirmed: its key is found by that address, and
   /// the password alone isn't tried for it, until the change is given up. An address another account signs in with here
   /// is left to it.
-  Future<void> awaitAddress(Uri server, String userId, String email) async {
+  Future<void> awaitAddress(Uri server, String userId, String email, {int authProtocolVersion = 1}) async {
     if (await userFor(server, email) == null) await alias(server, email, userId);
-    await pinAddressChange(server, email, secretKeyVersion: 2, authProtocolVersion: 1);
+    await pinAddressChange(server, email, secretKeyVersion: 2, authProtocolVersion: authProtocolVersion);
   }
 
   /// Keeps [key] as the key of the account [userId], which signs in as [email]. [keyVersion] is the account's key version

@@ -1057,6 +1057,11 @@ export class Background {
         await this.needOpen()
         await core.forgetServerIdentity(server)
       },
+      forgetServerProof: async ({ server, email }, sender) => {
+        this.check(sender, pages)
+        await this.needOpen()
+        await core.forgetServerProof(server, email)
+      },
       signInKemlockSso: async ({ server, email, secretKey, repromptPassword }, sender) => {
         this.check(sender, pages)
         await this.needOpen()

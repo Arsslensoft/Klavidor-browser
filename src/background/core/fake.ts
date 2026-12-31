@@ -1589,6 +1589,10 @@ export class FakeCore implements CoreApi {
     this.log('forgetServerIdentity')
   }
 
+  async forgetServerProof(): Promise<void> {
+    this.log('forgetServerProof')
+  }
+
   async signInKemlock(input: KemlockSignIn): Promise<SignInStep> {
     this.log('signInKemlock')
     this.need()

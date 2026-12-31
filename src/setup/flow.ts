@@ -59,6 +59,8 @@ export type ScreenName = Screen['name']
 export interface ProblemInfo {
   problem: string
   message?: string
+  /** The server may have been restored from a backup: the form offers the way out. */
+  restorable?: boolean
 }
 
 export interface FlowState {
@@ -169,8 +171,17 @@ const typedAgain = new Set([
   'secretKeyNotTyped',
 ])
 
-function failed(state: FlowState, problem: string, message?: string): FlowState {
-  const error: ProblemInfo = message === undefined ? { problem } : { problem, message }
+function failed(
+  state: FlowState,
+  problem: string,
+  message?: string,
+  restorable?: boolean,
+): FlowState {
+  const error: ProblemInfo = {
+    problem,
+    ...(message === undefined ? {} : { message }),
+    ...(restorable === true ? { restorable } : {}),
+  }
   // A wrong sync passphrase is asked again, wherever it was first typed
   if (problem === 'key') return { ...state, screen: { name: 'passphrase' }, error }
   // The second step came too late: the core dropped the sign-in, which starts again from the password
@@ -253,7 +264,7 @@ function stepped(state: FlowState, step: SignInStep): FlowState {
     case 'unsent':
       return withScreen(state, { name: 'unsent', spaces: step.spaces })
     case 'error':
-      return failed(state, step.problem, step.message)
+      return failed(state, step.problem, step.message, step.restorable)
   }
 }
 

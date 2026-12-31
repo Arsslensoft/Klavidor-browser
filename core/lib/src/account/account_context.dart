@@ -8,9 +8,11 @@ import 'package:kemlock_core/crypto/account/encoding.dart';
 import 'package:kemlock_core/crypto/account/secret_key.dart';
 import 'package:kemlock_core/crypto/account/sig2.dart' show SigSuite;
 import 'package:kemlock_core/features/sync/kemlock/km_account.dart';
+import 'package:kemlock_core/features/sync/kemlock/km_account_changes.dart' show KmAccountError, KmAccountIssue;
 import 'package:kemlock_core/features/sync/kemlock/km_api.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_approvals.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_passkey.dart';
+import 'package:kemlock_core/features/sync/kemlock/km_secret_key_store.dart';
 
 import '../failure.dart';
 import 'kit_pieces.dart';
@@ -29,6 +31,7 @@ class AccountContext {
     this.noteAddress,
     this.awaitAddress,
     this.dropAwaitedAddress,
+    this.pins,
     this.approvalMemory,
     this.clock = DateTime.now,
   });
@@ -45,14 +48,18 @@ class AccountContext {
   /// Notes that [email] is an address of this account, so a sign-in with it finds the Secret Key kept here.
   final Future<void> Function(String email)? noteAddress;
 
-  /// The same for an address a change of the account waits on, which [dropAwaitedAddress] gives up.
-  final Future<void> Function(String email)? awaitAddress;
+  /// The same for an address a change of the account waits on, held to [authProtocolVersion] too, which
+  /// [dropAwaitedAddress] gives up.
+  final Future<void> Function(String email, int authProtocolVersion)? awaitAddress;
   final Future<void> Function(String email)? dropAwaitedAddress;
+
+  /// What this browser holds the account's sign-ins to: a proof or a new record at a lower version is refused.
+  final KmSecretKeyStore? pins;
 
   /// The tries of each request to sign in, kept across restarts of the background.
   final KmApprovalMemory? approvalMemory;
 
-  /// The server's `opaque2` identity key as this browser first saw it: a password proof checks the server against it.
+  /// The server's `opaque2` identity key as this browser remembers it: a password proof checks the server against it.
   final Uint8List? pinnedOpaque2ServerKey;
 
   final KmConnection connection;
@@ -168,6 +175,14 @@ Object accountFailure(Object error) {
   switch (error) {
     case CoreFailure():
       return error;
+    case KmAccountError(:final issue, :final detail):
+      final code = switch (issue) {
+        // The server is not the one the account was made on, or one rolled back: nothing was sent
+        KmAccountIssue.downgrade => CoreFailure.failed,
+        KmAccountIssue.unsupported => 'passwordProtocol',
+        _ => issue.name,
+      };
+      return CoreFailure(code, detail ?? '');
     case KmError(:final problem, :final status, :final message, :final slug):
       final code =
           _slugRefusal(slug) ??

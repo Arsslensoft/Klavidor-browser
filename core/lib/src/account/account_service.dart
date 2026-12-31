@@ -134,7 +134,8 @@ class AccountService {
           keepSecretKey: (key, {keyVersion}) =>
               keys.keep(connection.server, account.accountId, target.email, key, keyVersion: keyVersion ?? account.keyVersion),
           noteAddress: (email) => keys.note(connection.server, account.accountId, email),
-          awaitAddress: (email) => keys.awaitAddress(connection.server, account.accountId, email),
+          awaitAddress: (email, protocol) => keys.awaitAddress(connection.server, account.accountId, email, authProtocolVersion: protocol),
+          pins: keys,
           dropAwaitedAddress: (email) => keys.dropAddressChangePins(connection.server, email),
           approvalMemory: _sync.approvalMemory(),
           clock: _vault.platform.clock,

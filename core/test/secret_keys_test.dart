@@ -1,4 +1,6 @@
 // The Secret Keys a browser holds: each change is a read and a write of one sealed record.
+import 'dart:typed_data';
+
 import 'package:kemlock_core/crypto/account/secret_key.dart';
 import 'package:kemlock_extension_core/src/kemlock_pins.dart';
 import 'package:kemlock_extension_core/src/secret_keys.dart';
@@ -56,6 +58,31 @@ void main() {
     expect(await keys.userFor(server, 'mia@example.co'), 'u2');
     await keys.dropAddressChangePins(server, 'mia@example.co');
     expect(await keys.minSecretKeyVersion(server, 'mia@example.co'), 2);
+  });
+
+  test('a restored server drops only what a sign-in of that account requires', () async {
+    final values = Values();
+    final pins = KemlockPins(values);
+    final keys = KemlockSecretKeys(values, pins);
+    final key = KmSecretKeyV2.generate();
+    final identity = Uint8List.fromList([1, 2, 3]);
+    await keys.keep(server, 'u1', 'sam@example.co', key, keyVersion: 1);
+    await keys.pinAuthProtocolVersion(server, 'sam@example.co', 2);
+    await keys.pinAddressChange(server, 'sam@example.co', secretKeyVersion: 2, authProtocolVersion: 2);
+    await keys.pinAuthProtocolVersion(server, 'mia@example.co', 2);
+    await pins.pinOpaque2ServerKey(server, identity);
+    expect(await pins.restored(server, 'sam@example.co'), isFalse);
+
+    await keys.forgetServerProof(server, 'Sam@example.co');
+
+    expect(await keys.minAuthProtocolVersion(server, 'sam@example.co'), 1);
+    expect(await keys.minSecretKeyVersion(server, 'sam@example.co'), 0);
+    expect(await keys.minAuthProtocolVersion(server, 'mia@example.co'), 2);
+    expect(await pins.opaque2ServerKey(server), identity);
+    expect((await keys.loadSecretKeyV2(server, 'u1'))?.format(), key.format());
+    expect(await pins.restored(server, 'sam@example.co'), isTrue);
+    await pins.clearRestored(server, 'sam@example.co');
+    expect(await pins.restored(server, 'sam@example.co'), isFalse);
   });
 
   test('writes nothing when what is kept is so already', () async {

@@ -33,7 +33,8 @@
   "sync_problem_secretKeyNotTyped": "Ce n'est pas le dernier groupe de votre clé secrète.",
   "sync_problem_fingerprintMismatch": "Les groupes de l'empreinte ne correspondaient pas : rien n'a été enregistré et ce navigateur a été déconnecté. Ne réessayez pas avant de savoir pourquoi.",
   "sync_problem_otherKeyVersion": "La clé du coffre a été remplacée sur le serveur depuis la création de ce moyen d'accès, rien n'a donc été ouvert. Utilisez un autre moyen.",
-  "sync_problem_serverKeyUnknown": "Ce navigateur ne détient pas la clé d'identité du serveur : il n'enverra pas votre mot de passe. Connectez-vous depuis un appareil qui utilise déjà ce serveur.",
   "sync_problem_approvalDenied": "La demande de connexion a été refusée. Recommencez.",
-  "sync_problem_approvalExpired": "La demande de connexion a expiré. Recommencez."
+  "sync_problem_approvalExpired": "La demande de connexion a expiré. Recommencez.",
+  "sync_problem_serverChanged": "Ce n’est pas le serveur que ce navigateur connaît : son identité a changé. Klavidor ne vous a pas connecté. Vérifiez l’adresse et demandez à la personne qui gère le serveur.",
+  "sync_problem_tryAgainLater": "Connexion impossible pour le moment. Réessayez dans quelques minutes."
 }
