@@ -592,7 +592,7 @@
   "account_error_otherSecretKey": "This account has another Secret Key already, so nothing was changed. Use the newest Emergency Sheet.",
   "account_error_weakPassword": "This password is too easy to guess. Use one that isn't made of your name, address or server.",
   "account_error_secretKeyUnsupported": "This server keeps no copy of a Secret Key. Update the server first.",
-  "account_error_serverKeyUnknown": "This browser doesn't hold the server's identity key, so it won't send your password. Sign in from a device that already uses this server.",
+  "account_error_serverChanged": "This server’s identity changed, so Klavidor stopped and changed nothing. Check with whoever runs the server before you go on.",
   "account_devices_approvedBy": "Approved by {name}",
   "account_devices_signOutBoth": "Sign out both",
   "account_devices_bothTitle": "Sign out {name} and {approver}?",

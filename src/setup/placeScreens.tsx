@@ -330,6 +330,17 @@ export function FormScreen({ state, dispatch }: Props) {
   const changed = state.error?.problem === 'serverIdentity'
   const [accepting, setAccepting] = useState(false)
   const [accepted, setAccepted] = useState(false)
+  // The server may have been restored from a backup: the way out, in two presses
+  const restorable = state.error?.restorable === true
+  const [restoring, setRestoring] = useState(false)
+  const [restored, setRestored] = useState(false)
+  const restore = () =>
+    void run(async () => {
+      await ask('forgetServerProof', { server: state.address, email: email.trim() })
+      setRestoring(false)
+      setRestored(true)
+      dispatch({ type: 'cleared' })
+    })
   // The server answered with older keys than this browser has seen
   const wentBack = state.error?.problem === 'keysWentBack'
   const [wentOn, setWentOn] = useState(false)
@@ -358,6 +369,8 @@ export function FormScreen({ state, dispatch }: Props) {
     if (busy || !ready) return
     setWay(null)
     setAccepted(false)
+    setRestoring(false)
+    setRestored(false)
     setWentOn(false)
     void run(async () => {
       let step: SignInStep
@@ -442,6 +455,32 @@ export function FormScreen({ state, dispatch }: Props) {
         </Alert>
       ) : null}
       {accepted ? <Status>{t('setup_identity_accepted')}</Status> : null}
+      {restorable ? (
+        <Alert tone="warn">
+          <p>{t(restoring ? 'setup_restored_warning' : 'setup_restored_hint')}</p>
+          <div class="inline-actions">
+            {restoring ? (
+              <button
+                type="button"
+                class="secondary small"
+                disabled={busy}
+                onClick={() => setRestoring(false)}
+              >
+                {t('setup_restored_cancel')}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              class="secondary small"
+              disabled={busy || email.trim() === ''}
+              onClick={() => (restoring ? restore() : setRestoring(true))}
+            >
+              {t(restoring ? 'setup_restored_confirm' : 'setup_restored_action')}
+            </button>
+          </div>
+        </Alert>
+      ) : null}
+      {restored ? <Status>{t('setup_restored_done')}</Status> : null}
       {state.unsettled === true ? <Alert tone="warn">{t('setup_form_unsettled')}</Alert> : null}
       {wentBack ? (
         <WentBack keys={servedKeys(state.error?.message)} busy={busy} onGoOn={goOn} />

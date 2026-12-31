@@ -4,9 +4,9 @@
 // again under the new password (or the new address, which OPAQUE binds the record to) and wraps the open root key under it; the root
 // key itself does not change, so nothing else in the vault is touched. The password goes nowhere but into the key derivation.
 //
-// Only an account on the first OPAQUE protocol can be re-keyed from here, as the web vault does: the web vault registers `opaque1`
-// with the default key settings and the server refuses a downgrade, so for any other account the calls stop with
-// `passwordProtocol` before anything is sent.
+// The proof and the new record are Kemlock-core's (`KmAccountChanges`, docs/opaque2-pq-spec.md 4.9): the protocol and epoch come
+// from the server's profile, read anew each time, the account keeps its protocol, and an `opaque2` key is checked against the
+// server's identity key, the one this browser remembers when it has one.
 //
 // Whether the password goes with a Secret Key is this browser's decision, never the server's: with a key held it does, and an
 // account that says it has one and whose key isn't held is asked for nothing (`secretKeyRequired`).
@@ -14,16 +14,12 @@ import 'dart:typed_data';
 
 import 'package:kemlock_core/crypto/account/argon2id.dart';
 import 'package:kemlock_core/crypto/account/encoding.dart';
-import 'package:kemlock_core/crypto/account/kx1.dart';
-import 'package:kemlock_core/crypto/account/password_wrap.dart';
 import 'package:kemlock_core/crypto/account/secret_key.dart';
 import 'package:kemlock_core/crypto/account/secret_key_copy.dart';
-import 'package:kemlock_core/crypto/account/sig2.dart';
 import 'package:kemlock_core/crypto/bytes.dart';
-import 'package:kemlock_core/crypto/opaque/opaque2_client.dart' show Opaque2LoginState, opaque2CredentialId, verifyOpaque2ServerKey;
-import 'package:kemlock_core/crypto/opaque/opaque_client.dart' show OpaqueException, OpaqueFailure, OpaqueLoginState;
+import 'package:kemlock_core/features/sync/kemlock/km_account_changes.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_api.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_auth_api.dart';
+import 'package:kemlock_core/features/sync/kemlock/km_auth_api.dart' show KmPasskeyOptions;
 import 'package:kemlock_core/features/sync/kemlock/km_fresh_proof.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_passkey.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_session.dart';
@@ -32,7 +28,6 @@ import 'package:kemlock_core/features/sync/kemlock/km_signin.dart';
 import '../failure.dart';
 import 'account_context.dart';
 
-const _credentialsRoute = '/account/credentials/start';
 const _webauthnProofOptionsRoute = '/account/two-factor/proof/webauthn/options';
 
 /// What `GET /account/profile` says, as the pages read it.
@@ -40,16 +35,16 @@ Future<Object?> profileView(AccountContext c) async {
   final profile = objectOf(await c.call('GET', '/account/profile'), 'a profile');
   final profileProtocol = profile['authProtocolVersion'];
   final profileSecretKey = profile['secretKeyVersion'];
-  final expectedProtocol = profileProtocol is int ? profileProtocol : 1;
+  final protocol = profileProtocol is int ? profileProtocol : 1;
   final secretKeyVersion = profileSecretKey is int ? profileSecretKey : 0;
-  final profileAllows =
-      (expectedProtocol == 1 || expectedProtocol == 2) && (secretKeyVersion == 0 || secretKeyVersion == 2 && c.secretKey != null);
+  // Whether the master password can be the fresh proof from here: a protocol this version knows, and the Secret Key it takes
+  final passwordProves = (protocol == 1 || protocol == 2) && (secretKeyVersion == 0 || secretKeyVersion == 2 && c.secretKey != null);
   return {
     'email': textOf(profile['email']) ?? '',
     'name': textOf(profile['name']),
     'sso': profile['sso'] == true,
     'hasPassword': profile['hasPassword'] != false,
-    'passwordProof': profileAllows && await _passwordProves(c, textOf(profile['email']), expectedProtocol: expectedProtocol),
+    'passwordProof': passwordProves,
     'webauthnProof': c.passkeys != null,
     'pendingEmail': textOf(profile['pendingEmail']),
     'twoStep': profile['twoStep'] == true,
@@ -63,19 +58,6 @@ Future<Object?> profileView(AccountContext c) async {
       _ => null,
     },
   };
-}
-
-/// Whether the master password can be the fresh proof from here: the core makes it as a fresh OPAQUE login (protocol 1 or 2,
-/// `passwordProof`), and refuses any other account with `passwordProtocol`, so those are asked a code or a key instead.
-/// Answers true when the server can't say (the call itself then says why).
-Future<bool> _passwordProves(AccountContext c, String? email, {int expectedProtocol = 1}) async {
-  if (email == null || email.isEmpty) return true;
-  try {
-    final prelogin = await KmAuthApi(c.api, clock: c.clock).prelogin(c.server, email);
-    return prelogin.authProtocolVersion >= expectedProtocol && (prelogin.authProtocolVersion == 1 || prelogin.authProtocolVersion == 2);
-  } on Object {
-    return true;
-  }
 }
 
 /// The address the server holds for the account now (a change of address leaves the one the session was opened with behind).
@@ -165,131 +147,48 @@ Future<KmSecretKeyV2?> _keyFor(AccountContext c, int version) async {
   return await accountSecretKey(c) ?? (throw const CoreFailure('secretKeyRequired'));
 }
 
-/// Verifies the server's `opaque2` `kx1` key and epoch from [prelogin] under its `sig2` identity key before any password-derived bytes
-/// leave the browser, matching `KmAccountChanges._verifiedServerKey`.
-Future<({int epoch, Uint8List kx1Public})> _verifiedServerKey(
-  AccountContext c,
-  KmPrelogin prelogin, {
-  Uint8List? pinnedOpaque2ServerKey,
-}) async {
-  CoreFailure refuse(String why) => CoreFailure(CoreFailure.failed, why);
-  final key = prelogin.serverKx1Public;
-  final signature = prelogin.serverKx1Sig;
-  if (key == null || signature == null || key.length != Kx1.publicKeyLength || signature.length != Sig2.signatureLength) {
-    throw refuse('missing or malformed opaque2 server key in prelogin');
-  }
-  // Only a key this browser already holds vouches for the server: one the server names now would vouch for itself
-  final identity = pinnedOpaque2ServerKey;
-  if (identity == null || identity.length != Sig2.publicKeyLength) {
-    throw const CoreFailure('serverKeyUnknown', 'this browser holds no opaque2 identity key for the server');
-  }
-  final advertised = (await c.api.config(c.server)).opaque2IdentityKey;
-  if (advertised != null && !constantTimeEquals(identity, advertised)) {
-    throw refuse('opaque2 server identity key changed');
-  }
-  final ok = await verifyOpaque2ServerKey(
-    epoch: prelogin.opaqueEpoch,
-    serverKx1Public: key,
-    signature: signature,
-    identityPublicKey: identity,
-  );
-  if (!ok) throw refuse('opaque2 serverKx1Sig verification failed');
-  return (epoch: prelogin.opaqueEpoch, kx1Public: key);
-}
-
-/// Protocol 2 (`opaque2`) fresh password proof over `/kem/v2/auth/login/start`, matching `KmAccountChanges._proveOpaque2`.
-Future<Map<String, Object?>> _proveOpaque2(
-  KmAuthApi auth,
-  Uri server,
-  String email,
-  Uint8List authSecret,
-  ({int epoch, Uint8List kx1Public}) serverKey, {
-  required KmOpaque2 opaque2,
-}) async {
-  final started = await opaque2.start(
-    authSecret,
-    credentialId: opaque2CredentialId(email),
-    epoch: serverKey.epoch,
-    serverKx1Public: serverKey.kx1Public,
-  );
-  try {
-    final first = await auth.opaque2LoginStart(server, email, started.request);
-    final ({Uint8List finalization, Uint8List exportKey}) finished;
-    try {
-      finished = await opaque2.finish(started.state, authSecret, first.response);
-    } on OpaqueException catch (error) {
-      if (error.failure == OpaqueFailure.authentication) throw const CoreFailure('wrongPassword');
-      throw const CoreFailure('passwordProtocol');
-    }
-    wipe(finished.exportKey);
-    return {'loginState': first.loginState, 'finalization': b64urlEncode(finished.finalization)};
-  } finally {
-    final state = started.state;
-    if (state is Opaque2LoginState) state.dispose();
-  }
-}
-
-/// The password again, as a fresh OPAQUE login for [email]: the master key from the server's key settings, followed by protocol 1
-/// (`/auth/opaque/start`) or protocol 2 (`/kem/v2/auth/login/start`, verifying the server's `kx1` key before Argon2id runs). A wrong
-/// password fails here, in the client, as at sign-in (`wrongPassword`). The export key the login makes is wiped.
-Future<Map<String, Object?>> passwordProof(
-  AccountContext c,
-  String email,
-  String password, {
+/// Kemlock-core's engine for the account's password work. One engine makes a proof and the record that follows it.
+KmAccountChanges _changes(
+  AccountContext c, {
   Argon2idRunner argon2 = isolateArgon2id,
   KmOpaque? opaque,
   KmOpaque2? opaque2,
   Uint8List? pinnedOpaque2ServerKey,
-  bool allowProtocol2 = true,
-  int expectedProtocol = 1,
+}) => KmAccountChanges(
+  connection: c.connection,
+  opaque: opaque ?? OpaqueKmOpaque(),
+  opaque2: opaque2 ?? const Opaque2KmOpaque2(),
+  pinnedOpaque2ServerKey: pinnedOpaque2ServerKey ?? c.pinnedOpaque2ServerKey,
+  pins: c.pins,
+  argon2: argon2,
+  clock: c.clock,
+);
+
+/// [work] of the engine, with its refusals as the codes the pages have words for.
+Future<T> _engine<T>(Future<T> Function() work) async {
+  try {
+    return await work();
+  } on KmAccountError catch (error) {
+    throw accountFailure(error);
+  }
+}
+
+/// The password again, as a fresh OPAQUE login of this account: the protocol and epoch its profile names now, `/auth/opaque/start`
+/// for protocol 1 and `/kem/v2/auth/login/start` for protocol 2, after the server's `kx1` key was checked and before Argon2id
+/// runs. A wrong password fails here, in the client, as at sign-in (`wrongPassword`).
+Future<Map<String, Object?>> passwordProof(
+  AccountContext c,
+  String password, {
   KmSecretKeyV2? secretKey,
+  Argon2idRunner argon2 = isolateArgon2id,
+  KmOpaque? opaque,
+  KmOpaque2? opaque2,
+  Uint8List? pinnedOpaque2ServerKey,
 }) async {
   if (password.isEmpty) throw const CoreFailure('proofNeeded');
-  if (expectedProtocol != 1 && (!allowProtocol2 || expectedProtocol != 2)) {
-    throw const CoreFailure('passwordProtocol');
-  }
-  final auth = KmAuthApi(c.api, clock: c.clock);
-  final prelogin = await auth.prelogin(c.server, email);
-  final protocol = prelogin.authProtocolVersion;
-  if (protocol < expectedProtocol) {
-    throw CoreFailure(CoreFailure.failed, 'prelogin downgraded authProtocolVersion from $expectedProtocol to $protocol');
-  }
-  if (protocol != 1 && (!allowProtocol2 || protocol != 2)) throw const CoreFailure('passwordProtocol');
-  final serverKey = protocol == 2
-      ? await _verifiedServerKey(c, prelogin, pinnedOpaque2ServerKey: pinnedOpaque2ServerKey ?? c.pinnedOpaque2ServerKey)
-      : null;
-  final settings = prelogin.settings;
-  final salt = prelogin.salt;
-  if (settings == null || salt == null) throw const CoreFailure('noPassword');
-  checkArgon2Bounds(settings, salt);
-  final masterKey = await deriveMasterKey(password, salt, settings: settings, runner: argon2);
-  var authSecret = masterKey;
-  try {
-    if (secretKey != null) authSecret = derive2skdAuthSecretV3(passwordKey: masterKey, secretKey: secretKey.bytes, salt: salt);
-    if (serverKey != null) {
-      return await _proveOpaque2(auth, c.server, email, authSecret, serverKey, opaque2: opaque2 ?? const Opaque2KmOpaque2());
-    }
-    final protocol1 = opaque ?? OpaqueKmOpaque();
-    final started = protocol1.start(authSecret);
-    try {
-      final first = await auth.opaqueStart(c.server, email, started.request);
-      final ({Uint8List finalization, Uint8List exportKey}) finished;
-      try {
-        finished = protocol1.finish(started.state, first.response);
-      } on OpaqueException catch (error) {
-        if (error.failure == OpaqueFailure.authentication) throw const CoreFailure('wrongPassword');
-        throw const CoreFailure('passwordProtocol');
-      }
-      wipe(finished.exportKey);
-      return {'loginState': first.loginState, 'finalization': b64urlEncode(finished.finalization)};
-    } finally {
-      final state = started.state;
-      if (state is OpaqueLoginState) state.dispose();
-    }
-  } finally {
-    if (!identical(authSecret, masterKey)) wipe(authSecret);
-    wipe(masterKey);
-  }
+  final changes = _changes(c, argon2: argon2, opaque: opaque, opaque2: opaque2, pinnedOpaque2ServerKey: pinnedOpaque2ServerKey);
+  final held = KmHeldSecretKey(v2: secretKey);
+  return _engine(() async => (await changes.proveCurrent(await changes.profile(), password, secretKey: held)).body);
 }
 
 /// Reads the WebAuthn request options for a fresh proof (`POST /account/two-factor/proof/webauthn/options`). Null on 404 (the account
@@ -396,90 +295,17 @@ Future<KmFreshProof?> freshProofOf(
     final secretKey = await _keyFor(c, profile.secretKeyVersion);
     final body = await passwordProof(
       c,
-      profile.email,
       password,
       secretKey: secretKey,
       argon2: argon2,
       opaque: opaque,
       opaque2: opaque2,
       pinnedOpaque2ServerKey: pinnedOpaque2ServerKey,
-      expectedProtocol: profile.authProtocolVersion,
     );
     return KmFreshProof.password(body);
   }
   if (code != null) return KmFreshProof.code(code);
   return null;
-}
-
-/// The record that replaces the account's password record: a master key from [password] and a new salt, OPAQUE registered again
-/// (under [email] when the address is changing), the registration's ticket, and the open root key wrapped under both keys. With
-/// [secretKey] both take the Secret Key too, and a server that lists `secret-key` is given its sealed copy.
-Future<Map<String, Object?>> _newCredential(
-  AccountContext c,
-  String password, {
-  String? email,
-  Argon2idRunner argon2 = isolateArgon2id,
-  Uint8List Function(int)? random,
-  KmOpaque? opaque,
-  KmSecretKeyV2? secretKey,
-}) async {
-  const settings = Argon2idSettings();
-  final sealCopy = secretKey != null && (await c.api.config(c.server)).features.contains('secret-key');
-  final salt = (random ?? randomBytes)(Argon2idSettings.saltLength);
-  final masterKey = await deriveMasterKey(password, salt, settings: settings, runner: argon2);
-  Uint8List? exportKey;
-  var authSecret = masterKey;
-  try {
-    if (secretKey != null) authSecret = derive2skdAuthSecretV3(passwordKey: masterKey, secretKey: secretKey.bytes, salt: salt);
-    final protocol = opaque ?? OpaqueKmOpaque();
-    final first = protocol.registerStart(authSecret);
-    final started = objectOf(
-      await c.call('POST', _credentialsRoute, body: {'request': b64urlEncode(first.request), 'email': ?email}),
-      'a registration answer',
-    );
-    final response = started['response'];
-    final ticket = started['ticket'];
-    if (response is! String || ticket is! String) throw const CoreFailure(CoreFailure.failed, 'a registration answer');
-    final second = protocol.registerFinish(first.state, b64urlDecode(response));
-    exportKey = second.exportKey;
-    final accountId = uuidBytes(c.account.accountId);
-    final wrapped = secretKey == null
-        ? await wrapRootWithPassword(
-            masterKey: masterKey,
-            exportKey: exportKey,
-            accountId: accountId,
-            keyVersion: c.account.keyVersion,
-            rootKey: c.account.rootKey,
-          )
-        : await wrapRootWithPasswordV3(
-            passwordKey: masterKey,
-            secretKey: secretKey.bytes,
-            exportKey: exportKey,
-            accountId: accountId,
-            keyVersion: c.account.keyVersion,
-            rootKey: c.account.rootKey,
-          );
-    final copy = !sealCopy
-        ? null
-        : await sealSecretKey(rootKey: c.account.rootKey, accountId: accountId, keyVersion: c.account.keyVersion, secretKey: secretKey);
-    return {
-      'ticket': ticket,
-      'upload': b64urlEncode(second.upload),
-      'kdf': {
-        'memoryKib': settings.memoryKiB,
-        'iterations': settings.iterations,
-        'parallelism': settings.parallelism,
-        'salt': b64urlEncode(salt),
-      },
-      'wrappedRootKey': b64urlEncode(wrapped),
-      if (secretKey != null) 'secretKeyVersion': 2,
-      if (copy != null) 'sealedSecretKey': b64urlEncode(copy),
-    };
-  } finally {
-    if (!identical(authSecret, masterKey)) wipe(authSecret);
-    wipe(masterKey);
-    if (exportKey != null) wipe(exportKey);
-  }
 }
 
 /// A server answer of 401 to a request that carried a password proof is a wrong password the client could not see.
@@ -514,14 +340,25 @@ Future<Object?> changePassword(
   String? code,
   Argon2idRunner argon2 = isolateArgon2id,
   KmOpaque? opaque,
+  KmOpaque2? opaque2,
 }) async {
   if (next.isEmpty || next == current) throw const CoreFailure(CoreFailure.invalid, 'the new password is the old one or empty');
   final profile = await _profile(c);
   if (profile.sso && !profile.hasPassword) throw const CoreFailure('noPassword');
-  if (profile.authProtocolVersion != 1) throw const CoreFailure('passwordProtocol');
-  final secretKey = await _keyFor(c, profile.secretKeyVersion);
-  final proof = await passwordProof(c, profile.email, current, argon2: argon2, allowProtocol2: false, secretKey: secretKey, opaque: opaque);
-  final credential = await _newCredential(c, next, argon2: argon2, secretKey: secretKey, opaque: opaque);
+  final held = KmHeldSecretKey(v2: await _keyFor(c, profile.secretKeyVersion));
+  final changes = _changes(c, argon2: argon2, opaque: opaque, opaque2: opaque2);
+  final (proof, credential) = await _engine(() async {
+    final account = await changes.profile();
+    final proved = await changes.proveCurrent(account, current, secretKey: held);
+    final record = await changes.newCredential(
+      account,
+      c.account,
+      next,
+      secretKey: held,
+      provedSecretKeyVersion: proved.secretKeyVersion,
+    );
+    return (proved.body, record);
+  });
   return _replacePassword(c, proof, credential, signOutOthers: signOutOthers, code: code);
 }
 
@@ -534,21 +371,34 @@ Future<void> addSecretKey(
   required KmSecretKeyV2 secretKey,
   String? code,
   Argon2idRunner argon2 = isolateArgon2id,
+  KmOpaque? opaque,
+  KmOpaque2? opaque2,
 }) async {
   final profile = await _profile(c);
   if (!profile.hasPassword) throw const CoreFailure('noPassword');
-  if (profile.authProtocolVersion != 1) throw const CoreFailure('passwordProtocol');
   // Fails unless the account has this very key: the server's copy is no other, and its record is made with it
   Future<void> checkItIsTheAccounts() async {
     final copy = await secretKeyCopy(c);
     if (copy != null && copy != secretKey) throw const CoreFailure('otherSecretKey');
-    await passwordProof(c, profile.email, password, argon2: argon2, allowProtocol2: false, secretKey: secretKey);
+    await passwordProof(c, password, argon2: argon2, secretKey: secretKey, opaque: opaque, opaque2: opaque2);
   }
 
   if (profile.secretKeyVersion == 2) return checkItIsTheAccounts();
+  // A 128-bit key is one this browser can't hold: the app replaces it
   if (profile.secretKeyVersion != 0) throw const CoreFailure('passwordProtocol');
-  final proof = await passwordProof(c, profile.email, password, argon2: argon2, allowProtocol2: false);
-  final credential = await _newCredential(c, password, argon2: argon2, secretKey: secretKey);
+  final changes = _changes(c, argon2: argon2, opaque: opaque, opaque2: opaque2);
+  final (proof, credential) = await _engine(() async {
+    final account = await changes.profile();
+    final proved = await changes.proveCurrent(account, password);
+    final record = await changes.newCredential(
+      account,
+      c.account,
+      password,
+      provedSecretKeyVersion: proved.secretKeyVersion,
+      newSecretKey: secretKey,
+    );
+    return (proved.body, record);
+  });
   try {
     await _replacePassword(c, proof, credential, signOutOthers: false, code: code);
   } on CoreFailure catch (failure) {
@@ -645,27 +495,48 @@ Future<Object?> requestEmailChange(
   required String password,
   String? code,
   Argon2idRunner argon2 = isolateArgon2id,
+  KmOpaque? opaque,
+  KmOpaque2? opaque2,
 }) async {
   final wanted = newEmail.trim().toLowerCase();
   if (!wanted.contains('@')) throw const CoreFailure(CoreFailure.invalid, 'not an address');
   final profile = await _profile(c);
   if (profile.sso) throw const CoreFailure('forbidden');
   if (profile.email.trim().toLowerCase() == wanted) throw const CoreFailure(CoreFailure.invalid, 'the address is the same');
-  if (profile.authProtocolVersion != 1) throw const CoreFailure('passwordProtocol');
   final secretKey = await _keyFor(c, profile.secretKeyVersion);
-  final proof = await passwordProof(c, profile.email, password, argon2: argon2, allowProtocol2: false, secretKey: secretKey);
+  final held = KmHeldSecretKey(v2: secretKey);
+  final changes = _changes(c, argon2: argon2, opaque: opaque, opaque2: opaque2);
   final second = code == null || code.trim().isEmpty ? null : code.trim();
-  final credential = await _newCredential(c, password, email: wanted, argon2: argon2, secretKey: secretKey);
+  final (proof, credential) = await _engine(() async {
+    final account = await changes.profile();
+    final proved = await changes.proveCurrent(account, password, secretKey: held);
+    final record = await changes.newCredential(
+      account,
+      c.account,
+      password,
+      email: wanted,
+      secretKey: held,
+      provedSecretKeyVersion: proved.secretKeyVersion,
+    );
+    return (proved.body, record);
+  });
   final body = {...proof, ...credential, 'email': wanted, 'proof': ?second};
-  // Noted before the request, as the mailed link may be opened somewhere this browser never hears of
-  if (secretKey != null) await c.awaitAddress?.call(wanted);
+  final protocol = credential['authProtocolVersion'] == 2 ? 2 : 1;
+  // Noted before the request, as the mailed link may be opened somewhere this browser never hears of: the new address is held
+  // to the same Secret Key and protocol
+  final noted = secretKey != null || protocol == 2;
+  if (secretKey != null) {
+    await c.awaitAddress?.call(wanted, protocol);
+  } else if (protocol == 2) {
+    await c.pins?.pinAddressChange(c.server, wanted, secretKeyVersion: 0, authProtocolVersion: protocol);
+  }
   final Map<String, Object?> answer;
   await c.connection.renewIfDue();
   try {
     answer = objectOf(await c.call('POST', '/account/email', body: body, once: true), 'an answer');
   } on Object catch (error) {
     // Unless the server refused it, it may have taken it, and the key stays noted under the new address
-    if (secretKey != null && kmNothingWritten(error)) await c.dropAwaitedAddress?.call(wanted);
+    if (noted && kmNothingWritten(error)) await c.dropAwaitedAddress?.call(wanted);
     throw accountWriteFailure(error, 'emailUnconfirmed', password: true);
   }
   return {'pendingEmail': textOf(answer['pendingEmail']) ?? wanted, 'expiresAt': textOf(answer['expiresAt'])};
@@ -737,14 +608,7 @@ Future<Object?> deleteAccount(
   final profile = await _profile(c);
   if (typed.trim().toLowerCase() != profile.email.trim().toLowerCase()) throw const CoreFailure('addressMismatch');
   final secretKey = await _keyFor(c, profile.secretKeyVersion);
-  final proof = await passwordProof(
-    c,
-    profile.email,
-    password,
-    argon2: argon2,
-    expectedProtocol: profile.authProtocolVersion,
-    secretKey: secretKey,
-  );
+  final proof = await passwordProof(c, password, argon2: argon2, secretKey: secretKey);
   final second = code == null || code.trim().isEmpty ? null : code.trim();
   await _asWrongPassword(() => c.call('DELETE', '/account', body: {...proof, 'proof': ?second}));
   return const <String, Object?>{};

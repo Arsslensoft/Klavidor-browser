@@ -165,6 +165,7 @@ class CoreService {
     'syncStatus',
     'signInKemlock',
     'forgetServerIdentity',
+    'forgetServerProof',
     'acceptServedKeys',
     'answerHomeChange',
     'ownKeys',
@@ -692,6 +693,9 @@ class CoreService {
         return sync.signInKemlock(_object(args, 0));
       case 'forgetServerIdentity':
         await sync.forgetServerIdentity(_string(args, 0));
+        return null;
+      case 'forgetServerProof':
+        await sync.forgetServerProof(_string(args, 0), _string(args, 1));
         return null;
       case 'signInKemlockSso':
         return sync.signInKemlockSso(_object(args, 0));

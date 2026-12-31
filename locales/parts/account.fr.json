@@ -592,7 +592,7 @@
   "account_error_otherSecretKey": "Ce compte a déjà une autre clé secrète, rien n’a donc été modifié. Utilisez la fiche de secours la plus récente.",
   "account_error_weakPassword": "Ce mot de passe est trop facile à deviner. Choisissez-en un qui ne reprend ni votre nom, ni votre adresse, ni votre serveur.",
   "account_error_secretKeyUnsupported": "Ce serveur ne conserve pas de copie d'une clé secrète. Mettez d'abord le serveur à jour.",
-  "account_error_serverKeyUnknown": "Ce navigateur ne détient pas la clé d'identité du serveur : il n'enverra pas votre mot de passe. Connectez-vous depuis un appareil qui utilise déjà ce serveur.",
+  "account_error_serverChanged": "L’identité de ce serveur a changé : Klavidor s’est arrêté et n’a rien modifié. Vérifiez auprès de la personne qui gère le serveur avant de continuer.",
   "account_devices_approvedBy": "Approuvé par {name}",
   "account_devices_signOutBoth": "Déconnecter les deux",
   "account_devices_bothTitle": "Déconnecter {name} et {approver} ?",
