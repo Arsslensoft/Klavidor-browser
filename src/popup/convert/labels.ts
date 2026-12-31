@@ -1,5 +1,6 @@
 // The names a value goes by when a change of type finds no place for it: the core asks for them by key, for a custom field's name
-// or a note's line, and reads a note's `label: value` lines by them too. Each is a string the extension shows elsewhere.
+// or a note's line, and reads a note's `label: value` lines by them too. Each is a string the extension shows elsewhere, or one
+// of its own (`convert_field*`) where it shows none, worded as the app words it.
 import type { ConvertLabels } from '../../shared/convert-api'
 import { t } from '../../shared/ui/i18n'
 
@@ -11,11 +12,15 @@ const messages: Record<string, string> = {
   brand: 'items_fieldBrand',
   cardholder: 'items_fieldCardholder',
   certificate: 'extras_kind_certificate',
+  checkedAddresses: 'convert_fieldCheckedAddresses',
+  checkedOn: 'convert_fieldCheckedOn',
   city: 'items_fieldCity',
   codes: 'extras_kind_backup_codes',
   company: 'items_fieldCompany',
+  counter: 'convert_fieldCounter',
   country: 'items_fieldCountry',
   cvv: 'items_securityCode',
+  digits: 'convert_fieldDigits',
   document: 'items_document',
   driversLicence: 'items_doc_driversLicence',
   email: 'items_fieldEmail',
@@ -35,6 +40,7 @@ const messages: Record<string, string> = {
   number: 'items_fieldNumber',
   passport: 'items_doc_passport',
   password: 'popup_password',
+  period: 'convert_fieldPeriod',
   phone: 'items_fieldPhone',
   pin: 'items_fieldPin',
   postalCode: 'items_fieldPostalCode',
@@ -43,12 +49,14 @@ const messages: Record<string, string> = {
   region: 'items_fieldRegion',
   secret: 'account_steps_secretLabel',
   service: 'tools_field_service',
+  sourceEmail: 'convert_fieldSourceEmail',
   taxNumber: 'items_doc_taxNumber',
   title: 'items_fieldTitle',
   type: 'items_fieldDocumentType',
   username: 'popup_username',
   validFrom: 'items_fieldValidFrom',
   website: 'popup_fieldWebsite',
+  wordlist: 'convert_fieldWordlist',
 }
 
 export function convertLabels(): ConvertLabels {
