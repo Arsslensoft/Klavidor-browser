@@ -63,6 +63,7 @@ export function convertPageSpecs(p: Primitives, inputs: ConvertInputParsers): Co
           name: req(text(200)),
           text: req(text(maxConvertedText)),
           note: opt(text(maxConvertedText)),
+          fields: opt(inputs.fields),
         }),
       ),
       card: opt(inputs.card),

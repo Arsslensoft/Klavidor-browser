@@ -537,7 +537,7 @@ const pageArgs: Record<string, Spec> = {
         { pinned: fc.boolean(), reprompt: fc.boolean(), fields: itemExtras.fields },
       ),
       code: rec({ name: short(1) }, { note: free, fields: itemExtras.fields }),
-      backupCodes: rec({ name: short(), text: free }, { note: free }),
+      backupCodes: rec({ name: short(), text: free }, { note: free, fields: itemExtras.fields }),
       card: cardInput,
       identity: identityInput,
       contact: rec(

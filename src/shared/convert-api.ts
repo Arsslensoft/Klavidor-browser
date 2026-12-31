@@ -129,6 +129,7 @@ export interface ConvertBackupInput {
   name: string
   text: string
   note?: string
+  fields?: FieldInput[]
 }
 
 export interface ConvertContactInput extends ConvertContactDraft {
