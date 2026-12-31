@@ -20,6 +20,7 @@ import {
   useToast,
 } from '../../shared/ui/components'
 import { t, tCount } from '../../shared/ui/i18n'
+import { ConvertNotices, type ConvertForm } from '../convert/form'
 import { ask } from '../send'
 import type { KeysData } from './data'
 import { keysError, wordOf } from './data'
@@ -244,19 +245,36 @@ function Generate(props: { onAdded: (id: string) => void; data: KeysData }) {
   )
 }
 
-function Import(props: {
-  data: KeysData
+export function Import(props: {
+  data?: KeysData
   initialText?: string
-  onAdded: (id: string) => void
-  onRoute: (route: KeysRoute) => void
+  onAdded?: (id: string) => void
+  onRoute?: (route: KeysRoute) => void
+  /** A key read from an item of another type, which takes its place: the core holds it, and there is nothing to paste. */
+  convert?: ConvertForm
 }) {
   const say = useToast()
+  const { convert } = props
+  const drafted = convert?.draft.key
   const [text, setText] = useState(props.initialText ?? '')
   const [file, setFile] = useState<PickedFile | null>(null)
   const [passphrase, setPassphrase] = useState('')
   const [needsPassphrase, setNeedsPassphrase] = useState(false)
-  const [preview, setPreview] = useState<KeyPreview | undefined>()
-  const [name, setName] = useState('')
+  const [preview, setPreview] = useState<KeyPreview | undefined>(() =>
+    drafted === undefined
+      ? undefined
+      : {
+          kind: drafted.kind,
+          algorithm: drafted.algorithm,
+          fingerprint: drafted.fingerprint,
+          defaultName: drafted.name,
+          canBeSsh: drafted.canBeSsh,
+          userIds: drafted.userIds,
+          protected: false,
+          held: drafted.held === undefined ? null : { ...drafted.held, update: false },
+        },
+  )
+  const [name, setName] = useState(drafted?.name ?? '')
   const [asSsh, setAsSsh] = useState(false)
   const [error, setError] = useState<string | undefined>()
   const [publicOnly, setPublicOnly] = useState(false)
@@ -297,7 +315,20 @@ function Import(props: {
     }
   }
 
+  const addConverted = async (form: ConvertForm) => {
+    if (name.trim() === '') return
+    setBusy(true)
+    setError(undefined)
+    try {
+      await form.save('key', { name: name.trim(), ...(asSsh ? { asSsh: true } : {}) })
+    } catch (failure) {
+      setError(keysError(failure))
+    }
+    setBusy(false)
+  }
+
   const add = async (update: boolean) => {
+    if (convert !== undefined) return addConverted(convert)
     const given = source()
     if (given === null || (name.trim() === '' && !update)) return
     setBusy(true)
@@ -310,9 +341,9 @@ function Import(props: {
         ...(asSsh ? { asSsh: true } : {}),
         ...(update ? { update: true } : {}),
       })
-      await props.data.reload()
+      await props.data?.reload()
       if (update) say(t('keys_updated', added.name))
-      props.onAdded(added.id)
+      props.onAdded?.(added.id)
     } catch (failure) {
       setError(keysError(failure))
       setBusy(false)
@@ -328,32 +359,38 @@ function Import(props: {
         void (preview === undefined ? read() : add(false))
       }}
     >
-      <p class="muted">{t('keys_importBody')}</p>
-      <SourceBox
-        label={t('keys_importPaste')}
-        text={text}
-        onText={(next) => {
-          setText(next)
-          setPreview(undefined)
-        }}
-        file={file}
-        onFile={(chosen) => {
-          setFile(chosen)
-          setPreview(undefined)
-          setNeedsPassphrase(false)
-          if (chosen !== null) void read(chosen)
-        }}
-        placeholder="-----BEGIN PRIVATE KEY-----"
-        tabHash="addKey"
-        onTooLarge={() => setError(t('keys_error_tooLarge'))}
-      />
+      {convert !== undefined ? (
+        <ConvertNotices convert={convert} />
+      ) : (
+        <>
+          <p class="muted">{t('keys_importBody')}</p>
+          <SourceBox
+            label={t('keys_importPaste')}
+            text={text}
+            onText={(next) => {
+              setText(next)
+              setPreview(undefined)
+            }}
+            file={file}
+            onFile={(chosen) => {
+              setFile(chosen)
+              setPreview(undefined)
+              setNeedsPassphrase(false)
+              if (chosen !== null) void read(chosen)
+            }}
+            placeholder="-----BEGIN PRIVATE KEY-----"
+            tabHash="addKey"
+            onTooLarge={() => setError(t('keys_error_tooLarge'))}
+          />
+        </>
+      )}
       {error !== undefined && <Notice kind="error">{error}</Notice>}
       {publicOnly && (
         <div class="actions start">
           <Button
             icon="plus"
             onClick={() =>
-              props.onRoute({ name: 'addContact', ...(file === null ? { text } : {}) })
+              props.onRoute?.({ name: 'addContact', ...(file === null ? { text } : {}) })
             }
           >
             {t('keys_importToContacts')}

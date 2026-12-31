@@ -1,5 +1,6 @@
 // Where the popup is: a stack of one page over the home screen.
-import type { CodePreview } from '../shared/api'
+import type { CodePreview, ItemRef } from '../shared/api'
+import type { ConvertKind } from '../shared/convert-api'
 import type { KeysRoute } from './keys/route'
 import type { ToolsRoute } from './tools/routes'
 
@@ -18,6 +19,8 @@ export type Route =
   | { name: 'passkey'; id: string }
   // A safe code's page (safe-code-page.tsx)
   | { name: 'safeCode'; id: string }
+  // An item's change of type: the new type's form, filled from the item (convert/page.tsx)
+  | { name: 'convert'; ref: ItemRef; to: ConvertKind }
   | { name: 'edit'; id: string | null; prefill?: Prefill; restore?: Record<string, unknown> }
   // `prefill` is a code an image's right-click menu read (Add code to Klavidor): shown as found, not scanned for
   | { name: 'addCode'; prefill?: CodePreview }

@@ -18,6 +18,7 @@ import { errorMessage, t } from '../shared/ui/i18n'
 import { Icon } from '../shared/ui/icons'
 import { codeName } from './codes'
 import type { Vault } from './data'
+import { ConvertNotices, type ConvertForm } from './convert/form'
 import { ask } from './send'
 
 /** The name a preview starts with: its issuer, else its account. */
@@ -46,8 +47,11 @@ export function AddCode(props: {
   onAdded?: () => void
   /** A code an image's right-click menu already read: shown as found, and the page in front is not scanned. */
   prefill?: CodePreview
+  /** A new code read from an item of another type, which takes its place: only what was found is shown. */
+  convert?: ConvertForm
 }) {
-  const { vault, tab } = props
+  const { vault, tab, convert } = props
+  const prefill = convert?.draft.code ?? props.prefill
   const tabId = tab?.tabId
   const say = useToast()
   const [link, setLink] = useState('')
@@ -55,8 +59,8 @@ export function AddCode(props: {
   const [scanning, setScanning] = useState(false)
   const [error, setError] = useState<string | undefined>()
   const [none, setNone] = useState(false)
-  const [preview, setPreview] = useState<CodePreview | undefined>(props.prefill)
-  const [name, setName] = useState(props.prefill === undefined ? '' : nameOf(props.prefill))
+  const [preview, setPreview] = useState<CodePreview | undefined>(prefill)
+  const [name, setName] = useState(prefill === undefined ? '' : nameOf(prefill))
   const [linkTo, setLinkTo] = useState<string | undefined>()
   const [added, setAdded] = useState<CodeView | undefined>()
   const [linkedTo, setLinkedTo] = useState<string | undefined>()
@@ -91,7 +95,7 @@ export function AddCode(props: {
 
   // The page in front is read as "Add a code" opens
   useEffect(() => {
-    if (tabId !== undefined && props.prefill === undefined) void scan(tabId)
+    if (tabId !== undefined && prefill === undefined) void scan(tabId)
   }, [tabId])
 
   const attempt = async (work: () => Promise<CodeView>, offered?: string) => {
@@ -114,6 +118,18 @@ export function AddCode(props: {
     const edited = name.trim()
     const otpauth =
       edited !== '' && edited !== nameOf(found) ? withIssuer(found.otpauth, edited) : found.otpauth
+    if (convert !== undefined) {
+      setBusy(true)
+      setError(undefined)
+      convert.save('code', { otpauth }).then(
+        () => setBusy(false),
+        (failure: unknown) => {
+          setError(errorMessage(failure))
+          setBusy(false)
+        },
+      )
+      return
+    }
     void attempt(
       () =>
         ask('addCodeFromLink', {
@@ -179,7 +195,10 @@ export function AddCode(props: {
           </>
         ) : (
           <>
-            <Section title={t('popup_fromPage')}>
+            {convert !== undefined && <ConvertNotices convert={convert} />}
+            <Section
+              {...(convert === undefined ? { title: t('popup_fromPage') } : {})}
+            >
               <Group pad>
                 {state === 'idle' && <p class="muted">{t('popup_fromPageBody')}</p>}
                 {state === 'scanning' && (
@@ -194,7 +213,8 @@ export function AddCode(props: {
                     {t('popup_codeAlready', codeName(preview.existing), preview.existing.account)}
                   </Notice>
                 )}
-                {(state === 'idle' || state === 'none' || state === 'already') && (
+                {convert === undefined &&
+                  (state === 'idle' || state === 'none' || state === 'already') && (
                   <div class="actions start">
                     <Button
                       icon="scan"
@@ -247,30 +267,32 @@ export function AddCode(props: {
               </Group>
             </Section>
 
-            <form
-              class="section"
-              onSubmit={(event) => {
-                event.preventDefault()
-                if (link.trim() !== '')
-                  void attempt(() => ask('addCodeFromLink', { otpauth: link.trim() }))
-              }}
-            >
-              <h2 class="section-title">{t('popup_fromLink')}</h2>
-              <Group pad>
-                <TextField
-                  label={t('popup_linkField')}
-                  value={link}
-                  mono
-                  placeholder="otpauth://totp/…"
-                  onInput={setLink}
-                />
-                <div class="actions start">
-                  <Button type="submit" busy={busy} disabled={link.trim() === ''}>
-                    {t('popup_add')}
-                  </Button>
-                </div>
-              </Group>
-            </form>
+            {convert === undefined && (
+              <form
+                class="section"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  if (link.trim() !== '')
+                    void attempt(() => ask('addCodeFromLink', { otpauth: link.trim() }))
+                }}
+              >
+                <h2 class="section-title">{t('popup_fromLink')}</h2>
+                <Group pad>
+                  <TextField
+                    label={t('popup_linkField')}
+                    value={link}
+                    mono
+                    placeholder="otpauth://totp/…"
+                    onInput={setLink}
+                  />
+                  <div class="actions start">
+                    <Button type="submit" busy={busy} disabled={link.trim() === ''}>
+                      {t('popup_add')}
+                    </Button>
+                  </div>
+                </Group>
+              </form>
+            )}
             {error !== undefined && <Notice kind="error">{error}</Notice>}
           </>
         )}

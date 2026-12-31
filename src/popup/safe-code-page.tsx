@@ -9,6 +9,7 @@ import { useCopy } from './copy'
 import type { Vault } from './data'
 import { FieldsSection, LinksSection } from './item-extras'
 import { DeleteQuestion } from './items-ui'
+import { ChangeType } from './convert/nav'
 import { repromptCancelled, withReprompt } from './reprompt'
 import type { Route } from './route'
 import { ask } from './send'
@@ -246,6 +247,7 @@ export function SafeCodePage(props: {
             />
           ) : (
             <div class="actions start">
+              <ChangeType kind="safe-code" id={code.id} text />
               <Button kind="danger" icon="trash" onClick={() => setAsking(true)}>
                 {t('safecodes_trash')}
               </Button>

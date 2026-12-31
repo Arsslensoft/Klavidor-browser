@@ -41,6 +41,7 @@ import {
 import { changedFrom, overNow, useDraft } from './use-draft'
 import { HistorySection } from './item-history'
 import { DeleteQuestion, DetailRow, ItemBar, SecretRow, uiLanguage, useFillForm } from './items-ui'
+import { ConvertNotices, type ConvertForm } from './convert/form'
 import { ItemRepromptToggle, repromptCancelled, withReprompt } from './reprompt'
 import type { Route } from './route'
 import { ask } from './send'
@@ -109,6 +110,7 @@ export function IdentityPage(props: {
         onDelete={() => setAsking(true)}
         deleteLabel={t('items_deleteIdentity')}
         readOnly={identity.space?.canEdit === false}
+        itemRef={{ kind: 'identity', id: identity.id }}
       />
       {/* A read-only item never asks, because the core would refuse the delete */}
       {asking && identity.space?.canEdit !== false && (
@@ -279,6 +281,8 @@ export function EditIdentity(props: {
   onSaved: (id: string) => void
   /** What was typed before the popup closed on this form. */
   restore?: Record<string, unknown>
+  /** A new identity filled from an item of another type, which takes its place. */
+  convert?: ConvertForm
 }) {
   const full = useLoad<IdentityFull | undefined>(async () => {
     if (props.id === null) return undefined
@@ -316,11 +320,12 @@ export function EditIdentity(props: {
   return (
     <IdentityForm
       id={props.id}
-      initial={full.value}
+      initial={props.convert?.draft.identity ?? full.value}
       vault={props.vault}
       onBack={props.onBack}
       onSaved={props.onSaved}
       {...(props.restore === undefined ? {} : { restore: props.restore })}
+      {...(props.convert === undefined ? {} : { convert: props.convert })}
     />
   )
 }
@@ -528,15 +533,24 @@ function IdentityForm(props: {
   onBack: () => void
   onSaved: (id: string) => void
   restore?: Record<string, unknown>
+  convert?: ConvertForm
 }) {
+  const { convert } = props
   const [kept] = useState(
     () =>
-      (props.restore ?? {}) as Partial<IdentityDraft> & {
+      (convert === undefined
+        ? (props.restore ?? {})
+        : { fields: convert.draft.fields }) as Partial<IdentityDraft> & {
         documentsBase?: DocumentDraft[]
       } & ExtrasDraft,
   )
   const language = uiLanguage()
-  const [start] = useState(() => draftOf(props.initial, language))
+  const [start] = useState(() => ({
+    ...draftOf(props.initial, language),
+    ...(convert === undefined
+      ? {}
+      : { pinned: convert.draft.pinned, reprompt: convert.draft.reprompt }),
+  }))
   const [draft, setDraft] = useState<IdentityDraft>(() => {
     const { fields: _f, fieldsBase: _fb, links: _l, linksBase: _lb, documentsBase, ...typed } = kept
     if (typed.documents === undefined) return { ...start, ...typed }
@@ -552,7 +566,7 @@ function IdentityForm(props: {
   })
   // What the form would send as it opened, so a save writes only what was changed here
   const [opened] = useState(() => {
-    if (props.initial === undefined) return undefined
+    if (props.initial === undefined || convert !== undefined) return undefined
     const made = inputOf(draftOf(props.initial, language))
     return 'input' in made ? made.input : undefined
   })
@@ -567,15 +581,22 @@ function IdentityForm(props: {
   const extras = useItemExtras(
     'identity',
     props.id === null ? null : { kind: 'identity', id: props.id },
-    props.initial?.fields,
+    convert === undefined ? props.initial?.fields : undefined,
     kept,
   )
   const typed = changedFrom(draft, start)
-  const endDraft = useDraft('identity', props.id, {
-    ...typed,
-    ...(typed.documents === undefined ? {} : { documentsBase: start.documents }),
-    ...extras.changes,
-  })
+  // A change of type is not kept across the popup closing: leaving the form changes nothing
+  const endDraft = useDraft(
+    'identity',
+    props.id,
+    convert === undefined
+      ? {
+          ...typed,
+          ...(typed.documents === undefined ? {} : { documentsBase: start.documents }),
+          ...extras.changes,
+        }
+      : {},
+  )
   const cancel = () => {
     endDraft()
     props.onBack()
@@ -599,6 +620,15 @@ function IdentityForm(props: {
     setBusy(true)
     setError(undefined)
     try {
+      if (convert !== undefined) {
+        await convert.save('identity', {
+          ...made.input,
+          reprompt: draft.reprompt,
+          ...extras.members(),
+        })
+        setBusy(false)
+        return
+      }
       const saved = await withReprompt(
         (password) =>
           ask('saveIdentity', {
@@ -657,6 +687,7 @@ function IdentityForm(props: {
         }}
       >
         <div class="body form-body">
+          {convert !== undefined && <ConvertNotices convert={convert} />}
           {error !== undefined && <Notice kind="error">{error}</Notice>}
           {text('name', t('items_fieldName'))}
           <div class="two-fields">
@@ -814,7 +845,8 @@ function IdentityForm(props: {
               onChange={(on) => set('reprompt', on)}
             />
           </Group>
-          <LinkPicker {...extras.linkProps} />
+          {/* A change of type keeps the links of the item it takes the place of */}
+          {convert === undefined && <LinkPicker {...extras.linkProps} />}
         </div>
         <div class="foot-bar">
           <Button tall onClick={cancel}>

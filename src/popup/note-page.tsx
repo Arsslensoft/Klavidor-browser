@@ -45,6 +45,7 @@ import {
 } from './item-extras'
 import { HistorySection } from './item-history'
 import { DeleteQuestion, ItemBar } from './items-ui'
+import { ConvertNotices, type ConvertForm } from './convert/form'
 import { ItemRepromptToggle, repromptCancelled, withReprompt } from './reprompt'
 import type { Route } from './route'
 import { ask } from './send'
@@ -192,6 +193,7 @@ export function NotePage(props: {
         onDelete={() => setAsking(true)}
         deleteLabel={t('items_deleteNote')}
         readOnly={note.space?.canEdit === false}
+        itemRef={{ kind: 'note', id: note.id }}
       />
       {/* A read-only item never asks, because the core would refuse the delete */}
       {asking && note.space?.canEdit !== false && (
@@ -367,11 +369,14 @@ export function EditNote(props: {
   onSaved: (id: string) => void
   /** What was typed before the popup closed on this form. */
   restore?: Record<string, unknown>
+  /** A new note filled from an item of another type, which takes its place. */
+  convert?: ConvertForm
 }) {
-  const { vault } = props
+  const { vault, convert } = props
+  const drafted = convert?.draft.note
   const [kept] = useState(
     () =>
-      (props.restore ?? {}) as {
+      (convert === undefined ? (props.restore ?? {}) : { fields: convert.draft.fields }) as {
         title?: string
         text?: string
         pinned?: boolean
@@ -406,13 +411,20 @@ export function EditNote(props: {
     note?.fields,
     kept,
   )
-  const endDraft = useDraft('note', props.id, {
-    ...(title === undefined ? {} : { title }),
-    ...(text === undefined ? {} : { text }),
-    ...(pinned === undefined ? {} : { pinned }),
-    ...(reprompt === undefined ? {} : { reprompt }),
-    ...extras.changes,
-  })
+  // A change of type is not kept across the popup closing: leaving the form changes nothing
+  const endDraft = useDraft(
+    'note',
+    props.id,
+    convert === undefined
+      ? {
+          ...(title === undefined ? {} : { title }),
+          ...(text === undefined ? {} : { text }),
+          ...(pinned === undefined ? {} : { pinned }),
+          ...(reprompt === undefined ? {} : { reprompt }),
+          ...extras.changes,
+        }
+      : {},
+  )
   const cancel = () => {
     endDraft()
     props.onBack()
@@ -421,11 +433,13 @@ export function EditNote(props: {
   if (props.id !== null && note === undefined) return <Gone onBack={props.onBack} />
   // An existing note saves only once its text is read: saving the empty box would erase it
   const loaded = props.id === null || full.value !== undefined
-  const shownTitle = title ?? note?.title ?? ''
-  const shownText = text ?? full.value?.text ?? ''
-  const shownPin = pinned ?? note?.pinned ?? false
-  const shownReprompt = reprompt ?? note?.reprompt === true
-  const over = shownText.length - noteTextLimit
+  const shownTitle = title ?? drafted?.title ?? note?.title ?? ''
+  const shownText = text ?? drafted?.text ?? full.value?.text ?? ''
+  const shownPin = pinned ?? convert?.draft.pinned ?? note?.pinned ?? false
+  const shownReprompt = reprompt ?? convert?.draft.reprompt ?? note?.reprompt === true
+  // What an item of another type holds may be longer than a note takes when typed: it is kept, never cut
+  const limit = Math.max(noteTextLimit, drafted?.text.length ?? 0)
+  const over = shownText.length - limit
 
   const save = async () => {
     if (shownTitle.trim() === '') {
@@ -447,9 +461,14 @@ export function EditNote(props: {
         title: shownTitle.trim(),
         text: shownText,
         pinned: shownPin,
-        ...(shownReprompt !== (opened?.reprompt === true) || shownReprompt
+        ...(shownReprompt !== (opened?.reprompt === true) || shownReprompt || convert !== undefined
           ? { reprompt: shownReprompt }
           : {}),
+      }
+      if (convert !== undefined) {
+        await convert.save('note', { ...input, ...extras.members() })
+        setBusy(false)
+        return
       }
       // What was not typed here is not written over what the note holds by now
       const base =
@@ -498,6 +517,7 @@ export function EditNote(props: {
         }}
       >
         <div class="body form-body">
+          {convert !== undefined && <ConvertNotices convert={convert} />}
           {(error ?? full.error) !== undefined && (
             <Notice kind="error">{error ?? full.error}</Notice>
           )}
@@ -512,7 +532,7 @@ export function EditNote(props: {
           <p class={over > 0 ? 'char-count over' : 'char-count'} aria-live="polite">
             {over > 0
               ? tCount('items_noteTooLong', over)
-              : `${shownText.length} / ${noteTextLimit}`}
+              : `${shownText.length} / ${limit}`}
           </p>
           <Group>
             <Switch checked={shownPin} label={t('items_pin')} onChange={setPinned} />
@@ -524,7 +544,8 @@ export function EditNote(props: {
             />
           </Group>
           <FieldsEditor {...extras.fieldsProps} />
-          <LinkPicker {...extras.linkProps} />
+          {/* A change of type keeps the links of the item it takes the place of */}
+          {convert === undefined && <LinkPicker {...extras.linkProps} />}
         </div>
         <div class="foot-bar">
           <Button tall onClick={cancel}>

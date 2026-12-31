@@ -34,6 +34,7 @@ import { SpaceField } from './spaces'
 import type { UsernameSettings } from '../shared/username-api'
 import { changedFrom, overNow, useDraft } from './use-draft'
 import { aliasServiceName, generateForLogin } from './username'
+import { ConvertNotices, type ConvertForm } from './convert/form'
 
 export function EditLogin(props: {
   /** The login to change, or null for a new one. */
@@ -45,8 +46,11 @@ export function EditLogin(props: {
   onSaved: (id: string) => void
   /** What was typed before the popup closed on this form. */
   restore?: Record<string, unknown>
+  /** A new login filled from an item of another type, which takes its place. */
+  convert?: ConvertForm
 }) {
-  const { vault } = props
+  const { vault, convert } = props
+  const drafted = convert?.draft.login
   const login = props.id === null ? undefined : vault.logins.find((item) => item.id === props.id)
   // The login as the form started from it: a sync may change `login` while the form is open
   const [opened] = useState(() => login)
@@ -56,21 +60,26 @@ export function EditLogin(props: {
   const placed = useRef('')
   // The form as it starts, and over it what was typed before the popup closed
   const [start] = useState(() => ({
-    name: login?.name ?? props.prefill?.name ?? '',
-    username: login?.username ?? '',
-    password: props.prefill?.password ?? '',
+    name: login?.name ?? drafted?.name ?? props.prefill?.name ?? '',
+    username: login?.username ?? drafted?.username ?? '',
+    password: drafted?.password ?? props.prefill?.password ?? '',
     // A login whose websites are all regular expressions or "never" has rules and no hosts: the rules are what the form starts from
     sites:
-      login !== undefined
-        ? siteRowsOf(login)
+      login !== undefined || drafted !== undefined
+        ? siteRowsOf(login ?? drafted)
         : siteRowsOf(undefined, props.prefill?.websites ?? []),
-    note: login?.note ?? '',
+    note: login?.note ?? drafted?.note ?? '',
     codeId: login?.codeId ?? '',
     space: props.prefill?.space ?? '',
-    reprompt: login?.reprompt === true,
+    reprompt: convert?.draft.reprompt ?? login?.reprompt === true,
   }))
   const [kept] = useState(
-    () => (props.restore ?? {}) as Partial<typeof start> & { sitesBase?: SiteRow[] } & ExtrasDraft,
+    () =>
+      (convert === undefined
+        ? (props.restore ?? {})
+        : { fields: convert.draft.fields }) as Partial<typeof start> & {
+        sitesBase?: SiteRow[]
+      } & ExtrasDraft,
   )
   const [name, setName] = useState(kept.name ?? start.name)
   const [username, setUsername] = useState(kept.username ?? start.username)
@@ -148,11 +157,18 @@ export function EditLogin(props: {
     { ...start, password: login === undefined ? start.password : openedPassword.current },
   )
   if (!loaded && kept.password === undefined) delete typed.password
-  const endDraft = useDraft('login', props.id ?? created.current, {
-    ...typed,
-    ...(typed.sites === undefined ? {} : { sitesBase: start.sites }),
-    ...extras.changes,
-  })
+  // A change of type is not kept across the popup closing: leaving the form changes nothing
+  const endDraft = useDraft(
+    'login',
+    props.id ?? created.current,
+    convert === undefined
+      ? {
+          ...typed,
+          ...(typed.sites === undefined ? {} : { sitesBase: start.sites }),
+          ...extras.changes,
+        }
+      : {},
+  )
   const cancel = () => {
     endDraft()
     props.onBack()
@@ -264,6 +280,15 @@ export function EditLogin(props: {
     }
     setBusy(true)
     setError(undefined)
+    if (convert !== undefined) {
+      try {
+        await convert.save('login', input)
+      } catch (failure) {
+        setError(errorMessage(failure))
+      }
+      setBusy(false)
+      return
+    }
     try {
       // A new login that was saved but not placed is the one a second try changes, not another copy
       let typedPassword: string | undefined
@@ -336,6 +361,7 @@ export function EditLogin(props: {
         }}
       >
         <div class="body form-body">
+          {convert !== undefined && <ConvertNotices convert={convert} />}
           {error !== undefined && <Notice kind="error">{error}</Notice>}
           <TextField label={t('popup_fieldName')} value={name} onInput={setName} />
           <SitesEditor value={sites} onChange={setSites} />
@@ -393,21 +419,26 @@ export function EditLogin(props: {
             />
           </Group>
           <FieldsEditor {...extras.fieldsProps} secretsHidden={hidden} />
-          {props.id === null && <SpaceField value={space} onChange={setSpace} />}
-          <SelectField
-            stacked
-            label={t('popup_twoStepCode')}
-            value={codeId}
-            options={[
-              { value: '', label: t('popup_noCodeLinked') },
-              ...choices.map((code) => ({
-                value: code.id,
-                label: `${codeName(code)} · ${code.account}`,
-              })),
-            ]}
-            onChange={setCodeId}
-          />
-          <LinkPicker {...extras.linkProps} />
+          {/* A change of type keeps the space and the links of the item it takes the place of */}
+          {convert === undefined && (
+            <>
+              {props.id === null && <SpaceField value={space} onChange={setSpace} />}
+              <SelectField
+                stacked
+                label={t('popup_twoStepCode')}
+                value={codeId}
+                options={[
+                  { value: '', label: t('popup_noCodeLinked') },
+                  ...choices.map((code) => ({
+                    value: code.id,
+                    label: `${codeName(code)} · ${code.account}`,
+                  })),
+                ]}
+                onChange={setCodeId}
+              />
+              <LinkPicker {...extras.linkProps} />
+            </>
+          )}
         </div>
         <div class="foot-bar">
           <Button tall onClick={cancel}>

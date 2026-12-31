@@ -45,6 +45,7 @@ import {
 import { changedFrom, useDraft } from './use-draft'
 import { HistorySection } from './item-history'
 import { DeleteQuestion, DetailRow, ItemBar, SecretRow, useFillForm } from './items-ui'
+import { ConvertNotices, type ConvertForm } from './convert/form'
 import { ItemRepromptToggle, repromptCancelled, withReprompt } from './reprompt'
 import type { Route } from './route'
 import { ask } from './send'
@@ -107,6 +108,7 @@ export function CardPage(props: {
         onDelete={() => setAsking(true)}
         deleteLabel={t('items_deleteCard')}
         readOnly={card.space?.canEdit === false}
+        itemRef={{ kind: 'card', id: card.id }}
       />
       {/* A read-only item never asks, because the core would refuse the delete */}
       {asking && card.space?.canEdit !== false && (
@@ -249,6 +251,8 @@ export function EditCard(props: {
   onSaved: (id: string) => void
   /** What was typed before the popup closed on this form. */
   restore?: Record<string, unknown>
+  /** A new card filled from an item of another type, which takes its place. */
+  convert?: ConvertForm
 }) {
   const full = useLoad<CardFull | undefined>(async () => {
     if (props.id === null) return undefined
@@ -282,11 +286,12 @@ export function EditCard(props: {
   return (
     <CardForm
       id={props.id}
-      initial={full.value}
+      initial={props.convert?.draft.card ?? full.value}
       vault={props.vault}
       onBack={props.onBack}
       onSaved={props.onSaved}
       {...(props.restore === undefined ? {} : { restore: props.restore })}
+      {...(props.convert === undefined ? {} : { convert: props.convert })}
     />
   )
 }
@@ -363,16 +368,28 @@ function CardForm(props: {
   onBack: () => void
   onSaved: (id: string) => void
   restore?: Record<string, unknown>
+  convert?: ConvertForm
 }) {
-  const [kept] = useState(() => (props.restore ?? {}) as Partial<CardDraft> & ExtrasDraft)
-  const [start] = useState(() => draftOf(props.initial))
+  const { convert } = props
+  const [kept] = useState(
+    () =>
+      (convert === undefined
+        ? (props.restore ?? {})
+        : { fields: convert.draft.fields }) as Partial<CardDraft> & ExtrasDraft,
+  )
+  const [start] = useState(() => ({
+    ...draftOf(props.initial),
+    ...(convert === undefined
+      ? {}
+      : { pinned: convert.draft.pinned, reprompt: convert.draft.reprompt }),
+  }))
   const [draft, setDraft] = useState<CardDraft>(() => {
     const { fields: _f, fieldsBase: _fb, links: _l, linksBase: _lb, ...typed } = kept
     return { ...start, ...typed }
   })
   // What the form would send as it opened, so a save writes only what was changed here
   const [opened] = useState(() => {
-    if (props.initial === undefined) return undefined
+    if (props.initial === undefined || convert !== undefined) return undefined
     const made = inputOf(draftOf(props.initial))
     return 'input' in made ? made.input : undefined
   })
@@ -385,10 +402,15 @@ function CardForm(props: {
   const extras = useItemExtras(
     'card',
     props.id === null ? null : { kind: 'card', id: props.id },
-    props.initial?.fields,
+    convert === undefined ? props.initial?.fields : undefined,
     kept,
   )
-  const endDraft = useDraft('card', props.id, { ...changedFrom(draft, start), ...extras.changes })
+  // A change of type is not kept across the popup closing: leaving the form changes nothing
+  const endDraft = useDraft(
+    'card',
+    props.id,
+    convert === undefined ? { ...changedFrom(draft, start), ...extras.changes } : {},
+  )
   const cancel = () => {
     endDraft()
     props.onBack()
@@ -418,6 +440,15 @@ function CardForm(props: {
     setBusy(true)
     setError(undefined)
     try {
+      if (convert !== undefined) {
+        await convert.save('card', {
+          ...made.input,
+          reprompt: draft.reprompt,
+          ...extras.members(),
+        })
+        setBusy(false)
+        return
+      }
       const saved = await withReprompt(
         (password) =>
           ask('saveCard', {
@@ -470,6 +501,7 @@ function CardForm(props: {
         }}
       >
         <div class="body form-body">
+          {convert !== undefined && <ConvertNotices convert={convert} />}
           {error !== undefined && <Notice kind="error">{error}</Notice>}
           <TextField
             label={t('items_fieldName')}
@@ -561,7 +593,8 @@ function CardForm(props: {
               onChange={(on) => set('reprompt', on)}
             />
           </Group>
-          <LinkPicker {...extras.linkProps} />
+          {/* A change of type keeps the links of the item it takes the place of */}
+          {convert === undefined && <LinkPicker {...extras.linkProps} />}
         </div>
         <div class="foot-bar">
           <Button tall onClick={cancel}>

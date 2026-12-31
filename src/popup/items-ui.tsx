@@ -2,11 +2,12 @@
 // delete question, and the Fill button's call. Nothing here holds a secret until it is asked to show one, for half a minute.
 import type { ComponentChildren } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
-import type { TabView } from '../shared/api'
+import type { ItemRef, TabView } from '../shared/api'
 import { KemlockIcon } from '../shared/brand/brand'
 import { Confirm, IconButton, Tile, useToast } from '../shared/ui/components'
 import { errorMessage, t } from '../shared/ui/i18n'
 import './items.css'
+import { ChangeType } from './convert/nav'
 import { fillChecked } from './fill-confirm'
 import { repromptCancelled, withReprompt } from './reprompt'
 import { showFilledTab } from './surface'
@@ -113,6 +114,8 @@ export function ItemBar(props: {
   onDelete: () => void
   deleteLabel: string
   readOnly?: boolean
+  /** The item, which may change its type: the action sits beside Delete. */
+  itemRef: ItemRef
 }) {
   return (
     <header class="bar login-bar">
@@ -126,7 +129,10 @@ export function ItemBar(props: {
         </button>
       )}
       {props.readOnly !== true && (
-        <IconButton icon="trash" label={props.deleteLabel} onClick={props.onDelete} />
+        <>
+          <ChangeType kind={props.itemRef.kind} id={props.itemRef.id} />
+          <IconButton icon="trash" label={props.deleteLabel} onClick={props.onDelete} />
+        </>
       )}
     </header>
   )

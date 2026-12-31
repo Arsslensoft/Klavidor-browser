@@ -1,6 +1,7 @@
 // The "New item" menu of the top bar: the types of item the extension can add, each opening its own add page, and the list on show
 // first in the menu so that opening it and pressing Enter adds what the person is looking at. A button with a menu of buttons: the
-// arrow keys move, Escape and a click outside close it, and the focus goes back to the button.
+// arrow keys move, Escape and a click outside close it, and the focus goes back to the button. An item's page uses the same menu to
+// change its type (convert/nav.tsx).
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Icon, type IconName } from '../shared/ui/icons'
 
@@ -8,6 +9,8 @@ export interface NewEntry {
   id: string
   label: string
   icon: IconName
+  /** A short word beside the label, such as "Suggested". */
+  badge?: string
   run: () => void
 }
 
@@ -17,6 +20,12 @@ export function NewMenu(props: {
   entries: NewEntry[]
   /** The entry the menu opens on. */
   start: string
+  /** The button's icon; a plus without one. */
+  icon?: IconName
+  /** A title over the entries, which names the menu then. */
+  heading?: string
+  /** The button shows its name beside the icon. */
+  text?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const wrap = useRef<HTMLDivElement>(null)
@@ -107,9 +116,8 @@ export function NewMenu(props: {
       <button
         ref={trigger}
         type="button"
-        class="icon-btn"
-        aria-label={props.label}
-        title={props.label}
+        class={props.text === true ? 'btn secondary' : 'icon-btn'}
+        {...(props.text === true ? {} : { 'aria-label': props.label, title: props.label })}
         aria-haspopup="menu"
         aria-expanded={open ? 'true' : 'false'}
         aria-controls={open ? menuId : undefined}
@@ -121,7 +129,8 @@ export function NewMenu(props: {
           }
         }}
       >
-        <Icon name="plus" size={18} weight={2} />
+        <Icon name={props.icon ?? 'plus'} size={props.text === true ? 16 : 18} weight={2} />
+        {props.text === true && <span>{props.label}</span>}
       </button>
       {open && (
         <div
@@ -129,9 +138,14 @@ export function NewMenu(props: {
           id={menuId}
           class="new-menu-list"
           role="menu"
-          aria-label={props.label}
+          aria-label={props.heading ?? props.label}
           onKeyDown={onKeyDown}
         >
+          {props.heading !== undefined && (
+            <p class="new-menu-head" role="presentation">
+              {props.heading}
+            </p>
+          )}
           {props.entries.map((entry) => (
             <button
               key={entry.id}
@@ -146,6 +160,7 @@ export function NewMenu(props: {
             >
               <Icon name={entry.icon} size={16} />
               <span>{entry.label}</span>
+              {entry.badge !== undefined && <span class="new-menu-badge">{entry.badge}</span>}
             </button>
           ))}
         </div>
