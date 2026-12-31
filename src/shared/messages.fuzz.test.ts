@@ -351,6 +351,7 @@ const pageArgs: Record<string, Spec> = {
   syncStatus: rec({}),
   signInKemlock: rec({ server: address, email: short(1), password: free }),
   forgetServerIdentity: rec({ server: address }),
+  forgetServerProof: rec({ server: address, email: short(1) }),
   acceptServedKeys: rec({
     account: fc.string({ minLength: 1, maxLength: 64 }),
     fingerprint: fc.string({ maxLength: 64 }),

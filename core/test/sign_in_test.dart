@@ -68,12 +68,15 @@ Future<http.Client> spoiledServer(({Uint8List publicKey, Uint8List privateKey}) 
       'methods': ['password'],
     },
     '/auth/prelogin': {
-      'authProtocolVersion': 2,
+      'authProtocolVersion': 1,
       'secretKeyVersion': 0,
       'opaqueEpoch': 3,
       'kdf': {'memoryKib': 65536, 'iterations': 3, 'parallelism': 4, 'salt': b64urlEncode(Uint8List(Argon2idSettings.saltLength))},
-      'serverKx1Public': b64urlEncode(kx1.publicKey),
-      'serverKx1Sig': b64urlEncode(signature),
+      'signIn': 2,
+      'serverIdentityPublic': b64urlEncode(identity.publicKey),
+      'serverKeys': [
+        {'epoch': 3, 'kx1Public': b64urlEncode(kx1.publicKey), 'signature': b64urlEncode(signature)},
+      ],
     },
   };
   return MockClient((request) async {
@@ -187,7 +190,8 @@ class _SpyOpaque implements KmOpaque {
   }
 
   @override
-  ({Uint8List finalization, Uint8List exportKey}) finish(Object state, Uint8List response) => _real.finish(state, response);
+  ({Uint8List finalization, Uint8List exportKey, Uint8List sessionKey}) finish(Object state, Uint8List response) =>
+      _real.finish(state, response);
 
   @override
   ({Uint8List request, Object state}) registerStart(Uint8List masterKey) => _real.registerStart(masterKey);
@@ -205,12 +209,11 @@ void main() {
     const input = {'server': 'https://kemlock.example.com', 'email': 'sam@example.com', 'password': password};
 
     Future<Object?> problem() async => ((await core.call('signInKemlock', [input]))! as Map<String, Object?>)['problem'];
-    // The key the server names now doesn't vouch for the server itself
-    expect(await problem(), 'serverKeyUnknown');
+    expect(await problem(), 'unreadable');
 
     final server = Uri.parse('https://kemlock.example.com');
     await core.sync.kemlockPins().pinOpaque2ServerKey(server, identity.publicKey);
-    expect(await problem(), 'downgrade');
+    expect(await problem(), 'unreadable');
 
     // Held to another key than the server now shows
     final old = await Sig2.generate();
