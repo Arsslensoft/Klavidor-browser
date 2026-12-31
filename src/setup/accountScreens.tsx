@@ -9,6 +9,7 @@ import { EmergencySheet } from '../shared/ui/emergency-sheet'
 import { t as word } from '../shared/ui/i18n'
 import type { FlowState } from './flow'
 import { t, tCount } from './i18n'
+import { IdentityAlert } from './identityAlert'
 import { askSignIn } from './gated'
 import { ask } from './send'
 import { canMakeVault, useStrength } from './strength'
@@ -202,9 +203,16 @@ export function RegisterScreen({ state, dispatch }: Props) {
     <Frame
       title={t('account_register_title')}
       lead={t('account_register_lead')}
-      error={state.error}
+      error={state.error?.problem === 'serverIdentity' ? null : state.error}
       hint={state.error?.problem === 'network' ? t('setup_certificate_hint') : null}
     >
+      <IdentityAlert
+        state={state}
+        dispatch={dispatch}
+        busy={busy}
+        run={run}
+        next={t('setup_identity_accepted_register')}
+      />
       <form onSubmit={showSheet} noValidate>
         <div class="stack">
           <Field
