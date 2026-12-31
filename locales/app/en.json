@@ -9,6 +9,8 @@
   "sync_problem_address": "No Vaultwarden answers at that address. Check it, then try again.",
   "sync_problem_auth": "The server didn’t accept the username or app password.",
   "sync_problem_conflict": "Another device kept changing the file. Klavidor will try again shortly.",
+  "sync_problem_deviceKeyBusy": "Klavidor can’t use this device’s key just now. Try again later.",
+  "sync_problem_deviceKeyRefused": "Klavidor couldn’t confirm this device with your server. Sign in again; your entries are kept.",
   "sync_problem_folder": "That folder doesn’t exist on the server. Create it first, then try again.",
   "sync_problem_format": "This folder has a file Klavidor can’t use for this. Choose another folder.",
   "sync_problem_homeMissing": "Klavidor’s note is gone from your Vaultwarden, so nothing was read.",

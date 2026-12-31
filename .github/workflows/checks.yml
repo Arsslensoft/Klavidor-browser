@@ -163,6 +163,11 @@ jobs:
         working-directory: core
         run: dart --max-deoptimization-counter-threshold=1000 test
 
+      # What only a browser runs: the device keys in IndexedDB, sealed by WebCrypto
+      - name: The core's browser tests
+        working-directory: core
+        run: dart test -p chrome -c dart2wasm test/device_keys_web_test.dart
+
   # The whole suite again, with the Klavidor app's checkout where the tests compare the extension's
   # copies with it (tool/app.mjs): its fonts, field cases, strings, colours and logo. Not
   # required by the ruleset, and not run for a release: it says that the app has moved on from the

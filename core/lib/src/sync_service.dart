@@ -27,6 +27,7 @@ import 'package:kemlock_core/features/sync/kemlock/km_auth_api.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_cache.dart' show KmLostVersion, kmSentKey;
 import 'package:kemlock_core/features/sync/kemlock/km_dedup_api.dart' show KmHints;
 import 'package:kemlock_core/features/sync/kemlock/km_device_key.dart';
+import 'package:kemlock_core/features/sync/kemlock/km_device_proof.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_dpop.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_failover.dart' show KmHomeAway, KmHomeChange;
 import 'package:kemlock_core/features/sync/kemlock/km_files.dart' show KmFileStore, kmUnsentFilesOf;
@@ -90,6 +91,7 @@ import 'kemlock_pins.dart';
 import 'key_marks.dart';
 import 'matching.dart' show isSharedHost;
 import 'new_password.dart';
+import 'platform.dart' show SecondDeviceKeys;
 import 'secret_keys.dart';
 import 'spaces_service.dart';
 import 'vault_service.dart';
@@ -152,7 +154,7 @@ const _removalListLimit = 200;
 
 /// What the extension supports, as it tells a server that takes it (`clientFeatures`): at a sign-in and at every renewal of
 /// its session, so the same list goes to each [KmApi] that makes one and to [KmHost].
-const extensionClientFeatures = ['passkey-mldsa'];
+const extensionClientFeatures = ['passkey-mldsa', kmDeviceProofFeature];
 
 /// The key version of an unfinished replacement whose Secret Key the server refused at a sign-in.
 const _refusedUnfinishedKey = 'backmycodes_kemlock_unfinished_refused';
@@ -963,7 +965,7 @@ class SyncService implements SpacesHost {
     final server = kmServerUrl(address);
     final tag = await _spareDeviceKeyTag();
     final key = await _vault.platform.deviceKeys.create(tag);
-    final proofs = _dpops[tag] = KmDpop(key, clock: _clock);
+    final proofs = _dpops[tag] = _dpopFor(tag, key);
     final client = _vault.platform.clientFor(null);
     final account = email.trim();
     final pins = kemlockPins();
@@ -1848,7 +1850,13 @@ class SyncService implements SpacesHost {
     final cached = _dpops[tag];
     if (cached != null) return cached;
     final key = await _vault.platform.deviceKeys.open(tag);
-    return key == null ? null : _dpops[tag] = KmDpop(key, clock: _clock);
+    return key == null ? null : _dpops[tag] = _dpopFor(tag, key);
+  }
+
+  /// The proofs of the device key under [tag], with its second key beside them where the browser keeps one.
+  KmDpop _dpopFor(String tag, DeviceKey key) {
+    final Object keys = _vault.platform.deviceKeys;
+    return KmDpop(key, clock: _clock, second: keys is SecondDeviceKeys ? keys.secondKey(tag) : null);
   }
 
   /// Whether this browser's storage takes a write now, one of about the size a session is.
