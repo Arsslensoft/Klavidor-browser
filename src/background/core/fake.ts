@@ -74,6 +74,14 @@ import type {
 } from '../../shared/spaces-api'
 import { FakeSends } from './fake-sends'
 import { FakeTrash } from './fake-trash'
+import { FakeConvert } from './fake-convert'
+import type {
+  ConvertDraft,
+  Converted,
+  ConvertFrom,
+  ConvertSave,
+  ConvertTarget,
+} from '../../shared/convert-api'
 import type { TrashCount, TrashEntry } from '../../shared/trash-api'
 import type {
   NewSendInput,
@@ -1226,6 +1234,53 @@ export class FakeCore implements CoreApi {
       },
       drop: () => this.extras.forget({ kind: 'safe-code', id }),
     })
+  }
+
+  /* Changing an item's type (fake-convert.ts) ------------------------------------------------ */
+
+  private readonly conversion = new FakeConvert({
+    fail: (word) => new FakeError(word),
+    note: (id) => this.disk.items.notes.find((held) => held.id === id),
+    login: (id) => this.disk.logins.find((held) => held.id === id),
+    addBackup: (input) => {
+      const serviceId = this.id('backup')
+      const codes = input.text.split('\n').filter((line) => line.trim() !== '')
+      this.disk.backups.push({ serviceId, issuer: input.name, codes, used: 0 })
+      return { kind: 'backup-codes', id: serviceId }
+    },
+    addLogin: async (input) => ({ kind: 'login', id: (await this.saveLogin(null, input)).id }),
+    addNote: async (input) => ({ kind: 'note', id: (await this.saveNote(null, input)).id }),
+    trash: (ref) => (ref.kind === 'login' ? this.deleteLogin(ref.id) : this.deleteNote(ref.id)),
+    takeBack: (made, source) => {
+      const disk = this.disk
+      disk.backups = disk.backups.filter((held) => held.serviceId !== made.id)
+      disk.logins = disk.logins.filter((held) => held.id !== made.id)
+      disk.items.notes = disk.items.notes.filter((held) => held.id !== made.id)
+      this.trashStore.restore([source.id])
+    },
+  })
+
+  async convertTargets(ref: ItemRef): Promise<ConvertTarget[]> {
+    this.need()
+    return this.conversion.targets(ref)
+  }
+
+  async convertDraft(args: ConvertFrom): Promise<ConvertDraft> {
+    this.log('convertDraft')
+    this.need()
+    return this.conversion.draft(args)
+  }
+
+  async convertSave(args: ConvertSave): Promise<Converted> {
+    this.log('convertSave')
+    this.need()
+    return this.conversion.save(args)
+  }
+
+  async convertUndo(undo: string): Promise<void> {
+    this.log('convertUndo')
+    this.need()
+    this.conversion.undo(undo)
   }
 
   /* Remembered picks, recent passwords (the optional parts of CoreApi) ----------------------- */

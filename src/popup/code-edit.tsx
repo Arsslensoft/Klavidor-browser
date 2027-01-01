@@ -18,6 +18,7 @@ import { backupName, codeName } from './codes'
 import type { Vault } from './data'
 import { hostOf } from './format'
 import { DeleteQuestion, DetailRow } from './items-ui'
+import { ChangeType } from './convert/nav'
 import { FieldsEditor, LinkPicker, useItemExtras } from './item-extras'
 import { repromptCancelled, withReprompt } from './reprompt'
 import { ask } from './send'
@@ -260,6 +261,7 @@ function CodeForm(props: {
           {/* A code of a shared space this account may not change is never deleted, as the core would refuse */}
           {code.space?.canEdit !== false && (
             <div class="actions start">
+              <ChangeType kind="otp" id={code.id} text />
               <Button
                 kind="danger"
                 icon="trash"

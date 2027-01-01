@@ -22,6 +22,7 @@ import { keysPageSpecs } from './keys-messages'
 import { toolsPageSpecs } from './tools-messages'
 import { usernamePageSpecs } from './username-messages'
 import { reportsPageSpecs } from './reports-messages'
+import { convertPageSpecs, maxConvertedText } from './convert-messages'
 import { trashPageSpecs } from './trash-messages'
 import { fillPageSpecs } from './fill-messages'
 import { uiPageSpecs } from './ui-messages'
@@ -317,43 +318,50 @@ const itemRef = obj({ kind: req(itemKind), id: req(entryId) })
 const exactlyTrue: Parser<true> = (value) => (value === true ? true : bad)
 export const maxFieldRows = 100
 export const maxLinks = 100
-const fieldInput = obj({
-  origin: opt(int(0, 9999)),
-  // A row with no name is dropped by the core, so an empty one is allowed through
-  name: req(text(200)),
-  kind: req(oneOf('text', 'hidden', 'boolean')),
-  value: opt(text(10_000)),
-  keepValue: opt(exactlyTrue),
-  adminField: opt(text(100, 1)),
-})
+/** A custom field's row, with a value of at most `max`. */
+const fieldRow = (max: number) =>
+  obj({
+    origin: opt(int(0, 9999)),
+    // A row with no name is dropped by the core, so an empty one is allowed through
+    name: req(text(200)),
+    kind: req(oneOf('text', 'hidden', 'boolean')),
+    value: opt(text(max)),
+    keepValue: opt(exactlyTrue),
+    adminField: opt(text(100, 1)),
+  })
+const fieldInput = fieldRow(10_000)
 // A blank row (an editor row nobody typed in) is let through, and the core drops it
 const websiteRule = obj({ uri: req(text(2000)), match: req(oneOf(...matchRules)) })
 /** `fields` and `links` of an input: a missing one leaves them as they are. */
-const itemExtras = {
-  fields: opt(list(fieldInput, maxFieldRows)),
+const extrasOf = (row: typeof fieldInput) => ({
+  fields: opt(list(row, maxFieldRows)),
   links: opt(list(itemRef, maxLinks)),
   // What the form opened with, so only what the person changed is written
-  fieldsBase: opt(list(fieldInput, maxFieldRows)),
+  fieldsBase: opt(list(row, maxFieldRows)),
   linksBase: opt(list(itemRef, maxLinks)),
-}
+})
+const itemExtras = extrasOf(fieldInput)
 // Added by item format (end)
 
 /** An input with, when a form edits an item, what that form would have sent when it opened. */
 const withBase = (members: Record<string, Field>) => obj({ ...members, base: opt(obj(members)) })
 
-const loginInput = withBase({
-  name: req(text(512)),
-  username: req(text(1024)),
-  password: req(password),
-  /** Spaces: a password a grant hides is kept as it is (docs/plans/add-spaces.md). */
-  keepPassword: opt(bool),
-  websites: req(list(text(2048, 1), 50)),
-  websiteRules: opt(list(websiteRule, 50)),
-  note: opt(text(20_000)),
-  tags: opt(list(text(100, 1), 50)),
-  reprompt: opt(bool),
-  ...itemExtras,
-})
+/** A login's form, with a note of at most `note` and field values of at most `value`. */
+const loginInputOf = (note: number, value: number) =>
+  withBase({
+    name: req(text(512)),
+    username: req(text(1024)),
+    password: req(password),
+    /** Spaces: a password a grant hides is kept as it is (docs/plans/add-spaces.md). */
+    keepPassword: opt(bool),
+    websites: req(list(text(2048, 1), 50)),
+    websiteRules: opt(list(websiteRule, 50)),
+    note: opt(text(note)),
+    tags: opt(list(text(100, 1), 50)),
+    reprompt: opt(bool),
+    ...extrasOf(fieldRow(value)),
+  })
+const loginInput = loginInputOf(20_000, 10_000)
 
 const optText = (max: number) => opt(text(max))
 const tagList = opt(list(text(100, 1), 50))
@@ -399,24 +407,27 @@ const fileInput = obj({
 const itemFileChunk = text(1_398_104)
 // Added by item format (end)
 
-const cardInput = withBase({
-  name: req(text(512)),
-  cardholder: optText(256),
-  number: optText(64),
-  brand: optText(40),
-  expMonth: opt(int(1, 12)),
-  expYear: opt(int(0, 9999)),
-  code: optText(16),
-  pin: optText(16),
-  validFromMonth: opt(int(1, 12)),
-  validFromYear: opt(int(0, 9999)),
-  note: optText(20_000),
-  tags: tagList,
-  pinned: opt(bool),
-  fromAutofill: opt(bool),
-  reprompt: opt(bool),
-  ...itemExtras,
-})
+/** A card's form, with a note of at most `note` and field values of at most `value`. */
+const cardInputOf = (note: number, value: number) =>
+  withBase({
+    name: req(text(512)),
+    cardholder: optText(256),
+    number: optText(64),
+    brand: optText(40),
+    expMonth: opt(int(1, 12)),
+    expYear: opt(int(0, 9999)),
+    code: optText(16),
+    pin: optText(16),
+    validFromMonth: opt(int(1, 12)),
+    validFromYear: opt(int(0, 9999)),
+    note: optText(note),
+    tags: tagList,
+    pinned: opt(bool),
+    fromAutofill: opt(bool),
+    reprompt: opt(bool),
+    ...extrasOf(fieldRow(value)),
+  })
+const cardInput = cardInputOf(20_000, 10_000)
 
 const identityAddressInput = obj({
   lines: opt(list(text(2048), 3)),
@@ -436,25 +447,28 @@ const identityDocumentInput = obj({
   expiresOn: optText(32),
 })
 
-const identityInput = withBase({
-  name: req(text(512)),
-  title: optText(256),
-  givenName: optText(512),
-  middleName: optText(512),
-  familyName: optText(512),
-  company: optText(512),
-  email: optText(512),
-  phone: optText(128),
-  username: optText(512),
-  birthDate: optText(32),
-  address: opt(identityAddressInput),
-  documents: opt(list(identityDocumentInput, 50)),
-  note: optText(20_000),
-  tags: tagList,
-  pinned: opt(bool),
-  reprompt: opt(bool),
-  ...itemExtras,
-})
+/** An identity's form, with a note of at most `note` and field values of at most `value`. */
+const identityInputOf = (note: number, value: number) =>
+  withBase({
+    name: req(text(512)),
+    title: optText(256),
+    givenName: optText(512),
+    middleName: optText(512),
+    familyName: optText(512),
+    company: optText(512),
+    email: optText(512),
+    phone: optText(128),
+    username: optText(512),
+    birthDate: optText(32),
+    address: opt(identityAddressInput),
+    documents: opt(list(identityDocumentInput, 50)),
+    note: optText(note),
+    tags: tagList,
+    pinned: opt(bool),
+    reprompt: opt(bool),
+    ...extrasOf(fieldRow(value)),
+  })
+const identityInput = identityInputOf(20_000, 10_000)
 
 const generatorOptions = obj({
   mode: req(oneOf('random', 'passphrase')),
@@ -912,6 +926,17 @@ const pageSpecs: PageSpecs = {
   ...reportsPageSpecs({ bad, text, id, bool, int, oneOf, list, obj, req, opt }),
   // The Trash's requests (src/shared/trash-messages.ts)
   ...trashPageSpecs({ bad, text, id, bool, int, oneOf, list, obj, req, opt }),
+  ...convertPageSpecs(
+    { bad, text, id, bool, int, oneOf, list, obj, req, opt },
+    {
+      itemRef,
+      // What the core keeps on purpose of an item may be longer than what is typed into a form
+      login: loginInputOf(maxConvertedText, maxConvertedText),
+      card: cardInputOf(maxConvertedText, maxConvertedText),
+      identity: identityInputOf(maxConvertedText, maxConvertedText),
+      fields: list(fieldRow(maxConvertedText), maxFieldRows),
+    },
+  ),
   // Added by fill: the excluded sites, the popup's confirmation and an image's code (src/shared/fill-messages.ts)
   ...fillPageSpecs({ bad, text, id, bool, int, oneOf, list, obj, req, opt }),
   // The browser shell's requests (src/shared/ui-messages.ts)

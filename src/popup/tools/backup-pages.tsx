@@ -19,6 +19,8 @@ import type { Vault } from '../data'
 import { repromptCancelled, withReprompt } from '../reprompt'
 import { useDraft } from '../use-draft'
 import { isStale, toolsError } from './errors'
+import { ConvertNotices, useCarried, type ConvertForm } from '../convert/form'
+import { ChangeType } from '../convert/nav'
 import { ask } from '../send'
 import type { ToolsRoute } from './routes'
 
@@ -71,11 +73,18 @@ export function AddBackupPage(props: {
   vault: Vault
   onBack: () => void
   onDone: () => void
+  /** A new service filled from an item of another type, which takes its place. */
+  convert?: ConvertForm
 }) {
   const say = useToast()
+  const { convert } = props
+  const drafted = convert?.draft.backupCodes
   const restored = props.restore as { name?: string; text?: string } | undefined
-  const [name, setName] = useState(restored?.name ?? props.prefill ?? '')
-  const [text, setText] = useState(restored?.text ?? '')
+  const [name, setName] = useState(drafted?.name ?? restored?.name ?? props.prefill ?? '')
+  const [text, setText] = useState(drafted?.text ?? restored?.text ?? '')
+  // The free text the new item keeps beside the codes
+  const [note, setNote] = useState(drafted?.note)
+  const carried = useCarried(convert, 'backup-codes', { website: drafted?.website })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | undefined>()
   const codes = useParsedCodes(text)
@@ -83,7 +92,8 @@ export function AddBackupPage(props: {
   // The popup closes as soon as the page is clicked to copy one more code: what was typed is kept. The name the page opened
   // with is not typing
   const typed = text !== '' || name !== (props.prefill ?? '')
-  const endDraft = useDraft('backup', null, typed ? { name, text } : {})
+  // A change of type is not kept across the popup closing: leaving the form changes nothing
+  const endDraft = useDraft('backup', null, convert === undefined && typed ? { name, text } : {})
   const cancel = () => {
     endDraft()
     props.onBack()
@@ -93,6 +103,21 @@ export function AddBackupPage(props: {
     setBusy(true)
     setError(undefined)
     try {
+      if (convert !== undefined) {
+        if (carried.problem !== undefined) {
+          setError(carried.problem)
+          setBusy(false)
+          return
+        }
+        await convert.save('backupCodes', {
+          name: name.trim(),
+          text,
+          ...(note === undefined ? {} : { note }),
+          ...carried.members(),
+        })
+        setBusy(false)
+        return
+      }
       const added = await ask('addBackupService', { name: name.trim(), text })
       endDraft()
       await props.vault.reload()
@@ -116,6 +141,7 @@ export function AddBackupPage(props: {
         }}
       >
         <div class="body form-body">
+          {convert !== undefined && <ConvertNotices convert={convert} />}
           <p class="note-text">{t('tools_addBackupNote')}</p>
           {error !== undefined && <Notice kind="error">{error}</Notice>}
           <TextField
@@ -135,6 +161,10 @@ export function AddBackupPage(props: {
             onInput={setText}
           />
           <Detected text={text} codes={codes} />
+          {note !== undefined && (
+            <TextField label={t('tools_field_note')} value={note} multiline onInput={setNote} />
+          )}
+          {carried.shown}
         </div>
         <div class="foot-bar">
           <Button tall onClick={cancel}>
@@ -457,6 +487,7 @@ export function BackupServicePage(props: {
           />
         ) : (
           <div class="actions start">
+            <ChangeType kind="backup-codes" id={serviceId} text />
             <Button kind="danger" icon="trash" onClick={() => setAsking('delete')}>
               {t('tools_deleteBackup')}
             </Button>

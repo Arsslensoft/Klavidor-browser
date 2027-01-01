@@ -37,6 +37,8 @@ import sendsEn from '../../locales/parts/sends.en.json'
 import sendsFr from '../../locales/parts/sends.fr.json'
 import safariEn from '../../locales/parts/safari.en.json'
 import safariFr from '../../locales/parts/safari.fr.json'
+import convertEn from '../../locales/parts/convert.en.json'
+import convertFr from '../../locales/parts/convert.fr.json'
 import trashEn from '../../locales/parts/trash.en.json'
 import trashFr from '../../locales/parts/trash.fr.json'
 import usernameEn from '../../locales/parts/username.en.json'
@@ -339,6 +341,7 @@ export function unlockedHandlers(world: World = {}): Partial<Record<keyof PageAp
     rememberedSites: () => [],
     allSitesGranted: () => false,
     syncStatus: () => null,
+    convertTargets: () => [],
     // Added by fill
     excludedSites: () => ({ sites: [], older: 0 }),
     fillPlan: () => ({ confirm: null }),
@@ -374,6 +377,7 @@ const messageSets = {
     ...shellEn,
     ...webcheckEn,
     ...hardeningEn,
+    ...convertEn,
   } as Record<string, string>,
   fr: {
     ...baseFr,
@@ -399,6 +403,7 @@ const messageSets = {
     ...shellFr,
     ...webcheckFr,
     ...hardeningFr,
+    ...convertFr,
   } as Record<string, string>,
 }
 

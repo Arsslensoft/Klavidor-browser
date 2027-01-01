@@ -34,6 +34,7 @@ import { PasswordLine } from './logins'
 import { ItemRepromptToggle, repromptCancelled, withReprompt } from './reprompt'
 import type { Route } from './route'
 import { ask } from './send'
+import { ChangeType } from './convert/nav'
 import { openSendsTab } from './sends'
 import { useFill } from './site'
 import { SiteRuleLine } from './site-rules'
@@ -149,7 +150,14 @@ export function LoginPage(props: {
           </button>
         )}
         {login.space?.canEdit !== false && (
-          <IconButton icon="trash" label={t('popup_deleteLogin')} onClick={() => setAsking(true)} />
+          <>
+            <ChangeType kind="login" id={login.id} />
+            <IconButton
+              icon="trash"
+              label={t('popup_deleteLogin')}
+              onClick={() => setAsking(true)}
+            />
+          </>
         )}
       </header>
 

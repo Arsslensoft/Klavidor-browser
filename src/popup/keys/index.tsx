@@ -18,11 +18,17 @@ export function KeysScreen(props: {
   /** Leaves the screens (the popup's Back to Home); the keys tab has nowhere to go back to. */
   onBack?: () => void
   start?: KeysRoute
+  /** The page Back goes to from `start`, when these screens are come back to where they were. */
+  under?: KeysRoute | undefined
 }) {
   const loaded = useLoad(loadKeys)
-  const [stack, setStack] = useState<KeysRoute[]>([props.start ?? { name: 'list' }])
+  const [stack, setStack] = useState<KeysRoute[]>(() => {
+    const start = props.start ?? { name: 'list' }
+    return props.under === undefined ? [start] : [props.under, start]
+  })
+  const first = props.under ?? props.start
   const [listTab, setListTab] = useState<'keys' | 'contacts'>(
-    props.start?.name === 'list' && props.start.tab === 'contacts' ? 'contacts' : 'keys',
+    first?.name === 'list' && first.tab === 'contacts' ? 'contacts' : 'keys',
   )
   const route = stack[stack.length - 1] ?? { name: 'list' }
   const go = (next: KeysRoute) => setStack((previous) => [...previous, next])

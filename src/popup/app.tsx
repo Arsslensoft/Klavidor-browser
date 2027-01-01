@@ -1,15 +1,19 @@
 // The popup: the lock screen while the vault is locked, otherwise a stack of pages over Home.
 import type { ComponentChild } from 'preact'
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
-import type { PopupView } from '../shared/api'
+import type { ItemRef, PopupView } from '../shared/api'
+import type { Converted, ConvertKind } from '../shared/convert-api'
 import { isAutomatedBrowser } from '../shared/automation'
-import { Notice, useLoad, useOnReturn } from '../shared/ui/components'
+import { Notice, useLoad, useOnReturn, useToast } from '../shared/ui/components'
 import { errorMessage, t } from '../shared/ui/i18n'
 import { useVaultLock } from '../shared/vault-lock'
 import { AddCode } from './add-code'
 import { BackupCodesPage } from './backup-codes'
 import { CardPage, EditCard } from './card-page'
 import { BackupEditPage, CodeEditPage } from './code-edit'
+import { ConvertNav } from './convert/nav'
+import { ConvertPage } from './convert/page'
+import { pagesUnder, routeOfItem } from './convert/route'
 import { rememberClipboardSeconds } from './copy'
 import { loadVault, type Vault } from './data'
 import { EditLogin } from './edit'
@@ -37,6 +41,7 @@ import { SendsPage } from './sends'
 import { SettingsPage } from './settings'
 import { SpacesPage } from './spaces'
 import { returnToPage, surface, useFrontTabChanges, useWide } from './surface'
+import { toolsError } from './tools/errors'
 import { isToolsRoute } from './tools/routes'
 import { ToolsRouter } from './tools/router'
 import { TrashPage } from './trash'
@@ -68,6 +73,33 @@ function Unlocked(props: {
     )
   const back = () =>
     setStack((previous) => (previous.length > 1 ? previous.slice(0, -1) : previous))
+  const say = useToast()
+  /** The item `from` became another one: its page takes the old one's place, and a toast offers to take the change back. */
+  const converted = async (from: ItemRef, done: Converted) => {
+    await loaded.reload()
+    setStack((previous) => {
+      // The convert page and the old item's page go
+      const kept = previous.slice(0, -2)
+      return [...(kept.length > 0 ? kept : [{ name: 'home' } as const]), routeOfItem(done.ref)]
+    })
+    say(t(done.originalKept === true ? 'convert_originalKept' : 'convert_done'), undefined, {
+      label: t('tools_undo'),
+      run: () => void undoConvert(from, done),
+    })
+  }
+  const undoConvert = async (from: ItemRef, done: Converted) => {
+    try {
+      await ask('convertUndo', { undo: done.undo })
+      await loaded.reload()
+      // A page still on the new item shows the old one again
+      const made = JSON.stringify(routeOfItem(done.ref))
+      setStack((previous) =>
+        previous.map((at) => (JSON.stringify(at) === made ? routeOfItem(from) : at)),
+      )
+    } catch (failure) {
+      say(toolsError(failure))
+    }
+  }
   const { tab } = props.view
   // A tab or a panel with room shows the list and the item side by side (shell.css)
   const wide = useWide()
@@ -215,6 +247,17 @@ function Unlocked(props: {
             onMoved={(id) => follow(route.id, { name: 'passkey', id })}
           />
         )
+      case 'convert':
+        return (
+          <ConvertPage
+            key={`${route.ref.id}:${route.to}`}
+            itemRef={route.ref}
+            to={route.to}
+            vault={vault}
+            onBack={back}
+            onDone={(done) => void converted(route.ref, done)}
+          />
+        )
       case 'safeCode':
         return (
           <SafeCodePage key={route.id} id={route.id} vault={vault} onBack={back} onRoute={go} />
@@ -276,7 +319,7 @@ function Unlocked(props: {
         return <SendPage id={route.id} vault={vault} onBack={back} />
       // Added by sends (end)
       case 'keys':
-        return <KeysScreen start={route.start} onBack={back} />
+        return <KeysScreen start={route.start} under={route.under} onBack={back} />
       // Notes, cards and identities: after a save the new page replaces the edit page over Home
       case 'note':
         return <NotePage id={route.id} vault={vault} onBack={back} onRoute={go} />
@@ -335,9 +378,16 @@ function Unlocked(props: {
     }
   }
 
+  /** An item page's "Change type" opens the new type's form over it. */
+  const change = (ref: ItemRef, to: ConvertKind) =>
+    setStack((previous) => [...pagesUnder(previous, ref), { name: 'convert', ref, to }])
+  const provided = (child: ComponentChild) => (
+    <ConvertNav.Provider value={change}>{child}</ConvertNav.Provider>
+  )
+
   if (wide) {
     // Home is the list and stays; what it opens replaces the item beside it, and the item's own pages stack over it
-    return (
+    return provided(
       <div class="two-pane">
         <div class="pane-list">
           {home((next) => {
@@ -354,10 +404,10 @@ function Unlocked(props: {
             page(route)
           )}
         </div>
-      </div>
+      </div>,
     )
   }
-  return page(route)
+  return provided(page(route))
 }
 
 export function App() {

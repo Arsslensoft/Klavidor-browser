@@ -14,11 +14,15 @@ import 'package:kemlock_core/core/websites.dart';
 import 'package:kemlock_core/crypto/account/encoding.dart' show Owner, uuidText;
 import 'package:kemlock_core/crypto/aes_gcm.dart';
 import 'package:kemlock_core/crypto/bytes.dart' show b64, unb64;
+import 'package:kemlock_core/crypto/keys/keys.dart' as crypto;
 import 'package:kemlock_core/features/accounts/otp.dart';
 import 'package:kemlock_core/features/accounts/otpauth.dart';
 import 'package:kemlock_core/features/accounts/service_names.dart';
+import 'package:kemlock_core/features/backup/backup_codes.dart' show parseCodes;
 import 'package:kemlock_core/features/breaches/breach_scan.dart' show scanBreaches;
+import 'package:kemlock_core/features/convert/convert.dart';
 import 'package:kemlock_core/features/generator/username_settings.dart';
+import 'package:kemlock_core/features/keys/key_bridge.dart' show algorithmLabel, keyIdentity, parsedKeyOf, vaultKeyOf;
 import 'package:kemlock_core/features/reports/leak_check_confirmation.dart';
 import 'package:kemlock_core/features/reports/report_dismiss.dart' as dismissals;
 import 'package:kemlock_core/features/reports/report_engine.dart' show report, reportUserInputs;
@@ -59,11 +63,13 @@ import 'package:kemlock_core/vault/trash.dart' show TrashChange, TrashEntry, Tra
 import 'package:kemlock_core/vault/vault_registry.dart';
 import 'package:kemlock_core/vault/vault_store.dart';
 
+import 'backup_tools.dart' show maxBackupCodeLength, maxBackupCodes;
 import 'directory.dart';
 import 'failure.dart';
 import 'health.dart';
 import 'item_extras.dart';
 import 'item_views.dart';
+import 'keys_views.dart' show cryptoWarningsView;
 import 'matching.dart';
 import 'passkey_unlock.dart';
 import 'pending_deletions.dart';
@@ -74,6 +80,7 @@ import 'session_seal.dart';
 import 'storage_area.dart';
 import 'views.dart';
 
+part 'vault_convert.dart';
 part 'vault_history.dart';
 part 'vault_items.dart';
 part 'vault_links.dart';
@@ -282,9 +289,24 @@ class VaultService {
   /// this account, and the space allows exports (set by the core service). Without it a passkey of a space keeps its key there.
   bool Function(String? space, String entryId)? passkeyKeyOut;
 
+  /// Whether the safe code [entryId] may leave [space]: the space's policy on exports and this account's grant (set by the core
+  /// service). Without it a safe code of a space stays one.
+  bool Function(String? space, String entryId)? safeCodeOut;
+
+  /// Whether a grant on the collection of [entryId] in [space] hides passwords from any member (set by the core service). Without it
+  /// a space's login or safe code changes its type no more.
+  bool Function(String? space, String entryId)? hiddenFromSomeone;
+
   /// Tells the spaces that a login of theirs was edited, so the change-password request on it can be taken back when the edit changed
   /// its password (set by the core service). It never fails the save: the spaces keep what goes wrong.
   Future<void> Function(Login before, Login after)? loginEdited;
+
+  /// Puts the new entry `to` in the collection `from` is in, when `space` is a server's, so that the item a change of type makes is
+  /// written where the one it takes the place of is (set by the core service).
+  Future<void> Function(String? space, String from, String to)? keepCollection;
+
+  /// The change of type made last, for its Undo (vault_convert.dart).
+  _Conversion? _conversion;
 
   /// The Klavidor Server account's owner, which a link needs to name an entry whose id isn't a UUID (set by the core service); null
   /// without one.
@@ -701,6 +723,7 @@ class VaultService {
     _confirmFailures = 0;
     _session = null;
     pendingDeletions.clear();
+    _conversion = null;
     _generated = [];
     _picks = {};
     _exclusions = {};
