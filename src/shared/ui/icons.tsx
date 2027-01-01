@@ -172,6 +172,15 @@ const shapes: Record<string, () => JSX.Element> = {
       <path d="m12 5 7 7-7 7" />
     </>
   ),
+  // Change type: Lucide's arrow-left-right
+  swap: () => (
+    <>
+      <path d="M8 3 4 7l4 4" />
+      <path d="M4 7h16" />
+      <path d="m16 21 4-4-4-4" />
+      <path d="M20 17H4" />
+    </>
+  ),
   // Notes, cards and identities: Lucide's file-text, credit-card and user-round
   note: () => (
     <>
@@ -329,6 +338,7 @@ export type IconName =
   | 'folder'
   | 'cloudOff'
   | 'arrowRight'
+  | 'swap'
   | 'note'
   | 'card'
   | 'user'

@@ -26,6 +26,8 @@ import {
   useItemExtras,
 } from '../item-extras'
 import { HistorySection } from '../item-history'
+import { ConvertNotices, type ConvertForm } from '../convert/form'
+import { ChangeType } from '../convert/nav'
 import { ask } from '../send'
 import type { KeysData } from './data'
 import { keysError } from './data'
@@ -139,15 +141,36 @@ function DetailFields(props: { value: Details; onChange: (next: Details) => void
 }
 
 /** A contact with no key: a name and details only. It can be given a key later by adding one with the same name. */
-function PlainContact(props: {
-  data: KeysData
+export function PlainContact(props: {
+  data?: KeysData
   onBack: () => void
-  onAdded: (id: string | null) => void
+  onAdded?: (id: string | null) => void
+  /** A new contact filled from an item of another type, which takes its place. */
+  convert?: ConvertForm
 }) {
-  const [value, setValue] = useState<Details>(() => detailsOf(undefined))
+  const { convert } = props
+  const drafted = convert?.draft.contact
+  const [value, setValue] = useState<Details>(() => ({
+    ...detailsOf(undefined),
+    ...(drafted === undefined
+      ? {}
+      : {
+          name: drafted.name,
+          company: drafted.company ?? '',
+          email: drafted.email ?? '',
+          phone: drafted.phone ?? '',
+          address: drafted.address ?? '',
+          note: drafted.note ?? '',
+        }),
+  }))
   const [error, setError] = useState<string | undefined>()
   const [busy, setBusy] = useState(false)
-  const extras = useItemExtras('contact', null, undefined)
+  const extras = useItemExtras(
+    'contact',
+    null,
+    undefined,
+    convert === undefined ? undefined : { fields: convert.draft.fields },
+  )
   const save = async () => {
     const problem =
       value.name.trim() === ''
@@ -162,6 +185,19 @@ function PlainContact(props: {
     setBusy(true)
     setError(undefined)
     try {
+      if (convert !== undefined) {
+        await convert.save('contact', {
+          name: value.name.trim(),
+          company: value.company.trim(),
+          email: value.email.trim(),
+          phone: value.phone.trim(),
+          address: value.address.trim(),
+          note: value.note.trim(),
+          ...extras.members(),
+        })
+        setBusy(false)
+        return
+      }
       const saved = await ask('saveContact', {
         id: null,
         name: value.name.trim(),
@@ -172,8 +208,8 @@ function PlainContact(props: {
         ...(value.note.trim() === '' ? {} : { note: value.note.trim() }),
         ...extras.members(),
       })
-      await props.data.reload()
-      props.onAdded(saved.id)
+      await props.data?.reload()
+      props.onAdded?.(saved.id)
     } catch (failure) {
       setError(keysError(failure))
       setBusy(false)
@@ -194,11 +230,13 @@ function PlainContact(props: {
         }}
       >
         <div class="body form-body">
+          {convert !== undefined && <ConvertNotices convert={convert} />}
           <p class="muted">{t('extras_contactNoKeyBody')}</p>
           {error !== undefined && <Notice kind="error">{error}</Notice>}
           <DetailFields value={value} onChange={setValue} />
           <FieldsEditor {...extras.fieldsProps} />
-          <LinkPicker {...extras.linkProps} />
+          {/* A change of type keeps the links of the item it takes the place of */}
+          {convert === undefined && <LinkPicker {...extras.linkProps} />}
         </div>
         <div class="foot-bar">
           <Button tall onClick={props.onBack}>
@@ -419,6 +457,7 @@ export function ContactPage(props: {
         <KlavidorIcon size={24} class="mark" />
         <Tile name={item.name} size={32} />
         <h1 class="login-title">{item.name}</h1>
+        <ChangeType kind="contact" id={item.id} />
         <IconButton
           icon="trash"
           label={t('keys_deleteContact')}

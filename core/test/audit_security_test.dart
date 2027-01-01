@@ -110,7 +110,7 @@ void main() {
         'https://evil.example/ssrf.png',
         'http://127.0.0.1:8080/secret',
         'file:///etc/passwd',
-        'chrome-extension://kemlockid/manifest.json',
+        'chrome-extension://klavidorid/manifest.json',
         'data:text/html;base64,PHNjcmlwdD4=',
         'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
         'data:image/png,not-base64',

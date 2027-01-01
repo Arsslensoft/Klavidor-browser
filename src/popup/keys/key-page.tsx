@@ -20,6 +20,7 @@ import {
 import { formatDate, t } from '../../shared/ui/i18n'
 import { dateOk } from '../items-data'
 import { repromptCancelled, withReprompt } from '../reprompt'
+import { ChangeType } from '../convert/nav'
 import { ask } from '../send'
 import type { KeysData } from './data'
 import { keysError } from './data'
@@ -286,6 +287,8 @@ export function KeyPage(props: {
         <KlavidorIcon size={24} class="mark" />
         <Tile name={item.name} size={32} />
         <h1 class="login-title">{item.name}</h1>
+        {/* A key on a security key is no item that can change its type: the core offers none */}
+        <ChangeType kind="key" id={item.id} />
         <IconButton icon="trash" label={t('keys_deleteKey')} onClick={() => setDeleting(true)} />
       </header>
 

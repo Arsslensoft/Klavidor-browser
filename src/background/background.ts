@@ -92,6 +92,7 @@ import { toolsHandlers } from './tools'
 import { usernameHandlers } from './username'
 import { reportsHandlers } from './reports'
 import { trashHandlers } from './trash'
+import { convertHandlers } from './convert'
 import { transferHandlers } from './transfer'
 import { VaultSession } from './vault'
 
@@ -1406,6 +1407,15 @@ export class Background {
         needOpen: () => this.needOpen(),
         touch: () => this.touch(),
         changed: () => this.changed(),
+      }),
+      // A change of an item's type (src/background/convert.ts)
+      ...convertHandlers({
+        d: this.d,
+        check: (sender, allowed) => this.check(sender, allowed),
+        needOpen: () => this.needOpen(),
+        touch: () => this.touch(),
+        changed: () => this.changed(),
+        requireReprompt: (options) => this.requireReprompt(options),
       }),
       // Added by sends (begin)
       ...sendsHandlers({

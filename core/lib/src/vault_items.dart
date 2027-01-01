@@ -11,6 +11,21 @@ const cardNumberMaxDigits = 19;
 /// The longest text of any single-line field of these items, and of a note's text beyond `noteTextLimit`.
 const _fieldLimit = 2048;
 
+/// A card form's input once checked (`_readCard`).
+typedef _CardInput = ({
+  String name,
+  String? holder,
+  String digits,
+  String? brand,
+  String code,
+  String pin,
+  int? expMonth,
+  int? expYear,
+  int? fromMonth,
+  int? fromYear,
+  String? note,
+});
+
 extension VaultItems on VaultService {
   // ─── Shared ───────────────────────────────────────────────────────────
 
@@ -229,10 +244,8 @@ extension VaultItems on VaultService {
     );
   }
 
-  /// Saves a card: a new one when [id] is null, else the fields the browser edits. The number is kept as its digits, and a
-  /// card needs a name and a number or a cardholder, as in the app.
-  Future<Map<String, Object?>> saveCard(String? id, Map<String, Object?> input) async {
-    requireSession();
+  /// What a card form's [input] holds, checked: the number as its digits, and a name with a number or a cardholder, as in the app.
+  _CardInput _readCard(Map<String, Object?> input) {
     final name = _line(input['name'], 'the name');
     final holder = _line(input['cardholder'], 'the cardholder');
     final numberText = asString(input['number']);
@@ -249,11 +262,26 @@ extension VaultItems on VaultService {
     final code = asString(input['code']);
     final pin = asString(input['pin']);
     if (code.length > 16 || pin.length > 16) throw const CoreFailure(CoreFailure.invalid, 'a code or PIN is too long');
-    final expMonth = _month(input['expMonth'], 'the expiry month');
-    final expYear = _year(input['expYear'], 'the expiry year');
-    final fromMonth = _month(input['validFromMonth'], 'the valid-from month');
-    final fromYear = _year(input['validFromYear'], 'the valid-from year');
-    final note = _line(input['note'], 'the note');
+    return (
+      name: name,
+      holder: holder,
+      digits: digits,
+      brand: brand,
+      code: code,
+      pin: pin,
+      expMonth: _month(input['expMonth'], 'the expiry month'),
+      expYear: _year(input['expYear'], 'the expiry year'),
+      fromMonth: _month(input['validFromMonth'], 'the valid-from month'),
+      fromYear: _year(input['validFromYear'], 'the valid-from year'),
+      note: _line(input['note'], 'the note'),
+    );
+  }
+
+  /// Saves a card: a new one when [id] is null, else the fields the browser edits. The number is kept as its digits, and a
+  /// card needs a name and a number or a cardholder, as in the app.
+  Future<Map<String, Object?>> saveCard(String? id, Map<String, Object?> input) async {
+    requireSession();
+    final (:name, :holder, :digits, :brand, :code, :pin, :expMonth, :expYear, :fromMonth, :fromYear, :note) = _readCard(input);
     final before = id == null ? null : _find(live.cards, id, 'card');
     // Looked at once now, so a bad row is refused before anything is written; an edit is made on the card the write holds
     final fields = editFields(before?.fields ?? const [], input);

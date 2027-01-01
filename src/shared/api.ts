@@ -32,6 +32,7 @@ import type { ToolsCoreApi, ToolsPageApi } from './tools-api'
 import type { UsernameCoreApi, UsernamePageApi } from './username-api'
 import type { ReportsCoreApi, ReportsPageApi } from './reports-api'
 import type { TrashCoreApi, TrashPageApi } from './trash-api'
+import type { ConvertCoreApi, ConvertPageApi } from './convert-api'
 import type { FillCoreApi, FillPageApi } from './fill-api'
 import type { UiCoreApi, UiPageApi } from './ui-api'
 export type { PinResult, PinStatus } from './ui-api'
@@ -1095,7 +1096,14 @@ export interface PasskeyUnlockResult {
  * dart2wasm; `FakeCore` (src/background/core/fake.ts) stands in for it in tests.
  */
 export interface CoreApi
-  extends ToolsCoreApi, ReportsCoreApi, TrashCoreApi, UsernameCoreApi, FillCoreApi, UiCoreApi {
+  extends
+    ToolsCoreApi,
+    ReportsCoreApi,
+    TrashCoreApi,
+    ConvertCoreApi,
+    UsernameCoreApi,
+    FillCoreApi,
+    UiCoreApi {
   // The vault (browser-vault spec)
   state(): Promise<VaultState>
   createVault(password: string): Promise<void>
@@ -1475,7 +1483,14 @@ export type ServerCheck =
  * (`PageRequest`), and the answer is the method's result, or `{ error }`.
  */
 export interface PageApi
-  extends ToolsPageApi, ReportsPageApi, TrashPageApi, UsernamePageApi, FillPageApi, UiPageApi {
+  extends
+    ToolsPageApi,
+    ReportsPageApi,
+    TrashPageApi,
+    ConvertPageApi,
+    UsernamePageApi,
+    FillPageApi,
+    UiPageApi {
   /**
    * The tab in front, or the one named (the e2e tests open the popup as a tab with ?tabId=). From a tab or the side panel (`surface`)
    * it is the active tab of the last focused browser window, never the page's own. `refresh` is a page asking again because the tab in
