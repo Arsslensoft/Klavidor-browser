@@ -1,4 +1,4 @@
-// The core's face to JavaScript. The module registers one global, `kemlockCore`, with two methods (src/background/core/wasm.ts
+// The core's face to JavaScript. The module registers one global, `klavidorCore`, with two methods (src/background/core/wasm.ts
 // loads the module and wraps them as `CoreApi`):
 //
 // - `init(host)`: the background's object, with the callbacks (`launchWebAuthFlow`, `cancelWebAuthFlow`, `passkeyAssertion`),
@@ -11,7 +11,7 @@ import 'dart:convert';
 import 'dart:js_interop';
 
 import 'package:http/http.dart' as http;
-import 'package:kemlock_core/crypto/bytes.dart';
+import 'package:klavidor_core/crypto/bytes.dart';
 
 import '../browser.dart';
 import '../core_service.dart';

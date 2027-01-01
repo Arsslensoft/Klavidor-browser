@@ -1,5 +1,5 @@
 // The account's own calls over a fake server: devices and their approvals, emergency access, the Recovery Kit, second steps and
-// registration. The server is a `MockClient` that answers the routes of crates/kemlock-api-kem; the crypto is the engine's own, so a
+// registration. The server is a `MockClient` that answers the routes of crates/klavidor-api-kem; the crypto is the engine's own, so a
 // box sealed here must open with the other side's key, and what registration sends must open as an account.
 import 'dart:convert';
 import 'dart:typed_data';
@@ -7,38 +7,38 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart' as hash;
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kemlock_core/core/ids.dart';
-import 'package:kemlock_core/crypto/account/argon2id.dart';
-import 'package:kemlock_core/crypto/account/bundle.dart';
-import 'package:kemlock_core/crypto/account/encoding.dart';
-import 'package:kemlock_core/crypto/account/keys.dart';
-import 'package:kemlock_core/crypto/account/kx1.dart';
-import 'package:kemlock_core/crypto/account/password_wrap.dart';
-import 'package:kemlock_core/crypto/account/sealed_box.dart';
-import 'package:kemlock_core/crypto/account/secret_key.dart';
-import 'package:kemlock_core/crypto/account/secret_key_copy.dart';
-import 'package:kemlock_core/crypto/account/sig1.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_account.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_api.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_approvals.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_auth_api.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_passkey.dart' show KmPasskeyAssertion, KmPasskeyAsserter;
-import 'package:kemlock_core/features/sync/kemlock/km_phrase.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_session.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_signin.dart';
-import 'package:kemlock_extension_core/src/account/account_context.dart';
-import 'package:kemlock_extension_core/src/account/devices.dart';
-import 'package:kemlock_extension_core/src/account/emergency.dart';
-import 'package:kemlock_extension_core/src/account/kit.dart';
-import 'package:kemlock_extension_core/src/account/kit_pieces.dart';
-import 'package:kemlock_extension_core/src/account/kit_service.dart';
-import 'package:kemlock_extension_core/src/account/register.dart';
-import 'package:kemlock_extension_core/src/account/rotation_service.dart' show rotationPasskeyPrf;
-import 'package:kemlock_extension_core/src/account/two_step.dart';
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/failure.dart';
-import 'package:kemlock_extension_core/src/platform.dart' show CoreData;
-import 'package:kemlock_extension_core/src/storage_area.dart';
+import 'package:klavidor_core/core/ids.dart';
+import 'package:klavidor_core/crypto/account/argon2id.dart';
+import 'package:klavidor_core/crypto/account/bundle.dart';
+import 'package:klavidor_core/crypto/account/encoding.dart';
+import 'package:klavidor_core/crypto/account/keys.dart';
+import 'package:klavidor_core/crypto/account/kx1.dart';
+import 'package:klavidor_core/crypto/account/password_wrap.dart';
+import 'package:klavidor_core/crypto/account/sealed_box.dart';
+import 'package:klavidor_core/crypto/account/secret_key.dart';
+import 'package:klavidor_core/crypto/account/secret_key_copy.dart';
+import 'package:klavidor_core/crypto/account/sig1.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_account.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_api.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_approvals.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_auth_api.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_passkey.dart' show KmPasskeyAssertion, KmPasskeyAsserter;
+import 'package:klavidor_core/features/sync/klavidor/km_phrase.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_session.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_signin.dart';
+import 'package:klavidor_extension_core/src/account/account_context.dart';
+import 'package:klavidor_extension_core/src/account/devices.dart';
+import 'package:klavidor_extension_core/src/account/emergency.dart';
+import 'package:klavidor_extension_core/src/account/kit.dart';
+import 'package:klavidor_extension_core/src/account/kit_pieces.dart';
+import 'package:klavidor_extension_core/src/account/kit_service.dart';
+import 'package:klavidor_extension_core/src/account/register.dart';
+import 'package:klavidor_extension_core/src/account/rotation_service.dart' show rotationPasskeyPrf;
+import 'package:klavidor_extension_core/src/account/two_step.dart';
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/failure.dart';
+import 'package:klavidor_extension_core/src/platform.dart' show CoreData;
+import 'package:klavidor_extension_core/src/storage_area.dart';
 import 'package:test/test.dart';
 
 import 'support.dart';
@@ -909,7 +909,7 @@ void main() {
           core.call('account', [
             <String, Object?>{'op': op},
           ]),
-          _failure('notKemlock'),
+          _failure('notKlavidor'),
           reason: op,
         );
       }

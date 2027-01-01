@@ -20,7 +20,7 @@ import { openSetup } from './links'
 import { PasskeySettings } from './passkeys'
 import { ReportSettingsSection } from './report-settings'
 import { repromptCancelled, withReprompt } from './reprompt'
-import { RemoveKemlock } from './lock'
+import { RemoveKlavidor } from './lock'
 import { ask } from './send'
 import { ShortcutsSection } from './shortcuts-settings'
 import { SyncCard } from './sync-card'
@@ -251,7 +251,7 @@ export function SettingsPage(props: {
               <p class="muted small">{t('popup_setUpAgainNote')}</p>
             </div>
             <div class="remove-row">
-              <RemoveKemlock onRemoved={props.onRemoved} />
+              <RemoveKlavidor onRemoved={props.onRemoved} />
             </div>
           </Group>
         </Section>

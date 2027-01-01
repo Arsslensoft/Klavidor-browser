@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { pickFrontTab, type FrontApi, type FrontTab } from './front-tab'
 
-const base = 'chrome-extension://kemlockid/'
+const base = 'chrome-extension://klavidorid/'
 const web = (id: number, over: Partial<FrontTab> = {}): FrontTab => ({
   id,
   url: `https://site${id}.example/`,

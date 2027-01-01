@@ -262,7 +262,7 @@ describe('creating a credential', () => {
     }
     expect(seen).toHaveLength(1)
     expect(seen[0]).toMatchObject({
-      kemlockPasskey: 1,
+      klavidorPasskey: 1,
       op: 'begin',
       type: 'create',
       conditional: false,

@@ -10,14 +10,14 @@ import { raise, stayAbove } from './top-layer'
 const hostStyle = `
 :host {
   position: fixed !important;
-  left: var(--kemlock-left, 0px) !important;
-  top: var(--kemlock-top, 0px) !important;
-  width: var(--kemlock-width, 20px) !important;
-  height: var(--kemlock-height, 20px) !important;
+  left: var(--klavidor-left, 0px) !important;
+  top: var(--klavidor-top, 0px) !important;
+  width: var(--klavidor-width, 20px) !important;
+  height: var(--klavidor-height, 20px) !important;
   right: auto !important;
   bottom: auto !important;
   z-index: 2147483646 !important;
-  display: var(--kemlock-show, block) !important;
+  display: var(--klavidor-show, block) !important;
   opacity: 1 !important;
   visibility: visible !important;
   filter: none !important;
@@ -138,13 +138,13 @@ export class Badge {
   place(box: Box | null): void {
     const style = this.host.style
     if (box === null) {
-      style.setProperty('--kemlock-show', 'none')
+      style.setProperty('--klavidor-show', 'none')
       return
     }
-    style.setProperty('--kemlock-show', 'block')
-    style.setProperty('--kemlock-left', `${Math.round(box.left)}px`)
-    style.setProperty('--kemlock-top', `${Math.round(box.top)}px`)
-    style.setProperty('--kemlock-width', `${Math.round(box.width)}px`)
-    style.setProperty('--kemlock-height', `${Math.round(box.height)}px`)
+    style.setProperty('--klavidor-show', 'block')
+    style.setProperty('--klavidor-left', `${Math.round(box.left)}px`)
+    style.setProperty('--klavidor-top', `${Math.round(box.top)}px`)
+    style.setProperty('--klavidor-width', `${Math.round(box.width)}px`)
+    style.setProperty('--klavidor-height', `${Math.round(box.height)}px`)
   }
 }

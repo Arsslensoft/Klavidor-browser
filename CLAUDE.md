@@ -1,8 +1,8 @@
-# Kemlock for browsers
+# Klavidor for browsers
 
-The Kemlock browser extension: TypeScript, Preact and Vite, built for Chrome (and Edge and Opera),
-Firefox and Safari from `manifests/`. It moved here, with its history, from `extension/` in the Kemlock
-app's repository (`git@github.com:Arsslensoft/Kemlock.git`), which is checked out next to
+The Klavidor browser extension: TypeScript, Preact and Vite, built for Chrome (and Edge and Opera),
+Firefox and Safari from `manifests/`. It moved here, with its history, from `extension/` in the Klavidor
+app's repository (`git@github.com:Arsslensoft/Klavidor.git`), which is checked out next to
 this one as `../kemlock`.
 
 ## Layout
@@ -20,10 +20,10 @@ this one as `../kemlock`.
 
 ## The app's files
 
-`tool/app.mjs` finds the app's checkout: `$KEMLOCK_APP`, or `../kemlock`. Only the
+`tool/app.mjs` finds the app's checkout: `$KLAVIDOR_APP`, or `../kemlock`. Only the
 generators (`npm run tokens`, `npm run locales`, `tool/icons/render.sh`) and the tests that
 compare with the app read it. The build reads nothing outside this repository but what
-`core/pubspec.lock` pins: it needs the Dart SDK (3.14.3) and fetches Kemlock-core, at its pinned commit,
+`core/pubspec.lock` pins: it needs the Dart SDK (3.14.3) and fetches Klavidor-core, at its pinned commit,
 and the pub packages (run `dart pub get --enforce-lockfile` in `core/` first). The release container
 (`tool/build.sh`) has the SDK. When the app's tokens, strings, logo, fonts or field cases change, run
 the generator or copy the file again, and commit that here.
@@ -42,7 +42,7 @@ beside them, and App drift (the tests again, with the app's files; not required)
 request's title is checked by `title.yml`. `release.yml` calls `checks.yml` on every push to
 `main` and, when it passes, builds the commit twice, tags it and releases the next version from the
 Conventional Commits (nothing is committed for a release: the version is the tag's,
-`KEMLOCK_VERSION`, see `tool/build.sh`). `codeql.yml` and `scorecard.yml` scan the code and the
+`KLAVIDOR_VERSION`, see `tool/build.sh`). `codeql.yml` and `scorecard.yml` scan the code and the
 workflows. A coding agent never signs off a commit (DCO): leave that to the person.
 
 ## Commits

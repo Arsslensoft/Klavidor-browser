@@ -20,7 +20,7 @@ const popupOnly: readonly ExtensionPage[] = ['popup']
 export const pinSessionKey = 'kemlock_pin'
 
 /** The alarm that watches the PIN each minute while one is kept, and how long after it was set it goes. */
-export const pinAlarm = 'kemlock-pin'
+export const pinAlarm = 'klavidor-pin'
 export const pinLifetimeMs = 8 * 60 * 60_000
 /** How far back the clock may step (a time correction) before it counts as set back. */
 const clockSlack = 60_000

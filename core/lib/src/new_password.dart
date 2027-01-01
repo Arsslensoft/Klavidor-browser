@@ -1,7 +1,7 @@
 // The rule for a password that is being set (never for one that opens something), as the setup screens show it
 // (src/setup/strength.ts): the core's, so that the meter and what the server's account takes agree. Twelve characters or
 // more, and a score from the bundled estimator that is not weak once the person's and the server's words are taken out.
-import 'package:kemlock_core/features/sync/kemlock/km_password_rule.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_password_rule.dart';
 
 import 'vault_service.dart';
 

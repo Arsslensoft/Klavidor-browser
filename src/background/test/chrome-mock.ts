@@ -134,7 +134,7 @@ export function installChromeMock(): ChromeMock {
     createdTabs: [] as string[],
     authReply: undefined as string | Error | undefined,
     authCalls: [] as { url: string; interactive: boolean }[],
-    captured: 'data:image/png;kemlock-fake-qr,',
+    captured: 'data:image/png;klavidor-fake-qr,',
     messages: {} as Record<string, string>,
     events,
   } as unknown as ChromeMock
@@ -160,8 +160,8 @@ export function installChromeMock(): ChromeMock {
 
   const fake = {
     runtime: {
-      id: 'kemlockid',
-      getURL: (path: string) => `chrome-extension://kemlockid/${path}`,
+      id: 'klavidorid',
+      getURL: (path: string) => `chrome-extension://klavidorid/${path}`,
       onMessage: events.onMessage,
       onInstalled: events.onInstalled,
       onStartup: events.onStartup,
@@ -294,7 +294,7 @@ export function installChromeMock(): ChromeMock {
       Reason: { CLIPBOARD: 'CLIPBOARD' },
     },
     identity: {
-      getRedirectURL: (path = '') => `https://kemlockid.chromiumapp.org/${path}`,
+      getRedirectURL: (path = '') => `https://klavidorid.chromiumapp.org/${path}`,
       launchWebAuthFlow: async ({ url, interactive }: { url: string; interactive: boolean }) => {
         mock.authCalls.push({ url, interactive })
         if (mock.authReply instanceof Error) throw mock.authReply

@@ -20,9 +20,9 @@ library;
 
 import 'dart:typed_data';
 
-import 'package:kemlock_core/crypto/account/encoding.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_api.dart';
-import 'package:kemlock_core/models/json.dart';
+import 'package:klavidor_core/crypto/account/encoding.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_api.dart';
+import 'package:klavidor_core/models/json.dart';
 
 /// Who invited the account to a space: their account id, and their email as the server gives it.
 typedef SpaceInviter = ({String account, String email});

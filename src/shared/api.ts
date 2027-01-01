@@ -374,7 +374,7 @@ export interface LinkedItemView {
   space?: Record<string, unknown>
 }
 
-/** How a field of an item stands now compared with a version of it (kemlock-core `ChangeKind`). */
+/** How a field of an item stands now compared with a version of it (klavidor-core `ChangeKind`). */
 export type HistoryChangeKind = 'added' | 'removed' | 'changed'
 
 /** One field that differs between an earlier version of an item and the item now. A secret's text is never here: `revealHistoryValue` gives it. */
@@ -400,7 +400,7 @@ export interface HistoryVersionView {
   changes: HistoryChangeView[]
 }
 
-/** The earlier versions an item keeps (kemlock-core docs/item-history.md), newest first. */
+/** The earlier versions an item keeps (klavidor-core docs/item-history.md), newest first. */
 export interface ItemHistoryView {
   /** The item's space hides passwords from this account: no secret of a version can be shown. */
   passwordsHidden: boolean
@@ -779,8 +779,8 @@ export type SyncProblem =
   | 'auth'
   | 'network'
   | 'server'
-  | 'kemlockAddress'
-  | 'kemlockOlder'
+  | 'klavidorAddress'
+  | 'klavidorOlder'
   | 'sessionEnded'
   | 'sessionReused'
   | 'deviceKeyRefused'
@@ -889,7 +889,7 @@ export interface SecretKeySheet {
 }
 
 /** What a finished sign-in has to tell, by the engine's names. */
-export type KemlockNotice =
+export type KlavidorNotice =
   | 'copyUnreadable'
   | 'copyDiffers'
   | 'replaced'
@@ -911,8 +911,8 @@ export type KemlockNotice =
 
 /** Sign-in as steps, the engine's own (KmSignIn), as data. */
 export type SignInStep =
-  /** [notices]: what the sign-in found that the person has to be told (`KemlockNotice`). */
-  | { step: 'done'; status: SyncStatus; notices?: KemlockNotice[] }
+  /** [notices]: what the sign-in found that the person has to be told (`KlavidorNotice`). */
+  | { step: 'done'; status: SyncStatus; notices?: KlavidorNotice[] }
   /** Klavidor Server, during a passkey sign-in: this browser holds no Secret Key that opens the account. */
   | { step: 'secretKey' }
   /** Klavidor Server, during a passkey sign-in: an account with no password gets its Secret Key, shown once here. */
@@ -971,7 +971,7 @@ export type SecondMethod =
   /** Klavidor Server: the account's recovery code, which every account takes as its second step. */
   | 'recoveryCode'
 
-export interface KemlockSignIn {
+export interface KlavidorSignIn {
   server: string
   email: string
   password: string
@@ -1220,7 +1220,7 @@ export interface CoreApi
 
   // Sync (browser-sync spec, and docs/plans/add-kemlock-server-sync.md)
   syncStatus(): Promise<SyncStatus | null>
-  signInKemlock(input: KemlockSignIn): Promise<SignInStep>
+  signInKlavidor(input: KlavidorSignIn): Promise<SignInStep>
   /** Forgets the identity key held for this server, on the person's word that it was set up again. */
   forgetServerIdentity(server: string): Promise<void>
   /** Drops what this browser requires of the account's sign-ins there, on the person's word that the server was restored. */
@@ -1287,13 +1287,13 @@ export interface CoreApi
   // Added by core: Klavidor Server's other ways in (design D4). Both answer as the sign-ins above do; the hooks they use (the
   // browser's identity flow, the passkey page) are given to the core when it loads (src/background/core/wasm.ts).
   /** SSO through `identity.launchWebAuthFlow`, on the provider the server names. */
-  signInKemlockSso?(input: {
+  signInKlavidorSso?(input: {
     server: string
     email?: string
     secretKey?: string
   }): Promise<SignInStep>
   /** A passkey or security key with its PRF, asked in a page of the extension. */
-  signInKemlockPasskey?(input: {
+  signInKlavidorPasskey?(input: {
     server: string
     email?: string
     secretKey?: string
@@ -1691,7 +1691,7 @@ export interface PageApi
   // Added by item format (end)
 
   syncStatus(): Promise<SyncStatus | null>
-  signInKemlock(args: KemlockSignIn & { repromptPassword?: string }): Promise<SignInStep>
+  signInKlavidor(args: KlavidorSignIn & { repromptPassword?: string }): Promise<SignInStep>
   forgetServerIdentity(args: { server: string }): Promise<void>
   forgetServerProof(args: { server: string; email: string }): Promise<void>
   acceptServedKeys(args: { account: string; fingerprint: string }): Promise<void>
@@ -1731,14 +1731,14 @@ export interface PageApi
   // End of added by unlock
   // Added by sign-in: Klavidor Server's other ways in (the core's hooks do the browser's part).
   /** SSO on the provider the server names. Answers the steps a sign-in does; `email` only narrows which account the steps name. */
-  signInKemlockSso(args: {
+  signInKlavidorSso(args: {
     server: string
     email?: string
     secretKey?: string
     repromptPassword?: string
   }): Promise<SignInStep>
   /** A passkey or security key (with its PRF, which opens the account). */
-  signInKemlockPasskey(args: {
+  signInKlavidorPasskey(args: {
     server: string
     email?: string
     secretKey?: string

@@ -1,7 +1,7 @@
-// The account's Recovery Kit on the server (crates/kemlock-api-kem/src/routes/recovery_kit.rs): the non-secret record of a kit made
+// The account's Recovery Kit on the server (crates/klavidor-api-kem/src/routes/recovery_kit.rs): the non-secret record of a kit made
 // here, which is kept only after the person typed one piece back, and replaced or removed behind the fresh proof the server asks for.
-import 'package:kemlock_core/crypto/account/encoding.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_api.dart' show KmError, kmNothingWritten;
+import 'package:klavidor_core/crypto/account/encoding.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_api.dart' show KmError, kmNothingWritten;
 
 import '../failure.dart';
 import 'account_context.dart';

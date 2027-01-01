@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'preact/hooks'
 import type { VaultState } from '../shared/api'
 import { isAutomatedBrowser } from '../shared/automation'
-import { KemlockIcon } from '../shared/brand/brand'
+import { KlavidorIcon } from '../shared/brand/brand'
 import { Button, Notice } from '../shared/ui/components'
 import { errorMessage, t } from '../shared/ui/i18n'
 import { KeysScreen } from '../popup/keys'
@@ -57,7 +57,7 @@ export function KeysTab() {
   if (!state.exists || !state.unlocked) {
     return (
       <main class="screen pad keys-locked">
-        <KemlockIcon size={36} />
+        <KlavidorIcon size={36} />
         <h1>
           {state.automatedBrowser === true
             ? t('hardening_automatedTitle')

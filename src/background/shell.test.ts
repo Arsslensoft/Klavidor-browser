@@ -34,7 +34,7 @@ describe('who may ask', () => {
       { kind: 'pinUnlock', pin: '246810' },
       { kind: 'updatePasskey', id: 'x', label: 'y' },
     ]
-    const menu = { ...popup, url: 'chrome-extension://kemlockid/src/menu/index.html' }
+    const menu = { ...popup, url: 'chrome-extension://klavidorid/src/menu/index.html' }
     for (const sender of [setup, menu, content('https://orbit-cloud.com/')]) {
       for (const ask of asks) {
         expect(await h.send(ask, sender), `${ask.kind}`).toEqual({ ok: false, error: 'refused' })
@@ -44,7 +44,7 @@ describe('who may ask', () => {
 
   it('takes the popup in a tab and in the side panel as the popup', async () => {
     for (const page of ['tab', 'panel']) {
-      const sender = { ...popup, url: `chrome-extension://kemlockid/src/popup/${page}.html` }
+      const sender = { ...popup, url: `chrome-extension://klavidorid/src/popup/${page}.html` }
       expect((await h.send<PinStatus>({ kind: 'pinStatus' }, sender)).ok).toBe(true)
     }
   })
@@ -131,7 +131,7 @@ describe('the PIN', () => {
     expect(await unlocked()).toBe(true)
     expect(h.mock.icons.at(-1)).toBe('icons/unlocked-16.png')
     expect(h.mock.session.get('kemlock_session')).toMatch(/^fake-session/)
-    expect(h.mock.alarms.has('kemlock-idle')).toBe(true)
+    expect(h.mock.alarms.has('klavidor-idle')).toBe(true)
     // A good try puts the count back to none
     expect((h.mock.session.get(pinSessionKey) as { tries: number }).tries).toBe(0)
   })

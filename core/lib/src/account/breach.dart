@@ -2,7 +2,7 @@
 // which known breaches an email address was in. The server asks Have I Been Pwned on the operator's key, so it and Have I Been Pwned
 // see the addresses checked, and the page says so before anything is sent. The account's address is always offered; the addresses of
 // the vault's logins only when the operator allows them (`vaultEmails`). A server that can mail wants the account's address proven first.
-import 'package:kemlock_core/features/sync/kemlock/km_api.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_api.dart';
 
 import '../failure.dart';
 import 'account_context.dart';

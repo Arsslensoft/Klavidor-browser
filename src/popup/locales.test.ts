@@ -114,7 +114,7 @@ describe('the popup’s strings', () => {
       'popup_lockAfter1',
       'popup_lockAfter15',
       'popup_lockAfter5',
-      'popup_placeKemlock',
+      'popup_placeKlavidor',
       'popup_placeWebdav',
       'popup_removalKindContact',
       'popup_removalKindNote',

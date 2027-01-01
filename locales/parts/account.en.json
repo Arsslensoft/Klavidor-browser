@@ -148,7 +148,7 @@
   "account_error_failed": "Something went wrong. Try again.",
   "account_error_locked": "Klavidor is locked. Unlock it from the Klavidor icon in the toolbar, then try again.",
   "account_error_noVault": "Klavidor isn't set up in this browser yet.",
-  "account_error_notKemlock": "This browser doesn't sync with Klavidor Server. Set that up first.",
+  "account_error_notKlavidor": "This browser doesn't sync with Klavidor Server. Set that up first.",
   "account_error_sessionEnded": "Your Klavidor Server session ended. Sign in again.",
   "account_error_network": "The server can't be reached. Check the connection and try again.",
   "account_error_rateLimited": "Too many tries. Wait a moment and try again.",

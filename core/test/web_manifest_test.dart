@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart' as c;
-import 'package:kemlock_core/crypto/ml_dsa.dart';
-import 'package:kemlock_extension_core/src/web_manifest.dart';
+import 'package:klavidor_core/crypto/ml_dsa.dart';
+import 'package:klavidor_extension_core/src/web_manifest.dart';
 import 'package:test/test.dart';
 
 void main() {

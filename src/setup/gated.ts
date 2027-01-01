@@ -4,7 +4,7 @@ import { type repromptCancelled, withReprompt } from '../popup/reprompt'
 import type { PageApi, SignInStep } from '../shared/api'
 import { ask } from './send'
 
-type SignIn = 'signInKemlock' | 'signInKemlockSso' | 'signInKemlockPasskey' | 'signInWebdav'
+type SignIn = 'signInKlavidor' | 'signInKlavidorSso' | 'signInKlavidorPasskey' | 'signInWebdav'
 
 /** The step the sign-in answers, or `repromptCancelled` when the password was asked and not given. */
 export function askSignIn<K extends SignIn>(

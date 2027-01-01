@@ -4,16 +4,16 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:kemlock_core/crypto/bytes.dart';
-import 'package:kemlock_core/crypto/ml_dsa.dart';
-import 'package:kemlock_core/crypto/p256.dart';
-import 'package:kemlock_core/features/passkeys/passkey_algorithm.dart';
-import 'package:kemlock_core/features/passkeys/passkey_bytes.dart';
-import 'package:kemlock_core/models/passkey.dart';
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/failure.dart';
-import 'package:kemlock_extension_core/src/passkey_service.dart';
-import 'package:kemlock_extension_core/src/storage_area.dart';
+import 'package:klavidor_core/crypto/bytes.dart';
+import 'package:klavidor_core/crypto/ml_dsa.dart';
+import 'package:klavidor_core/crypto/p256.dart';
+import 'package:klavidor_core/features/passkeys/passkey_algorithm.dart';
+import 'package:klavidor_core/features/passkeys/passkey_bytes.dart';
+import 'package:klavidor_core/models/passkey.dart';
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/failure.dart';
+import 'package:klavidor_extension_core/src/passkey_service.dart';
+import 'package:klavidor_extension_core/src/storage_area.dart';
 import 'package:test/test.dart';
 
 import 'support.dart';
@@ -105,7 +105,7 @@ void main() {
       final authData = unb64url(inner['authenticatorData']! as String);
       expect(authData.sublist(0, 32), rpIdHash('orbit.test'));
       expect(authData[32], 0x5D);
-      expect(authData.sublist(37, 53), kemlockAaguidBytes);
+      expect(authData.sublist(37, 53), klavidorAaguidBytes);
       expect(
         utf8.decode(unb64url(inner['clientDataJSON']! as String)),
         '{"type":"webauthn.create","challenge":"$challenge","origin":"https://app.orbit.test","crossOrigin":false}',

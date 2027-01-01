@@ -2,10 +2,10 @@
 // end (rotation_service.dart drives it).
 import 'dart:async';
 
-import 'package:kemlock_core/crypto/account/secret_key.dart' show KmSecretKeyV2;
-import 'package:kemlock_core/features/sync/kemlock/km_fresh_proof.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_host.dart' show KmFlushedValues;
-import 'package:kemlock_core/features/sync/kemlock/km_rotation.dart';
+import 'package:klavidor_core/crypto/account/secret_key.dart' show KmSecretKeyV2;
+import 'package:klavidor_core/features/sync/klavidor/km_fresh_proof.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_host.dart' show KmFlushedValues;
+import 'package:klavidor_core/features/sync/klavidor/km_rotation.dart';
 
 import 'page_watch.dart';
 

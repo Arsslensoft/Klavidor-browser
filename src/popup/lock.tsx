@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import type { SyncPlace, VaultState } from '../shared/api'
 import { isAutomatedBrowser } from '../shared/automation'
-import { KemlockIcon, Wordmark } from '../shared/brand/brand'
+import { KlavidorIcon, Wordmark } from '../shared/brand/brand'
 import { Button, Confirm, IconButton, Notice, TextField } from '../shared/ui/components'
 import { errorMessage, formatDateTime, t } from '../shared/ui/i18n'
 import { Icon } from '../shared/ui/icons'
@@ -20,14 +20,14 @@ export function wrongTriesText(count: number, at: number | undefined): string {
 }
 
 /** Removing the browser's vault, asked in place: used here and in Settings. */
-export function RemoveKemlock(props: { onRemoved: () => void }) {
+export function RemoveKlavidor(props: { onRemoved: () => void }) {
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | undefined>()
   if (!asking) {
     return (
       <Button kind="ghost" class="danger" onClick={() => setAsking(true)}>
-        {t('popup_removeKemlock')}
+        {t('popup_removeKlavidor')}
       </Button>
     )
   }
@@ -92,7 +92,7 @@ export function LockScreen(props: {
   const head = (
     <>
       <div class="lock-mark">
-        <KemlockIcon size={64} />
+        <KlavidorIcon size={64} />
       </div>
       <h1 class="lock-name">
         <Wordmark height={24} />
@@ -201,7 +201,7 @@ export function LockScreen(props: {
       </form>
       <p class="lock-forgot">{t('popup_forgot')}</p>
       <div class="lock-remove">
-        <RemoveKemlock onRemoved={props.onRemoved} />
+        <RemoveKlavidor onRemoved={props.onRemoved} />
       </div>
     </main>
   )

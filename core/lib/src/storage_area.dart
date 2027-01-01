@@ -1,6 +1,6 @@
 // `storage.local` as the app's preferences (design decision 6): the values are strings exactly as the app's preferences
 // hold them, under the same `backmycodes_*` keys, so the vault in the browser is the app's vault.
-import 'package:kemlock_core/core/storage/preferences_interface.dart';
+import 'package:klavidor_core/core/storage/preferences_interface.dart';
 
 /// What the core needs of one of the browser's storage areas. The JavaScript side is js/chrome_storage.dart; tests give a map.
 abstract interface class StorageArea {

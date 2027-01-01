@@ -1,4 +1,4 @@
-// A core that lives in memory, for the tests and for a development build (`KEMLOCK_FAKE_CORE=1`,
+// A core that lives in memory, for the tests and for a development build (`KLAVIDOR_FAKE_CORE=1`,
 // the `__FAKE_CORE__` define): a vault with a password, a count of wrong passwords, codes that
 // compute real TOTP, logins matched by an approximation of the registrable domain, the generator,
 // health and a pretend sync. It follows `CoreApi`'s contract, not the app's formats.
@@ -32,7 +32,7 @@ import type {
   SafeCodeView,
   ItemKind,
   ItemRef,
-  KemlockSignIn,
+  KlavidorSignIn,
   LinkedItemView,
   LiveCode,
   LoginHealth,
@@ -191,7 +191,7 @@ export async function codeFor(
 export class FakeError extends Error {
   constructor(word: string) {
     super(word)
-    this.name = 'KemlockError'
+    this.name = 'KlavidorError'
   }
 }
 
@@ -1078,7 +1078,7 @@ export class FakeCore implements CoreApi {
 
   async readQr(imageDataUrl: string): Promise<string | null> {
     this.log('readQr')
-    const prefix = 'data:image/png;kemlock-fake-qr,'
+    const prefix = 'data:image/png;klavidor-fake-qr,'
     return imageDataUrl.startsWith(prefix)
       ? decodeURIComponent(imageDataUrl.slice(prefix.length))
       : null
@@ -1593,8 +1593,8 @@ export class FakeCore implements CoreApi {
     this.log('forgetServerProof')
   }
 
-  async signInKemlock(input: KemlockSignIn): Promise<SignInStep> {
-    this.log('signInKemlock')
+  async signInKlavidor(input: KlavidorSignIn): Promise<SignInStep> {
+    this.log('signInKlavidor')
     this.need()
     if (input.password === 'bad') return { step: 'error', problem: 'auth' }
     if (input.email.startsWith('second@')) {
@@ -1604,14 +1604,14 @@ export class FakeCore implements CoreApi {
     return this.joined('kemlock', input.server, input.email)
   }
 
-  async signInKemlockSso(input: { server: string; email?: string }): Promise<SignInStep> {
-    this.log('signInKemlockSso')
+  async signInKlavidorSso(input: { server: string; email?: string }): Promise<SignInStep> {
+    this.log('signInKlavidorSso')
     this.need()
     return this.waysStep ?? this.joined('kemlock', input.server, input.email ?? 'sso@kemlock.example')
   }
 
-  async signInKemlockPasskey(input: { server: string; email?: string }): Promise<SignInStep> {
-    this.log('signInKemlockPasskey')
+  async signInKlavidorPasskey(input: { server: string; email?: string }): Promise<SignInStep> {
+    this.log('signInKlavidorPasskey')
     this.need()
     return this.waysStep ?? this.joined('kemlock', input.server, input.email ?? 'key@kemlock.example')
   }
@@ -1647,7 +1647,7 @@ export class FakeCore implements CoreApi {
   async checkServer(server: string): Promise<ServerCheck> {
     this.log('checkServer')
     if (server.startsWith('http://')) return { ok: false, problem: 'insecure' }
-    return server.startsWith('https://') ? { ok: true } : { ok: false, problem: 'kemlockAddress' }
+    return server.startsWith('https://') ? { ok: true } : { ok: false, problem: 'klavidorAddress' }
   }
 
   async account(request: AccountRequest): Promise<AccountResult> {
@@ -1698,7 +1698,7 @@ export class FakeCore implements CoreApi {
 
   async acceptRestored(): Promise<SyncStatus> {
     this.log('acceptRestored')
-    if (this.syncProblem === 'kemlockOlder') this.syncProblem = undefined
+    if (this.syncProblem === 'klavidorOlder') this.syncProblem = undefined
     return this.syncNow()
   }
 

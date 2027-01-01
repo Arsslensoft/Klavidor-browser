@@ -763,7 +763,7 @@ const pageSpecs: PageSpecs = {
   closeOpened: { handle: req(itemFileHandle) },
   // Added by item format (end)
   syncStatus: {},
-  signInKemlock: {
+  signInKlavidor: {
     server: req(address),
     email: req(text(320, 1)),
     password: req(password),
@@ -772,13 +772,13 @@ const pageSpecs: PageSpecs = {
   },
   forgetServerIdentity: { server: req(address) },
   forgetServerProof: { server: req(address), email: req(text(320, 1)) },
-  signInKemlockSso: {
+  signInKlavidorSso: {
     server: req(address),
     email: opt(text(320)),
     secretKey: opt(text(4096)),
     repromptPassword: opt(password),
   },
-  signInKemlockPasskey: {
+  signInKlavidorPasskey: {
     server: req(address),
     email: opt(text(320)),
     secretKey: opt(text(4096)),
@@ -963,7 +963,7 @@ const pageSpecs: PageSpecs = {
     kinds: opt(list(oneOf(...cxfKinds), cxfKinds.length)),
   },
   transferExportQr: {
-    format: req(oneOf('google', 'kemlock', 'kemlockPlain')),
+    format: req(oneOf('google', 'kemlock', 'klavidorPlain')),
     password: req(password),
     transferPassword: opt(password),
   },

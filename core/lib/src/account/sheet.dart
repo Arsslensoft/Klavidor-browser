@@ -1,7 +1,7 @@
 // The Emergency Sheet of a Secret Key as the pages draw it: the key as text, and the QR code a new device scans. It goes to the
 // extension's own pages alone, never to a web page or to the server.
-import 'package:kemlock_core/crypto/account/secret_key.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_secret_key_entry.dart';
+import 'package:klavidor_core/crypto/account/secret_key.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_secret_key_entry.dart';
 
 import '../qr.dart';
 

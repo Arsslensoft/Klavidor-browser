@@ -7,14 +7,14 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:kemlock_core/core/storage/key_value_store.dart';
-import 'package:kemlock_core/crypto/aes_gcm.dart';
-import 'package:kemlock_core/crypto/bytes.dart';
-import 'package:kemlock_core/crypto/hkdf.dart';
-import 'package:kemlock_core/models/json.dart';
-import 'package:kemlock_core/vault/key_unlock.dart' show sameBytes;
-import 'package:kemlock_core/vault/sealed_value.dart';
-import 'package:kemlock_core/vault/vault_registry.dart';
+import 'package:klavidor_core/core/storage/key_value_store.dart';
+import 'package:klavidor_core/crypto/aes_gcm.dart';
+import 'package:klavidor_core/crypto/bytes.dart';
+import 'package:klavidor_core/crypto/hkdf.dart';
+import 'package:klavidor_core/models/json.dart';
+import 'package:klavidor_core/vault/key_unlock.dart' show sameBytes;
+import 'package:klavidor_core/vault/sealed_value.dart';
+import 'package:klavidor_core/vault/vault_registry.dart';
 
 import 'failure.dart';
 

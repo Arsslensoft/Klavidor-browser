@@ -3,9 +3,9 @@ import { frameAddress, identifySender, originOf } from './senders'
 
 describe('originOf', () => {
   it("gives an extension address's origin, which the URL standard calls null", () => {
-    expect(new URL('chrome-extension://kemlockid/src/popup/index.html').origin).toBe('null')
-    expect(originOf(new URL('chrome-extension://kemlockid/src/popup/index.html'))).toBe(
-      'chrome-extension://kemlockid',
+    expect(new URL('chrome-extension://klavidorid/src/popup/index.html').origin).toBe('null')
+    expect(originOf(new URL('chrome-extension://klavidorid/src/popup/index.html'))).toBe(
+      'chrome-extension://klavidorid',
     )
     expect(originOf(new URL('moz-extension://1b2c3d/src/setup/index.html'))).toBe(
       'moz-extension://1b2c3d',
@@ -34,13 +34,13 @@ describe('frameAddress', () => {
     // A sandboxed frame keeps the site's address and none of its standing
     const sandboxed = identifySender(
       {
-        id: 'kemlockid',
+        id: 'klavidorid',
         url: 'https://accounts.orbit-cloud.com/widget',
         origin: 'null',
         tab: { id: 1 } as chrome.tabs.Tab,
         frameId: 3,
       },
-      { id: 'kemlockid', origins: ['chrome-extension://kemlockid'] },
+      { id: 'klavidorid', origins: ['chrome-extension://klavidorid'] },
     )
     expect(sandboxed).toMatchObject({ from: 'content', origin: null, opaque: true })
     expect(sandboxed?.from === 'content' ? frameAddress(sandboxed) : 'none').toBeNull()
@@ -54,16 +54,16 @@ describe('identifySender', () => {
   it('recognises the popup by its extension origin', () => {
     expect(
       identifySender(
-        { id: 'kemlockid', url: 'chrome-extension://kemlockid/src/popup/index.html' },
-        { id: 'kemlockid', origins: ['chrome-extension://kemlockid'] },
+        { id: 'klavidorid', url: 'chrome-extension://klavidorid/src/popup/index.html' },
+        { id: 'klavidorid', origins: ['chrome-extension://klavidorid'] },
       ),
     ).toEqual({ from: 'page', page: 'popup', tabId: undefined, frameId: undefined })
   })
 
   it('recognises the popup’s app in a tab and in the side panel as the popup, and no other page beside them', () => {
-    const self = { id: 'kemlockid', origins: ['chrome-extension://kemlockid'] }
+    const self = { id: 'klavidorid', origins: ['chrome-extension://klavidorid'] }
     const from = (path: string) =>
-      identifySender({ id: 'kemlockid', url: `chrome-extension://kemlockid${path}` }, self)
+      identifySender({ id: 'klavidorid', url: `chrome-extension://klavidorid${path}` }, self)
     expect(from('/src/popup/tab.html')).toMatchObject({ from: 'page', page: 'popup' })
     expect(from('/src/popup/panel.html')).toMatchObject({ from: 'page', page: 'popup' })
     expect(from('/src/popup/panel.html?x=1')).toMatchObject({ from: 'page', page: 'popup' })
@@ -71,34 +71,34 @@ describe('identifySender', () => {
   })
 
   it('recognises the files tab, and no other path of the extension as it', () => {
-    const self = { id: 'kemlockid', origins: ['chrome-extension://kemlockid'] }
+    const self = { id: 'klavidorid', origins: ['chrome-extension://klavidorid'] }
     const from = (path: string) =>
-      identifySender({ id: 'kemlockid', url: `chrome-extension://kemlockid${path}` }, self)
+      identifySender({ id: 'klavidorid', url: `chrome-extension://klavidorid${path}` }, self)
     expect(from('/src/files/index.html')).toMatchObject({ from: 'page', page: 'files' })
     expect(from('/src/files/other.html')).toBeNull()
     expect(from('/src/files/')).toBeNull()
   })
 
   it('recognises the preview tab, and no other path of the extension as it', () => {
-    const self = { id: 'kemlockid', origins: ['chrome-extension://kemlockid'] }
+    const self = { id: 'klavidorid', origins: ['chrome-extension://klavidorid'] }
     const from = (path: string) =>
-      identifySender({ id: 'kemlockid', url: `chrome-extension://kemlockid${path}` }, self)
+      identifySender({ id: 'klavidorid', url: `chrome-extension://klavidorid${path}` }, self)
     expect(from('/src/preview/index.html')).toMatchObject({ from: 'page', page: 'preview' })
     expect(from('/src/preview/other.html')).toBeNull()
   })
 
   it('recognises Safari extension pages and refuses unknown Safari extension paths', () => {
-    const self = { id: 'kemlockid', origins: ['safari-web-extension://a1b2c3d4'] }
+    const self = { id: 'klavidorid', origins: ['safari-web-extension://a1b2c3d4'] }
     expect(
       identifySender(
-        { id: 'kemlockid', url: 'safari-web-extension://a1b2c3d4/src/popup/index.html' },
+        { id: 'klavidorid', url: 'safari-web-extension://a1b2c3d4/src/popup/index.html' },
         self,
       ),
     ).toEqual({ from: 'page', page: 'popup', tabId: undefined, frameId: undefined })
     expect(
       identifySender(
         {
-          id: 'kemlockid',
+          id: 'klavidorid',
           url: 'safari-web-extension://a1b2c3d4/src/unknown.html',
           tab: { id: 1 } as chrome.tabs.Tab,
           frameId: 0,
@@ -109,7 +109,7 @@ describe('identifySender', () => {
     expect(
       identifySender(
         {
-          id: 'kemlockid',
+          id: 'klavidorid',
           url: 'safari-web-extension://other/src/popup/index.html',
           tab: { id: 1 } as chrome.tabs.Tab,
           frameId: 0,
@@ -120,10 +120,10 @@ describe('identifySender', () => {
   })
 
   it('never misclassifies opaque null-origin URLs as privileged extension pages', () => {
-    const self = { id: 'kemlockid', origins: ['null', 'chrome-extension://kemlockid'] }
+    const self = { id: 'klavidorid', origins: ['null', 'chrome-extension://klavidorid'] }
     const found = identifySender(
       {
-        id: 'kemlockid',
+        id: 'klavidorid',
         url: 'file:///src/popup/index.html',
         tab: { id: 3 } as chrome.tabs.Tab,
         frameId: 0,

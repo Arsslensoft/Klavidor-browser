@@ -6,7 +6,7 @@ import { MenuFrame } from './frame'
 /** The host is where its style puts it (as the browser draws it); anything else is a fixed box. */
 const placedBy = (element: Element) => {
   const style = (element as HTMLElement).style
-  const at = (name: string) => Number.parseFloat(style.getPropertyValue(`--kemlock-${name}`))
+  const at = (name: string) => Number.parseFloat(style.getPropertyValue(`--klavidor-${name}`))
   return Number.isNaN(at('left'))
     ? { left: 100, top: 100, width: 320, height: 200 }
     : { left: at('left'), top: at('top'), width: at('width'), height: at('height') }
@@ -193,7 +193,7 @@ describe('telling the menu how it was opened', () => {
     expect(sent.at(-1)).toEqual({ kind: 'focus' })
   })
 
-  const heightOf = (shown: MenuFrame) => shown.host.style.getPropertyValue('--kemlock-height')
+  const heightOf = (shown: MenuFrame) => shown.host.style.getPropertyValue('--klavidor-height')
   const tabindexOf = (shown: MenuFrame) =>
     (shown as unknown as { iframe: HTMLIFrameElement }).iframe.getAttribute('tabindex')
 
@@ -225,7 +225,7 @@ describe('telling the menu how it was opened', () => {
     expect(shown.isOpen).toBe(true)
   })
 
-  const topOf = (shown: MenuFrame) => shown.host.style.getPropertyValue('--kemlock-top')
+  const topOf = (shown: MenuFrame) => shown.host.style.getPropertyValue('--klavidor-top')
 
   it('keeps the top of a menu above its field when the person comes in and it changes size, and keeps the gate’s time', () => {
     // No room below: the menu is above the field, placed by its height

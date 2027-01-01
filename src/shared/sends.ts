@@ -202,7 +202,7 @@ export interface ReceivedSendView {
 }
 
 /** The port the Sends tab holds open to the background while it has a Send open or a file going up, and how often it pings. */
-export const sendsKeepAlivePort = 'kemlock-sends-alive'
+export const sendsKeepAlivePort = 'klavidor-sends-alive'
 export const sendsPingMs = 15_000
 
 /** The longest text the Open a Send page sends the core: a link, and nothing around it (the page messages bound it the same). */

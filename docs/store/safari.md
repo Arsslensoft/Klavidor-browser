@@ -2,15 +2,15 @@
 
 Safari runs a web extension only from inside a Mac (or iOS) app, signed by an Apple Developer team. So
 there is no store zip to upload as there is for Chrome, Edge and Firefox: the release's
-`kemlock-<version>-safari.zip` is the extension's folder, and the app that carries it is made from it, signed
+`klavidor-<version>-safari.zip` is the extension's folder, and the app that carries it is made from it, signed
 and uploaded by the owner. The texts and the screenshots are [chrome.md](chrome.md)'s; what differs is here.
 
 What this repository gives:
 
-- The extension's folder, built and zipped, the same bytes on any machine: `kemlock-<version>-safari.zip`,
+- The extension's folder, built and zipped, the same bytes on any machine: `klavidor-<version>-safari.zip`,
   with its line in `SHA256SUMS`.
 - The Xcode project made from it, unsigned: `tool/safari/convert.sh`, and the release's
-  `kemlock-<version>-safari-xcode.zip`.
+  `klavidor-<version>-safari-xcode.zip`.
 - A check that the project builds: the `Safari (macOS)` job in `checks.yml`.
 
 What is the owner's: an Apple Developer Program membership, a team id, certificates and provisioning; the
@@ -22,27 +22,27 @@ upload, TestFlight and the release.
 `npm run safari:project` (or `bash tool/safari/convert.sh [<folder> [<output>]]`) on a Mac with Xcode. Every
 input is an environment variable, and the defaults make an unsigned project that builds.
 
-- `KEMLOCK_SAFARI_APP_NAME`: the app's name, in the Dock and the Mac App Store. The extension takes it too.
+- `KLAVIDOR_SAFARI_APP_NAME`: the app's name, in the Dock and the Mac App Store. The extension takes it too.
   Default `Klavidor`.
-- `KEMLOCK_SAFARI_BUNDLE_ID`: the app's bundle identifier. The extension's is this plus `.Extension`. Default
+- `KLAVIDOR_SAFARI_BUNDLE_ID`: the app's bundle identifier. The extension's is this plus `.Extension`. Default
   `com.kemlock.browser`.
-- `KEMLOCK_SAFARI_TEAM`: your Apple Developer team id (ten characters, in the membership page). Set, the project
+- `KLAVIDOR_SAFARI_TEAM`: your Apple Developer team id (ten characters, in the membership page). Set, the project
   signs automatically with it. Default none: unsigned.
-- `KEMLOCK_SAFARI_BUILD`: the build number (`CFBundleVersion`). App Store Connect wants it to go up with each
+- `KLAVIDOR_SAFARI_BUILD`: the build number (`CFBundleVersion`). App Store Connect wants it to go up with each
   upload of one version. Default `1`.
-- `KEMLOCK_SAFARI_MACOS`: the Mac app's minimum macOS (11.0 or later). The extension's own minimum is the
+- `KLAVIDOR_SAFARI_MACOS`: the Mac app's minimum macOS (11.0 or later). The extension's own minimum is the
   manifest's Safari version. Default `14.0`.
-- `KEMLOCK_SAFARI_IOS`: the iOS app's minimum iOS (15.0 or later). Default `17.0`.
-- `KEMLOCK_SAFARI_PLATFORMS`: `all`, `macos` or `ios`. Default `all`.
-- `KEMLOCK_SAFARI_ICON`: a square PNG, 1024 pixels for the best result. The script redraws the app's icon set
-  from it, at each size the set holds. Default `icons/kemlock-128.png`.
+- `KLAVIDOR_SAFARI_IOS`: the iOS app's minimum iOS (15.0 or later). Default `17.0`.
+- `KLAVIDOR_SAFARI_PLATFORMS`: `all`, `macos` or `ios`. Default `all`.
+- `KLAVIDOR_SAFARI_ICON`: a square PNG, 1024 pixels for the best result. The script redraws the app's icon set
+  from it, at each size the set holds. Default `icons/klavidor-128.png`.
 
 The marketing version is the extension's: `manifests/base.json`'s, or the release's tag, so the app and its zip
 say the same version. The bundle identifier is chosen once: the App Store Connect record
 and the TestFlight builds are named by it. `com.kemlock.browser` is a suggestion beside the phone app's ids
 (`com.arsslensoft.kemlock` on iOS, `com.arsslensoft.klavidor` on Android); the owner may want the Mac app under another name.
 
-The icon set is redrawn from `KEMLOCK_SAFARI_ICON`. The app's own master (`mobile/assets/brand` in the Klavidor
+The icon set is redrawn from `KLAVIDOR_SAFARI_ICON`. The app's own master (`mobile/assets/brand` in the Klavidor
 app's repository) is the one to give: the repository holds only the extension's 128-pixel icon, which
 looks soft in the Dock.
 
@@ -53,8 +53,8 @@ extension still works, and copies through the page, which Safari lets write the 
 ## Signing and the first build
 
 1. `tool/build.sh v<version>` rebuilds the release's zip from the tag (to check its SHA-256), or unzip the
-   release's zip. Then, on the Mac, run `tool/safari/convert.sh <folder>` with `KEMLOCK_SAFARI_TEAM` and
-   `KEMLOCK_SAFARI_BUILD` set. Or take the release's `kemlock-<version>-safari-xcode.zip`, the project made with the defaults,
+   release's zip. Then, on the Mac, run `tool/safari/convert.sh <folder>` with `KLAVIDOR_SAFARI_TEAM` and
+   `KLAVIDOR_SAFARI_BUILD` set. Or take the release's `klavidor-<version>-safari-xcode.zip`, the project made with the defaults,
    and set the team in Xcode.
 2. In Xcode, open `Klavidor.xcodeproj`. For each of the app and the extension targets, under Signing &
    Capabilities: your team, "Automatically manage signing", the bundle identifiers above. The app sandbox is

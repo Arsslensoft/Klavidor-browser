@@ -2,9 +2,9 @@
 // a new password, a PIN or a passkey made of zeros would open nothing (and the old password's wrap would be gone).
 import 'dart:async';
 
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/failure.dart';
-import 'package:kemlock_extension_core/src/storage_area.dart';
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/failure.dart';
+import 'package:klavidor_extension_core/src/storage_area.dart';
 import 'package:test/test.dart';
 
 import 'support.dart';

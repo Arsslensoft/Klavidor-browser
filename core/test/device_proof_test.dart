@@ -5,22 +5,22 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
-import 'package:kemlock_core/crypto/account/encoding.dart';
-import 'package:kemlock_core/crypto/account/keys.dart' show newRootKey;
-import 'package:kemlock_core/crypto/account/kx1.dart';
-import 'package:kemlock_core/crypto/account/sig1.dart';
-import 'package:kemlock_core/crypto/ml_dsa_provider.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_account.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_device_proof.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_models.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_session.dart';
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/platform.dart' show CoreData, CorePlatform, SecondDeviceKeys;
-import 'package:kemlock_extension_core/src/storage_area.dart';
-import 'package:kemlock_extension_core/src/sync_service.dart';
+import 'package:klavidor_core/crypto/account/encoding.dart';
+import 'package:klavidor_core/crypto/account/keys.dart' show newRootKey;
+import 'package:klavidor_core/crypto/account/kx1.dart';
+import 'package:klavidor_core/crypto/account/sig1.dart';
+import 'package:klavidor_core/crypto/ml_dsa_provider.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_account.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_device_proof.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_models.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_session.dart';
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/platform.dart' show CoreData, CorePlatform, SecondDeviceKeys;
+import 'package:klavidor_extension_core/src/storage_area.dart';
+import 'package:klavidor_extension_core/src/sync_service.dart';
 import 'package:test/test.dart';
 
-import 'fake_kemlock_server.dart';
+import 'fake_klavidor_server.dart';
 import 'support.dart';
 
 const password = 'correct horse battery staple';
@@ -83,7 +83,7 @@ void main() {
       kx1PublicKey: kx1.publicKey,
       sig1PublicKey: sig1.publicKey,
     );
-    final server = FakeKemlockServer(userId: account.accountId)
+    final server = FakeKlavidorServer(userId: account.accountId)
       ..checkTokens = false
       ..publicBundle = account.publicBundle.bytes;
     server.features = [...server.features, kmDeviceProofFeature];
@@ -116,20 +116,20 @@ void main() {
     final refresh = Uint8List.fromList(List.filled(32, 9));
     KmSession session(Map<String, Object?> extra) => KmSession(
       userId: account.accountId,
-      deviceId: FakeKemlockServer.deviceId,
+      deviceId: FakeKlavidorServer.deviceId,
       tokens: KmTokens(access: 'old', refresh: b64urlEncode(refresh), accessExpiresAt: 0, refreshExpiresAt: 1 << 50),
       deviceKey: {'protection': 'browser', 'tag': tag},
       extra: extra,
     );
-    await values.save(keyKemlockSession, session(const {}).toJson());
-    await values.save(keyKemlockAccount, account.toJson());
+    await values.save(keyKlavidorSession, session(const {}).toJson());
+    await values.save(keyKlavidorAccount, account.toJson());
     await core.sync.saveSyncSettings(
       core.sync.syncSettings.copyWith(
-        kemlock: KemlockTarget(
+        klavidor: KlavidorTarget(
           accountId: account.accountId,
           email: 'sam@example.co',
-          servers: [KemlockServer(url: '${FakeKemlockServer.url}', role: KemlockServer.home)],
-          deviceId: FakeKemlockServer.deviceId,
+          servers: [KlavidorServer(url: '${FakeKlavidorServer.url}', role: KlavidorServer.home)],
+          deviceId: FakeKlavidorServer.deviceId,
         ),
       ),
     );
@@ -142,11 +142,11 @@ void main() {
     expect(publicKey, await keys.held(tag)!.publicKey());
     final message = kmDeviceProofMessage(KmDeviceProofPurpose.refresh, renewals.single.headers['DPoP']!, refresh);
     expect(mlDsa.verify(MlDsaLevel.l87, publicKey, message, b64urlDecode(proof['signature']! as String)), isTrue);
-    final saved = KmSession.fromJson((await values.load(keyKemlockSession))! as Map<String, Object?>);
+    final saved = KmSession.fromJson((await values.load(keyKlavidorSession))! as Map<String, Object?>);
     expect(saved.extra[kmSecondKeyMember], kmSecondKeyHash(publicKey));
 
     // A server that refuses the signature: a sign-in is offered, and the session stays
-    await values.save(keyKemlockSession, session({kmSecondKeyMember: kmSecondKeyHash(publicKey)}).toJson());
+    await values.save(keyKlavidorSession, session({kmSecondKeyMember: kmSecondKeyHash(publicKey)}).toJson());
     server.respond = (request) async {
       if (!request.url.path.endsWith('/auth/token')) return server.handle(request);
       return http.Response(
@@ -157,7 +157,7 @@ void main() {
     };
     final refused = (await core.call('syncNow'))! as Map<String, Object?>;
     expect(refused['problem'], 'deviceKeyRefused');
-    expect(await values.load(keyKemlockSession), isNotNull);
+    expect(await values.load(keyKlavidorSession), isNotNull);
 
     server.respond = (request) async {
       if (!request.url.path.endsWith('/auth/token')) return server.handle(request);
@@ -165,7 +165,7 @@ void main() {
       return server.handle(request);
     };
     keys.seconds.clear();
-    await values.save(keyKemlockSession, session({kmSecondKeyMember: kmSecondKeyHash(publicKey)}).toJson());
+    await values.save(keyKlavidorSession, session({kmSecondKeyMember: kmSecondKeyHash(publicKey)}).toJson());
     await core.call('syncNow');
 
     expect(renewals, hasLength(1));

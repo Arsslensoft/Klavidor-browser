@@ -21,7 +21,7 @@ describe('publish-firefox.mjs', () => {
   let submitStatus
 
   beforeEach(async () => {
-    folder = mkdtempSync(join(tmpdir(), 'kemlock-publish-firefox-'))
+    folder = mkdtempSync(join(tmpdir(), 'klavidor-publish-firefox-'))
     writeFileSync(join(folder, 'klavidor-1.0.0-firefox.zip'), 'the built zip')
     writeFileSync(join(folder, 'source.zip'), 'the source')
     requests = []

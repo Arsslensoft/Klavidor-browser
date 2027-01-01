@@ -3,9 +3,9 @@
 // spaces' chain does for a login of a space.
 import 'dart:convert';
 
-import 'package:kemlock_core/models/login.dart' show PreviousPassword;
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/storage_area.dart';
+import 'package:klavidor_core/models/login.dart' show PreviousPassword;
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/storage_area.dart';
 import 'package:test/test.dart';
 
 import 'support.dart';

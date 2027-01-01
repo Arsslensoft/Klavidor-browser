@@ -100,12 +100,12 @@ const beatMs = 150
 const hostStyle = `
 :host {
   position: fixed !important;
-  left: var(--kemlock-left, 0px) !important;
-  top: var(--kemlock-top, 0px) !important;
+  left: var(--klavidor-left, 0px) !important;
+  top: var(--klavidor-top, 0px) !important;
   right: auto !important;
   bottom: auto !important;
-  width: var(--kemlock-width, 320px) !important;
-  height: var(--kemlock-height, 160px) !important;
+  width: var(--klavidor-width, 320px) !important;
+  height: var(--klavidor-height, 160px) !important;
   z-index: 2147483647 !important;
   display: block !important;
   opacity: 1 !important;
@@ -431,10 +431,10 @@ export class MenuFrame {
     }
     this.placed = box
     const style = this.host.style
-    style.setProperty('--kemlock-left', `${box.left}px`)
-    style.setProperty('--kemlock-top', `${box.top}px`)
-    style.setProperty('--kemlock-width', `${box.width}px`)
-    style.setProperty('--kemlock-height', `${box.height}px`)
+    style.setProperty('--klavidor-left', `${box.left}px`)
+    style.setProperty('--klavidor-top', `${box.top}px`)
+    style.setProperty('--klavidor-width', `${box.width}px`)
+    style.setProperty('--klavidor-height', `${box.height}px`)
   }
 
   get isOpen(): boolean {

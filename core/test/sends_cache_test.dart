@@ -4,9 +4,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
-import 'package:kemlock_core/features/sync/kemlock/km_api.dart' show KmError, KmProblem;
-import 'package:kemlock_extension_core/src/qr.dart';
-import 'package:kemlock_extension_core/src/sends_cache.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_api.dart' show KmError, KmProblem;
+import 'package:klavidor_extension_core/src/qr.dart';
+import 'package:klavidor_extension_core/src/sends_cache.dart';
 import 'package:test/test.dart';
 
 const account = '11111111-2222-3333-4444-555555555555';

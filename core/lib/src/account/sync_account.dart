@@ -7,7 +7,7 @@ part of '../sync_service.dart';
 /// What the account's flows hold between calls. It is dropped when the vault locks.
 class AccountState {
   /// The sign-in that waits for the person to say whether the vault moves: its target, with the session already sealed.
-  KemlockTarget? movePending;
+  KlavidorTarget? movePending;
 
   /// A move that runs now, and the step it is on with how many of its items are done out of how many.
   var moveRunning = false;
@@ -110,7 +110,7 @@ extension SyncAccount on SyncService {
 
   /// Makes the Secret Key of an account that is about to have one, and answers its Emergency Sheet. It is held here until its last
   /// group is typed back with the call that uses it. The same address gets the same sheet again, and one that an account may
-  /// have been made with already ([KemlockSecretKeys.pendingKey]) keeps its key, so a sheet that was printed stays good.
+  /// have been made with already ([KlavidorSecretKeys.pendingKey]) keeps its key, so a sheet that was printed stays good.
   Future<Map<String, Object?>> newSecretKey(String address, String email) async {
     _vault.requireSession();
     final refused = addressProblem(address);
@@ -144,7 +144,7 @@ extension SyncAccount on SyncService {
   void forgetNewKey() => _accountState.forgetNewKey();
 
   /// Makes the account, then signs in with its password as any sign-in does, so the steps go on as they do for an account that exists.
-  Future<Map<String, Object?>> registerKemlock(Map<String, Object?> input) async {
+  Future<Map<String, Object?>> registerKlavidor(Map<String, Object?> input) async {
     _vault.requireSession();
     final refused = addressProblem(input['server']);
     if (refused != null) return _refused(refused);
@@ -189,7 +189,7 @@ extension SyncAccount on SyncService {
               secretKey: secretKey,
               sealCopy: config.features.contains('secret-key'),
               offersOpaque2: config.features.contains('opaque2'),
-              pinnedOpaque2ServerKey: await kemlockPins().opaque2ServerKey(server),
+              pinnedOpaque2ServerKey: await klavidorPins().opaque2ServerKey(server),
               inviteToken: token.isEmpty ? null : token,
               // Nothing is made for a vault that locked meanwhile
               stillWanted: () {
@@ -217,14 +217,14 @@ extension SyncAccount on SyncService {
       } finally {
         client.close();
       }
-      return signInKemlock({'server': input['server'], 'email': email, 'password': password});
+      return signInKlavidor({'server': input['server'], 'email': email, 'password': password});
     });
   }
 
   // ─── The Recovery Kit as a way in ───────────────────────────────────
 
   /// Opens an account that signed in without opening (SSO, or a passkey with no PRF) with two pieces of its Recovery Kit.
-  Future<Map<String, Object?>> _openWithKitOf(_PendingKemlock pending, List<String> pieces) async {
+  Future<Map<String, Object?>> _openWithKitOf(_PendingKlavidor pending, List<String> pieces) async {
     final signed = pending.signed;
     if (signed == null) throw _noStep;
     final session = signed.session;
@@ -267,7 +267,7 @@ extension SyncAccount on SyncService {
         if (error.issue != KmSignInIssue.otherKeyVersion) rethrow;
         return {'step': 'error', 'problem': 'kitStale'};
       }
-      return await _finishKemlock(pending, session, account);
+      return await _finishKlavidor(pending, session, account);
     } finally {
       wipe(root);
     }
@@ -277,7 +277,7 @@ extension SyncAccount on SyncService {
 
   /// What the move would do, for the screen that asks: the old store it comes from, what moves by kind, how many attached files the
   /// notes name, and whether an earlier move stopped part way. Null when there is nothing to move, or the vault moved already.
-  Future<Map<String, Object?>?> _moveSummaryOf(KemlockTarget target) async {
+  Future<Map<String, Object?>?> _moveSummaryOf(KlavidorTarget target) async {
     final session = _vault.requireSession();
     final source = kmMoveSourceOf(_settings);
     if (source == null) return null;
@@ -291,14 +291,14 @@ extension SyncAccount on SyncService {
   /// person before anything moves (the step `move`: what moves and what stays). Null when there is nothing to move, or the vault moved
   /// already: the sign-in then replaces the old place, as any sign-in does. The hold is written beside the session, so a core that is
   /// stopped meanwhile still knows it.
-  Future<Map<String, Object?>?> _holdForMoveOf(KemlockTarget target) async {
+  Future<Map<String, Object?>?> _holdForMoveOf(KlavidorTarget target) async {
     final summary = await _moveSummaryOf(target);
     if (summary == null) return null;
     _accountState.movePending = target;
     final values = SealedValues(_store, _vault.requireSession());
-    final stored = await values.load(keyKemlockSession);
+    final stored = await values.load(keyKlavidorSession);
     if (stored is Map<String, Object?>) {
-      await values.save(keyKemlockSession, {
+      await values.save(keyKlavidorSession, {
         ...stored,
         kmMoveHeldKey: {'email': target.email, 'server': target.home.url},
       });
@@ -308,11 +308,11 @@ extension SyncAccount on SyncService {
 
   /// The sign-in held for a move: in memory, or made again from what the session kept when the core was stopped meanwhile. Null when
   /// none is held, or the vault already syncs with Klavidor Server.
-  Future<KemlockTarget?> _heldTargetOf() async {
+  Future<KlavidorTarget?> _heldTargetOf() async {
     final held = _accountState.movePending;
     if (held != null) return held;
-    if (_settings.kemlock != null) return null;
-    final stored = await SealedValues(_store, _vault.requireSession()).load(keyKemlockSession);
+    if (_settings.klavidor != null) return null;
+    final stored = await SealedValues(_store, _vault.requireSession()).load(keyKlavidorSession);
     if (stored is! Map<String, Object?>) return null;
     final marker = stored[kmMoveHeldKey];
     if (marker is! Map<String, Object?>) return null;
@@ -321,10 +321,10 @@ extension SyncAccount on SyncService {
     final email = marker['email'];
     final server = marker['server'];
     if (userId is! String || deviceId is! String || email is! String || server is! String) return null;
-    return _accountState.movePending = KemlockTarget(
+    return _accountState.movePending = KlavidorTarget(
       accountId: userId,
       email: email,
-      servers: [KemlockServer(url: server)],
+      servers: [KlavidorServer(url: server)],
       deviceId: deviceId,
     );
   }
@@ -332,9 +332,9 @@ extension SyncAccount on SyncService {
   /// Forgets the hold written beside the session: the move began, or ended.
   Future<void> _clearHeldMark() async {
     final values = SealedValues(_store, _vault.requireSession());
-    final stored = await values.load(keyKemlockSession);
+    final stored = await values.load(keyKlavidorSession);
     if (stored is Map<String, Object?> && stored.containsKey(kmMoveHeldKey)) {
-      await values.save(keyKemlockSession, {...stored}..remove(kmMoveHeldKey));
+      await values.save(keyKlavidorSession, {...stored}..remove(kmMoveHeldKey));
     }
   }
 
@@ -351,7 +351,7 @@ extension SyncAccount on SyncService {
     final state = _accountState;
     final record = await KmMoveStore(SealedValues(_store, session)).load();
     final held = await _heldTargetOf();
-    final target = held ?? _settings.kemlock;
+    final target = held ?? _settings.klavidor;
     final source = target == null ? null : kmMoveSourceOf(_settings);
     final finished = record != null && record.isDone;
     state.moveUnfinished = state.moveRunning || (record != null && !record.isDone);
@@ -390,7 +390,7 @@ extension SyncAccount on SyncService {
           // What it failed with is its own
         }
       }
-      final target = await _heldTargetOf() ?? _settings.kemlock;
+      final target = await _heldTargetOf() ?? _settings.klavidor;
       if (target == null) throw const CoreFailure(CoreFailure.invalid, 'no sign-in is waiting for a move');
       final store = KmMoveStore(SealedValues(_store, session));
       var record = await store.load();
@@ -413,7 +413,7 @@ extension SyncAccount on SyncService {
         // The record first, the target second, so no sync of the vault's own entries runs in between
         await store.save(record);
       }
-      if (_settings.kemlock == null) await _saveSettings(_settings.copyWith(kemlock: target));
+      if (_settings.klavidor == null) await _saveSettings(_settings.copyWith(klavidor: target));
       await _clearHeldMark();
       _removalChoice = switch (input['choice']) {
         'keep' => RemovalChoice.keep,
@@ -449,7 +449,7 @@ extension SyncAccount on SyncService {
     if (target == null) {
       if (record == null || record.isDone) return moveStatus();
       if (record.step == KmMoveStep.oldStore) throw const CoreFailure('moveTooLate', 'the old store is being dealt with');
-      target = _settings.kemlock;
+      target = _settings.klavidor;
     }
     state
       ..movePending = null
@@ -463,17 +463,17 @@ extension SyncAccount on SyncService {
       }
     }
     final values = SealedValues(_store, session);
-    for (final key in [keyKemlockSession, keyKemlockAccount, keyKemlockCache, kmSentKey(keyKemlockCache)]) {
+    for (final key in [keyKlavidorSession, keyKlavidorAccount, keyKlavidorCache, kmSentKey(keyKlavidorCache)]) {
       values.remove(key);
     }
     store.remove();
     await _deleteDeviceKeys();
-    await _forgetScope(kemlockScope);
-    if (_settings.kemlock != null) {
-      await _replacePlaces(_settings.copyWith(kemlock: null));
+    await _forgetScope(klavidorScope);
+    if (_settings.klavidor != null) {
+      await _replacePlaces(_settings.copyWith(klavidor: null));
     } else {
-      _kemlock?.dispose();
-      _kemlock = null;
+      _klavidor?.dispose();
+      _klavidor = null;
       await _vault.store.flush();
     }
     return moveStatus();
@@ -481,7 +481,7 @@ extension SyncAccount on SyncService {
 
   /// Runs the move, again when an edit made meanwhile kept its first step from being taken in (the step is the old store's run, which
   /// has to be read again with the edit in it).
-  Future<void> _runMove(KemlockTarget target) async {
+  Future<void> _runMove(KlavidorTarget target) async {
     final state = _accountState;
     try {
       for (var attempt = 0; ; attempt++) {
@@ -521,7 +521,7 @@ extension SyncAccount on SyncService {
 
   /// Runs the move to [target] with this vault's stores: the old store's own run, the copy, the files, the check and the old store, over
   /// the Klavidor host's session (`runKmMove` of the app).
-  Future<void> _doMove(KemlockTarget target) async {
+  Future<void> _doMove(KlavidorTarget target) async {
     final session = _vault.requireSession();
     final values = SealedValues(_store, session);
     final store = KmMoveStore(values);
@@ -629,11 +629,11 @@ extension SyncAccount on SyncService {
 // The class calls these three by name from its own methods, which an extension's private members can't be reached by without a receiver
 
 /// [SyncAccount._openWithKitOf] for the sync service's own answer to a sign-in.
-Future<Map<String, Object?>> _openWithKit(SyncService service, _PendingKemlock pending, List<String> pieces) =>
+Future<Map<String, Object?>> _openWithKit(SyncService service, _PendingKlavidor pending, List<String> pieces) =>
     service._openWithKitOf(pending, pieces);
 
 /// [SyncAccount._holdForMoveOf] for the sync service's own end of a sign-in.
-Future<Map<String, Object?>?> _holdForMove(SyncService service, KemlockTarget target) => service._holdForMoveOf(target);
+Future<Map<String, Object?>?> _holdForMove(SyncService service, KlavidorTarget target) => service._holdForMoveOf(target);
 
 /// [SyncAccount._moveUnfinishedOf] for the sync service's own runs.
 Future<bool> _moveUnfinished(SyncService service, VaultSession session) => service._moveUnfinishedOf(session);

@@ -1,4 +1,4 @@
-// Klavidor Server in memory, as far as a sync asks it: kemlock_core's own fake (test/features/sync/kemlock/
+// Klavidor Server in memory, as far as a sync asks it: klavidor_core's own fake (test/features/sync/klavidor/
 // fake_kemlock_server.dart), which a package can't import from another's tests, without its Send routes and contract checker.
 import 'dart:convert';
 import 'dart:typed_data';
@@ -6,10 +6,10 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kemlock_core/crypto/account/encoding.dart';
-import 'package:kemlock_core/crypto/account/manifest.dart';
-import 'package:kemlock_core/crypto/keys/der.dart';
-import 'package:kemlock_core/crypto/p256.dart';
+import 'package:klavidor_core/crypto/account/encoding.dart';
+import 'package:klavidor_core/crypto/account/manifest.dart';
+import 'package:klavidor_core/crypto/keys/der.dart';
+import 'package:klavidor_core/crypto/p256.dart';
 
 /// One item as the fake server holds it.
 class FakeItem {
@@ -69,7 +69,7 @@ class FakeFile {
 }
 
 /// An in-memory Klavidor Server behind a [MockClient], for one account, with the routes sync uses and the
-/// rules the server's code (`crates/kemlock-api-kem`) has for them: DPoP proofs checked (ES256, `htm`,
+/// rules the server's code (`crates/klavidor-api-kem`) has for them: DPoP proofs checked (ES256, `htm`,
 /// `htu`, `iat`, a fresh `jti`, `ath`, the server's `nonce`), tokens bound to the proof's key, refresh
 /// tokens that rotate and end the session when one is used twice, a revision that must be the stored one
 /// plus one, `If-Match` and create-if-absent, a batch that is all or none, a delta by cursor, files that
@@ -80,11 +80,11 @@ class FakeFile {
 /// the server yet): a counter at or below the stored one is a 409 `stale-manifest`.
 ///
 /// ```dart
-/// final server = FakeKemlockServer();
+/// final server = FakeKlavidorServer();
 /// final api = KmApi(server.client, dpop: KmDpop(key));
 /// ```
-class FakeKemlockServer {
-  FakeKemlockServer({String? userId}) : userId = userId ?? '00000000-0000-4000-8000-000000000001';
+class FakeKlavidorServer {
+  FakeKlavidorServer({String? userId}) : userId = userId ?? '00000000-0000-4000-8000-000000000001';
 
   static final url = Uri.parse('https://kem.example.com');
 
@@ -347,7 +347,7 @@ class FakeKemlockServer {
     return problem(404, 'not-found');
   }
 
-  // ─── Hooks for the sign-in routes of `FakeKemlockAccountServer` ──────
+  // ─── Hooks for the sign-in routes of `FakeKlavidorAccountServer` ──────
 
   /// An answer for a path outside `/kem/v1`; null for none.
   Future<http.Response?> otherRoute(http.Request request, String path) async => null;

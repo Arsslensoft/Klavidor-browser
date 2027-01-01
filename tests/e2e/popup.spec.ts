@@ -1,7 +1,7 @@
 // The browser-popup spec: the site in front, live codes, search, copying, the generator, health,
-// settings, "Add an MFA code" and the toolbar icon. The popup is opened as a tab (see Kemlock.popup).
+// settings, "Add an MFA code" and the toolbar icon. The popup is opened as a tab (see Klavidor.popup).
 import type { Page } from '@playwright/test'
-import { expect, ORBIT, test, type Kemlock } from './kemlock'
+import { expect, ORBIT, test, type Klavidor } from './klavidor'
 import { hosts } from './hosts'
 import { totp, totpNear } from './otp'
 import { codeShownIn, control, openSection, row, search, toggle } from './ui'
@@ -9,16 +9,16 @@ import { codeShownIn, control, openSection, row, search, toggle } from './ui'
 const PASTED = 'otpauth://totp/Orbit:sam?secret=JBSWY3DPEHPK3PXP&issuer=Orbit'
 
 test.describe('the popup', () => {
-  test.beforeEach(async ({ kemlock }) => {
-    await kemlock.createVault()
+  test.beforeEach(async ({ klavidor }) => {
+    await klavidor.createVault()
   })
 
   test('the site in front comes first, with its login and code, and fills the tab', async ({
-    kemlock,
+    klavidor,
   }) => {
-    await kemlock.seedOrbit()
-    const site = await kemlock.visit(hosts.orbit, '/signin')
-    const popup = await kemlock.popup(site)
+    await klavidor.seedOrbit()
+    const site = await klavidor.visit(hosts.orbit, '/signin')
+    const popup = await klavidor.popup(site)
 
     // A card for Orbit Cloud: the login, its password as dots, the linked code
     await expect(popup.getByText(ORBIT.name).first()).toBeVisible()
@@ -39,20 +39,20 @@ test.describe('the popup', () => {
     )
   })
 
-  test('a site that matches nothing opens on the lists, without a card', async ({ kemlock }) => {
-    await kemlock.seedOrbit()
-    const site = await kemlock.visit(hosts.harbor, '/signin')
-    const popup = await kemlock.popup(site)
+  test('a site that matches nothing opens on the lists, without a card', async ({ klavidor }) => {
+    await klavidor.seedOrbit()
+    const site = await klavidor.visit(hosts.harbor, '/signin')
+    const popup = await klavidor.popup(site)
     await expect(popup.getByText(ORBIT.name).first()).toBeVisible()
     await expect(control(popup, /fill login/i)).toHaveCount(0)
   })
 
   test('codes are live: the digits are the ones the secret gives, and they change', async ({
-    kemlock,
+    klavidor,
   }) => {
     test.slow()
-    await kemlock.seedOrbit()
-    const popup = await kemlock.popup()
+    await klavidor.seedOrbit()
+    const popup = await klavidor.popup()
     await openSection(popup, 'MFA codes')
     const shown = () => codeShownIn(row(popup, ORBIT.name))
     const first = await shown()
@@ -63,10 +63,10 @@ test.describe('the popup', () => {
   })
 
   test('search matches names, usernames and websites, and says when nothing does', async ({
-    kemlock,
+    klavidor,
   }) => {
-    await kemlock.seedOrbit()
-    await kemlock.call('saveLogin', {
+    await klavidor.seedOrbit()
+    await klavidor.call('saveLogin', {
       id: null,
       input: {
         name: 'Linear',
@@ -75,7 +75,7 @@ test.describe('the popup', () => {
         websites: ['linear.app'],
       },
     })
-    const popup = await kemlock.popup()
+    const popup = await klavidor.popup()
     await openSection(popup, 'Logins')
     await expect(popup.getByText('Linear').first()).toBeVisible()
 
@@ -92,25 +92,25 @@ test.describe('the popup', () => {
     ).toBeVisible()
   })
 
-  test('copying puts the code and the password on the clipboard', async ({ kemlock }) => {
-    await kemlock.seedOrbit()
-    const popup = await kemlock.popup()
+  test('copying puts the code and the password on the clipboard', async ({ klavidor }) => {
+    await klavidor.seedOrbit()
+    const popup = await klavidor.popup()
     await openSection(popup, 'MFA codes')
     await row(popup, ORBIT.name).getByRole('button', { name: /copy/i }).first().click()
     // Copying is the background's work: the clipboard is read until it holds what was copied
     await expect
-      .poll(async () => totpNear(ORBIT.secret).includes(await kemlock.clipboard()))
+      .poll(async () => totpNear(ORBIT.secret).includes(await klavidor.clipboard()))
       .toBe(true)
 
     await popup.bringToFront()
     await openSection(popup, 'Logins')
     // "Clicking a login copies its password"
     await row(popup, ORBIT.name).getByText(ORBIT.name).first().click()
-    await expect.poll(() => kemlock.clipboard()).toBe(ORBIT.password)
+    await expect.poll(() => klavidor.clipboard()).toBe(ORBIT.password)
   })
 
-  test("the generator makes the app's passwords and remembers its length", async ({ kemlock }) => {
-    const popup = await kemlock.popup()
+  test("the generator makes the app's passwords and remembers its length", async ({ klavidor }) => {
+    const popup = await klavidor.popup()
     await openSection(popup, 'Generator')
     // Random, 20 characters by default
     const output = popup
@@ -135,15 +135,15 @@ test.describe('the popup', () => {
   })
 
   test('health tags reused and weak passwords and logins without their code', async ({
-    kemlock,
+    klavidor,
   }) => {
-    const { loginId } = await kemlock.seedOrbit()
+    const { loginId } = await klavidor.seedOrbit()
     const shared = ORBIT.password
-    const linear = await kemlock.call('saveLogin', {
+    const linear = await klavidor.call('saveLogin', {
       id: null,
       input: { name: 'Linear', username: 'sam', password: shared, websites: ['linear.app'] },
     })
-    const github = await kemlock.call('saveLogin', {
+    const github = await klavidor.call('saveLogin', {
       id: null,
       input: {
         name: 'GitHub login',
@@ -153,7 +153,7 @@ test.describe('the popup', () => {
       },
     })
     expect(loginId).not.toBe(linear.id)
-    const popup = await kemlock.popup()
+    const popup = await klavidor.popup()
     await openSection(popup, 'Logins')
     // The counts row, as the spec words it
     await expect(popup.getByText('Security', { exact: true }).first()).toBeVisible()
@@ -171,19 +171,19 @@ test.describe('the popup', () => {
     ).toBeVisible()
 
     // "Don't warn for this login" stops the tag, and the count
-    await kemlock.call('dismissFinding', { findingId: `noTwoStep:${github.id}` })
+    await klavidor.call('dismissFinding', { findingId: `noTwoStep:${github.id}` })
     await popup.reload()
     await openSection(popup, 'Logins')
     await expect(popup.getByText(/without its MFA code/i)).toHaveCount(0)
   })
 
-  test('settings are saved, and nothing asks for Premium', async ({ kemlock }) => {
-    const popup = await kemlock.popup()
+  test('settings are saved, and nothing asks for Premium', async ({ klavidor }) => {
+    const popup = await klavidor.popup()
     await openSection(popup, 'Settings')
     const offer = toggle(popup, /offer to save/i)
     await expect(offer).toBeChecked()
     await offer.click()
-    await expect.poll(async () => (await kemlock.call('settings')).offerToSave).toBe(false)
+    await expect.poll(async () => (await klavidor.call('settings')).offerToSave).toBe(false)
 
     await popup.reload()
     await openSection(popup, 'Settings')
@@ -212,8 +212,8 @@ test.describe('the popup', () => {
       await openAddCode(popup)
     }
 
-    test('a pasted link adds the code', async ({ kemlock }) => {
-      const popup = await kemlock.popup()
+    test('a pasted link adds the code', async ({ klavidor }) => {
+      const popup = await klavidor.popup()
       await openAddCode(popup)
       await popup
         .getByRole('textbox', { name: /link|otpauth|paste/i })
@@ -222,7 +222,7 @@ test.describe('the popup', () => {
         .fill(PASTED)
       await control(popup, /^add$/i).click()
       await expect
-        .poll(async () => (await kemlock.call('codes')).map((c) => c.issuer))
+        .poll(async () => (await klavidor.call('codes')).map((c) => c.issuer))
         .toContain('Orbit')
       // The code is added, and listed once the person is done
       await control(popup, /^done$/i).click()
@@ -230,44 +230,44 @@ test.describe('the popup', () => {
     })
 
     test("a QR code on the page adds the account with the page's site as its website", async ({
-      kemlock,
+      klavidor,
     }) => {
-      const site = await kemlock.visit(hosts.harbor, qr())
-      const popup = await kemlock.popup(site)
+      const site = await klavidor.visit(hosts.harbor, qr())
+      const popup = await klavidor.popup(site)
       await addAnMfaCode(popup, site)
       await expect(popup.getByText('Harbor Notes').first()).toBeVisible({ timeout: 20_000 })
       await control(popup, /^add$/i).click()
-      await expect.poll(async () => (await kemlock.call('codes')).length).toBe(1)
-      const [added] = await kemlock.call('codes')
+      await expect.poll(async () => (await klavidor.call('codes')).length).toBe(1)
+      const [added] = await klavidor.call('codes')
       expect(added).toMatchObject({ issuer: 'Harbor Notes', account: 'alex@harbornotes.app' })
       expect(added.websites).toContain('harbornotes.app')
     })
 
-    test('a QR code that holds only an address adds nothing', async ({ kemlock }) => {
-      const site = await kemlock.visit(hosts.harbor, qr('https://example.com/not-a-code'))
-      const popup = await kemlock.popup(site)
+    test('a QR code that holds only an address adds nothing', async ({ klavidor }) => {
+      const site = await klavidor.visit(hosts.harbor, qr('https://example.com/not-a-code'))
+      const popup = await klavidor.popup(site)
       await addAnMfaCode(popup, site)
       await expect(
         popup.getByText(/no (MFA )?code (was )?found|couldn.t find an? (MFA )?code/i).first(),
       ).toBeVisible({ timeout: 20_000 })
-      expect(await kemlock.call('codes')).toEqual([])
+      expect(await klavidor.call('codes')).toEqual([])
     })
 
-    test('a code already in the vault is named, not added twice', async ({ kemlock }) => {
-      await kemlock.call('addCodeFromLink', {
+    test('a code already in the vault is named, not added twice', async ({ klavidor }) => {
+      await klavidor.call('addCodeFromLink', {
         otpauth:
           'otpauth://totp/Harbor%20Notes:alex@harbornotes.app?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Harbor%20Notes',
       })
-      const site = await kemlock.visit(hosts.harbor, qr())
-      const popup = await kemlock.popup(site)
+      const site = await klavidor.visit(hosts.harbor, qr())
+      const popup = await klavidor.popup(site)
       await addAnMfaCode(popup, site)
       await expect(popup.getByText(/already/i).first()).toBeVisible({ timeout: 20_000 })
       await expect(popup.getByText('Harbor Notes').first()).toBeVisible()
-      expect(await kemlock.call('codes')).toHaveLength(1)
+      expect(await klavidor.call('codes')).toHaveLength(1)
     })
 
-    test("the add step offers to link the code to the site's login", async ({ kemlock }) => {
-      const login = await kemlock.call('saveLogin', {
+    test("the add step offers to link the code to the site's login", async ({ klavidor }) => {
+      const login = await klavidor.call('saveLogin', {
         id: null,
         input: {
           name: 'Harbor Notes',
@@ -276,8 +276,8 @@ test.describe('the popup', () => {
           websites: ['harbornotes.app'],
         },
       })
-      const site = await kemlock.visit(hosts.harbor, qr())
-      const popup = await kemlock.popup(site)
+      const site = await klavidor.visit(hosts.harbor, qr())
+      const popup = await klavidor.popup(site)
       await addAnMfaCode(popup, site)
       await expect(popup.getByText(/link to the harbor notes login/i).first()).toBeVisible({
         timeout: 20_000,
@@ -287,35 +287,35 @@ test.describe('the popup', () => {
         .catch(() => control(popup, /link to the harbor notes login/i).click())
       await control(popup, /^add$/i).click()
       await expect
-        .poll(async () => (await kemlock.call('logins')).find((l) => l.id === login.id)?.codeId)
+        .poll(async () => (await klavidor.call('logins')).find((l) => l.id === login.id)?.codeId)
         .toBeTruthy()
     })
   })
 
   test.describe('the toolbar icon', () => {
-    const badge = (kemlock: Kemlock, tabId: number) =>
-      kemlock.worker.evaluate((id) => chrome.action.getBadgeText({ tabId: id }), tabId)
+    const badge = (klavidor: Klavidor, tabId: number) =>
+      klavidor.worker.evaluate((id) => chrome.action.getBadgeText({ tabId: id }), tabId)
 
     test('counts the matches of the site in front, and warns on a look-alike', async ({
-      kemlock,
+      klavidor,
     }) => {
-      await kemlock.seedOrbit()
-      const site = await kemlock.visit(hosts.orbit, '/signin')
-      const siteId = await kemlock.tabId(site)
-      await expect.poll(() => badge(kemlock, siteId)).toMatch(/^[1-9]\d*$/)
+      await klavidor.seedOrbit()
+      const site = await klavidor.visit(hosts.orbit, '/signin')
+      const siteId = await klavidor.tabId(site)
+      await expect.poll(() => badge(klavidor, siteId)).toMatch(/^[1-9]\d*$/)
 
-      const lookAlike = await kemlock.visit(hosts.lookAlike, '/signin')
-      const lookAlikeId = await kemlock.tabId(lookAlike)
-      await expect.poll(() => badge(kemlock, lookAlikeId)).toBe('!')
+      const lookAlike = await klavidor.visit(hosts.lookAlike, '/signin')
+      const lookAlikeId = await klavidor.tabId(lookAlike)
+      await expect.poll(() => badge(klavidor, lookAlikeId)).toBe('!')
     })
 
-    test('shows nothing while locked', async ({ kemlock }) => {
-      await kemlock.seedOrbit()
-      const site = await kemlock.visit(hosts.orbit, '/signin')
-      const siteId = await kemlock.tabId(site)
-      await expect.poll(() => badge(kemlock, siteId)).toMatch(/^[1-9]\d*$/)
-      await kemlock.call('lock')
-      await expect.poll(() => badge(kemlock, siteId)).toBe('')
+    test('shows nothing while locked', async ({ klavidor }) => {
+      await klavidor.seedOrbit()
+      const site = await klavidor.visit(hosts.orbit, '/signin')
+      const siteId = await klavidor.tabId(site)
+      await expect.poll(() => badge(klavidor, siteId)).toMatch(/^[1-9]\d*$/)
+      await klavidor.call('lock')
+      await expect.poll(() => badge(klavidor, siteId)).toBe('')
     })
   })
 })

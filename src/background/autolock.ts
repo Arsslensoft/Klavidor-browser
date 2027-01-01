@@ -48,9 +48,9 @@ export interface AutoLockHost {
 }
 
 /** The alarm for the idle time, set again on each use. */
-export const idleAlarm = 'kemlock-idle'
+export const idleAlarm = 'klavidor-idle'
 /** The alarm each minute that notices a sleep: it fires late after one. */
-export const beatAlarm = 'kemlock-beat'
+export const beatAlarm = 'klavidor-beat'
 const stateKey = 'kemlock_autolock'
 const minute = 60_000
 /** A beat this late means the computer slept: it is due each minute. */

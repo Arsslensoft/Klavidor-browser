@@ -3,20 +3,20 @@
 @TestOn('vm')
 library;
 
-import 'package:kemlock_core/core/ids.dart';
-import 'package:kemlock_core/crypto/account/keys.dart' show newRootKey;
-import 'package:kemlock_core/crypto/account/kx1.dart';
-import 'package:kemlock_core/crypto/account/sig1.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_account.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_models.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_session.dart';
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/platform.dart' show CoreData;
-import 'package:kemlock_extension_core/src/storage_area.dart';
-import 'package:kemlock_extension_core/src/sync_service.dart';
+import 'package:klavidor_core/core/ids.dart';
+import 'package:klavidor_core/crypto/account/keys.dart' show newRootKey;
+import 'package:klavidor_core/crypto/account/kx1.dart';
+import 'package:klavidor_core/crypto/account/sig1.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_account.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_models.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_session.dart';
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/platform.dart' show CoreData;
+import 'package:klavidor_extension_core/src/storage_area.dart';
+import 'package:klavidor_extension_core/src/sync_service.dart';
 import 'package:test/test.dart';
 
-import 'fake_kemlock_server.dart';
+import 'fake_klavidor_server.dart';
 import 'support.dart';
 
 Future<KmAccount> newAccount(String id) async {
@@ -34,7 +34,7 @@ Future<KmAccount> newAccount(String id) async {
 }
 
 /// A browser signed in to [account]'s vault on [server].
-Future<CoreService> signedIn(KmAccount account, FakeKemlockServer server) async {
+Future<CoreService> signedIn(KmAccount account, FakeKlavidorServer server) async {
   final core = await CoreService.start(
     fakePlatform(MemoryArea(), clientFor: (_) => server.client),
     CoreData(publicSuffixList: smallSuffixList),
@@ -45,7 +45,7 @@ Future<CoreService> signedIn(KmAccount account, FakeKemlockServer server) async 
   final values = SealedValues(core.vault.vault, core.vault.session!);
   final session = KmSession(
     userId: account.accountId,
-    deviceId: FakeKemlockServer.deviceId,
+    deviceId: FakeKlavidorServer.deviceId,
     tokens: KmTokens(
       access: server.issueTokens('jkt')['accessToken']! as String,
       refresh: 'refresh',
@@ -54,15 +54,15 @@ Future<CoreService> signedIn(KmAccount account, FakeKemlockServer server) async 
     ),
     deviceKey: {'protection': 'browser', 'tag': tag},
   );
-  await values.save(keyKemlockSession, session.toJson());
-  await values.save(keyKemlockAccount, account.toJson());
+  await values.save(keyKlavidorSession, session.toJson());
+  await values.save(keyKlavidorAccount, account.toJson());
   await core.sync.saveSyncSettings(
     core.sync.syncSettings.copyWith(
-      kemlock: KemlockTarget(
+      klavidor: KlavidorTarget(
         accountId: account.accountId,
         email: 'sam@example.co',
-        servers: [KemlockServer(url: '${FakeKemlockServer.url}', role: KemlockServer.home)],
-        deviceId: FakeKemlockServer.deviceId,
+        servers: [KlavidorServer(url: '${FakeKlavidorServer.url}', role: KlavidorServer.home)],
+        deviceId: FakeKlavidorServer.deviceId,
       ),
     ),
   );
@@ -70,20 +70,20 @@ Future<CoreService> signedIn(KmAccount account, FakeKemlockServer server) async 
 }
 
 /// The paths a run asked for that are about the account's items.
-Iterable<String> itemRequests(FakeKemlockServer server) => server.requests
+Iterable<String> itemRequests(FakeKlavidorServer server) => server.requests
     .map((request) => request.url.path)
     .where((path) => path.contains('/sync') || path.contains('/items') || path.contains('/manifests'));
 
 void main() {
   late KmAccount account;
   late KmAccount other;
-  late FakeKemlockServer server;
+  late FakeKlavidorServer server;
 
   setUp(() async {
     final id = newUuid();
     account = await newAccount(id);
     other = await newAccount(id);
-    server = FakeKemlockServer(userId: id)
+    server = FakeKlavidorServer(userId: id)
       ..checkTokens = false
       ..publicBundle = account.publicBundle.bytes;
   });

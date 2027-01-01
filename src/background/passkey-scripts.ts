@@ -25,8 +25,8 @@ export function passkeyAccessGranted(): Promise<boolean> {
   return chrome.permissions.contains(passkeyAccess)
 }
 
-export const passkeyMainId = 'kemlock-passkey-main'
-export const passkeyBridgeId = 'kemlock-passkey-bridge'
+export const passkeyMainId = 'klavidor-passkey-main'
+export const passkeyBridgeId = 'klavidor-passkey-bridge'
 /** The built scripts (tool/build.mjs). */
 export const passkeyMainFile = 'passkey-main.js'
 export const passkeyBridgeFile = 'passkey-bridge.js'

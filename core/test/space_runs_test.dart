@@ -1,11 +1,11 @@
 // A run that follows a change reads the server spaces it touched, and leaves the others (`SpacesService.runAll`).
-import 'package:kemlock_core/features/spaces/space_runs.dart';
-import 'package:kemlock_core/features/spaces/space_types.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_cache.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_signed_writes.dart';
-import 'package:kemlock_core/features/sync/sync_merge.dart';
-import 'package:kemlock_extension_core/src/spaces_service.dart' show SpacesService, spaceCacheKey;
-import 'package:kemlock_extension_core/src/vault_service.dart';
+import 'package:klavidor_core/features/spaces/space_runs.dart';
+import 'package:klavidor_core/features/spaces/space_types.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_cache.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_signed_writes.dart';
+import 'package:klavidor_core/features/sync/sync_merge.dart';
+import 'package:klavidor_extension_core/src/spaces_service.dart' show SpacesService, spaceCacheKey;
+import 'package:klavidor_extension_core/src/vault_service.dart';
 import 'package:test/test.dart';
 
 import 'space_chain_kit.dart';
@@ -32,7 +32,7 @@ void main() {
     // A cache that says so, as a run that asked the server leaves it
     await core.vault.vault.saveEncryptedValue(key, KmCache(extra: {kmSignedOnlyKey: true}).toJson(), session);
     await run();
-    expect(await load(keyKemlockSignedWrites), {owner: true});
+    expect(await load(keyKlavidorSignedWrites), {owner: true});
 
     // As after a sign-out: the cache is gone, and the note of it is not
     core.vault.vault.removeEncryptedValue(key);

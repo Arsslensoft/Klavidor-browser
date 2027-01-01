@@ -3,12 +3,12 @@
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
-import 'package:kemlock_core/core/storage/preferences_interface.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_device_key.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_device_proof.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_passkey.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_sso.dart';
-import 'package:kemlock_core/vault/attachment_blob_store.dart';
+import 'package:klavidor_core/core/storage/preferences_interface.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_device_key.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_device_proof.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_passkey.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_sso.dart';
+import 'package:klavidor_core/vault/attachment_blob_store.dart';
 
 import 'browser.dart';
 

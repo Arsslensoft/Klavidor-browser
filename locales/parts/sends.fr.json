@@ -13,7 +13,7 @@
   "sends_lockedRetry": "Je l’ai déverrouillé",
   "sends_emptyTitle": "Aucun envoi pour l’instant",
   "sends_emptyBody": "Un envoi est un texte ou un fichier qui s’ouvre depuis un lien jusqu’à sa suppression, son expiration ou le nombre d’ouvertures que vous autorisez. Klavidor Server ne peut pas le lire.",
-  "sends_needsKemlock": "Les envois demandent la synchronisation Klavidor Server. Vous pouvez quand même ouvrir un envoi qu’on vous a transmis.",
+  "sends_needsKlavidor": "Les envois demandent la synchronisation Klavidor Server. Vous pouvez quand même ouvrir un envoi qu’on vous a transmis.",
   "sends_otherPlace": "Les envois demandent la synchronisation Klavidor Server, et ce navigateur se synchronise avec {place}. Vous pouvez quand même ouvrir un envoi qu’on vous a transmis.",
   "sends_away": "Votre serveur principal est hors ligne depuis {time}. Les envois y sont conservés.",
   "sends_sessionEnded": "Klavidor Server a mis fin à la session de cet appareil. Reconnectez-vous dans l’onglet de configuration.",

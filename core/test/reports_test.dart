@@ -8,17 +8,17 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kemlock_core/features/sync/sync_merge.dart' show Lists;
-import 'package:kemlock_core/models/identity.dart';
-import 'package:kemlock_core/models/login.dart';
-import 'package:kemlock_core/models/payment_card.dart';
-import 'package:kemlock_core/models/report_settings.dart';
-import 'package:kemlock_core/models/website_rule.dart';
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/failure.dart';
-import 'package:kemlock_extension_core/src/platform.dart' show CoreData;
-import 'package:kemlock_extension_core/src/storage_area.dart';
-import 'package:kemlock_extension_core/src/vault_service.dart'
+import 'package:klavidor_core/features/sync/sync_merge.dart' show Lists;
+import 'package:klavidor_core/models/identity.dart';
+import 'package:klavidor_core/models/login.dart';
+import 'package:klavidor_core/models/payment_card.dart';
+import 'package:klavidor_core/models/report_settings.dart';
+import 'package:klavidor_core/models/website_rule.dart';
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/failure.dart';
+import 'package:klavidor_extension_core/src/platform.dart' show CoreData;
+import 'package:klavidor_extension_core/src/storage_area.dart';
+import 'package:klavidor_extension_core/src/vault_service.dart'
     show VaultReports, keyExtensionReportHits, keyExtensionSettings, keyExtensionTools;
 import 'package:test/test.dart';
 

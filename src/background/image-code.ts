@@ -18,7 +18,7 @@ import { injectContentScript } from './site-access'
 import { websiteOf } from './site'
 import { keepMs } from './tabs'
 
-export const imageMenuId = 'kemlock-add-code'
+export const imageMenuId = 'klavidor-add-code'
 const heldKey = 'kemlock_image_code'
 
 /** The longest picture taken, as the characters of its data URL (the transfer tab takes 22 million). */

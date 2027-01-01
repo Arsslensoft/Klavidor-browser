@@ -7,28 +7,28 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kemlock_core/crypto/account/encoding.dart' show Owner;
-import 'package:kemlock_core/crypto/account/legacy_ids.dart' show itemUuid;
-import 'package:kemlock_core/crypto/attachment_core.dart' show kma1Length;
-import 'package:kemlock_core/features/import/importers.dart' show parseGoogleMigration;
-import 'package:kemlock_core/features/sync/sync_merge.dart' show Lists;
-import 'package:kemlock_core/models/backup_service.dart';
-import 'package:kemlock_core/models/login.dart';
-import 'package:kemlock_core/models/otp_account.dart';
-import 'package:kemlock_core/models/passkey.dart';
-import 'package:kemlock_core/models/secure_note.dart';
-import 'package:kemlock_core/models/trash.dart' show TrashableItem;
-import 'package:kemlock_core/models/vault_file.dart';
-import 'package:kemlock_core/vault/export_archive.dart' show buildExportArchive, isExportArchive, readExportArchive;
-import 'package:kemlock_core/vault/vault_export.dart' show exportVaultPlaintext;
-import 'package:kemlock_extension_core/src/browser.dart';
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/failure.dart';
-import 'package:kemlock_extension_core/src/platform.dart';
-import 'package:kemlock_extension_core/src/qr.dart';
-import 'package:kemlock_extension_core/src/storage_area.dart';
-import 'package:kemlock_extension_core/src/transfer_service.dart' show maxExportFileBytes;
-import 'package:kemlock_extension_core/src/vault_service.dart' show VaultService;
+import 'package:klavidor_core/crypto/account/encoding.dart' show Owner;
+import 'package:klavidor_core/crypto/account/legacy_ids.dart' show itemUuid;
+import 'package:klavidor_core/crypto/attachment_core.dart' show kma1Length;
+import 'package:klavidor_core/features/import/importers.dart' show parseGoogleMigration;
+import 'package:klavidor_core/features/sync/sync_merge.dart' show Lists;
+import 'package:klavidor_core/models/backup_service.dart';
+import 'package:klavidor_core/models/login.dart';
+import 'package:klavidor_core/models/otp_account.dart';
+import 'package:klavidor_core/models/passkey.dart';
+import 'package:klavidor_core/models/secure_note.dart';
+import 'package:klavidor_core/models/trash.dart' show TrashableItem;
+import 'package:klavidor_core/models/vault_file.dart';
+import 'package:klavidor_core/vault/export_archive.dart' show buildExportArchive, isExportArchive, readExportArchive;
+import 'package:klavidor_core/vault/vault_export.dart' show exportVaultPlaintext;
+import 'package:klavidor_extension_core/src/browser.dart';
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/failure.dart';
+import 'package:klavidor_extension_core/src/platform.dart';
+import 'package:klavidor_extension_core/src/qr.dart';
+import 'package:klavidor_extension_core/src/storage_area.dart';
+import 'package:klavidor_extension_core/src/transfer_service.dart' show maxExportFileBytes;
+import 'package:klavidor_extension_core/src/vault_service.dart' show VaultService;
 import 'package:test/test.dart';
 
 import 'support.dart';
@@ -510,7 +510,7 @@ void main() {
       );
       await from.vault.saveImported((held) => Lists(accounts: held.accounts, backupServices: const [shared]));
       final out = await object(from, 'transferExportQr', [
-        {'format': 'kemlockPlain', 'password': password},
+        {'format': 'klavidorPlain', 'password': password},
       ]);
       final codes = (out['codes']! as List<Object?>).cast<Map<String, Object?>>();
       final pictures = {for (final (index, code) in codes.indexed) 'data:image/png;base64,$index': pictureOf(code)};
@@ -978,7 +978,7 @@ void main() {
       final into = await vaultWithItems(decode: (url) async => pictures[url]);
 
       final opened = await object(into, 'transferOpenQr', [pictures.keys.toList()]);
-      expect((opened['format'], opened['encrypted']), ('kemlockQr', true));
+      expect((opened['format'], opened['encrypted']), ('klavidorQr', true));
       final token = opened['token']! as String;
       await expectLater(into.call('transferPreview', [token, 'wrong password']), failure('importBadPassword'));
       final preview = await object(into, 'transferPreview', [token, 'transfer password']);

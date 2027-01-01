@@ -1,15 +1,15 @@
 // Sync with Klavidor Server (docs/plans/add-kemlock-server-sync.md). These need a real server, so
-// they are skipped unless KEMLOCK_SERVER_URL is set:
+// they are skipped unless KLAVIDOR_SERVER_URL is set:
 //
-//   KEMLOCK_SERVER_URL=https://kemlock.example \
-//   KEMLOCK_SERVER_EMAIL=me@example.com KEMLOCK_SERVER_PASSWORD='master password' \
-//   [KEMLOCK_SERVER_TOTP_SECRET=BASE32 for an account with an authenticator] \
-//   [KEMLOCK_SERVER_SECRET_KEY=... for an account with a Secret Key] \
+//   KLAVIDOR_SERVER_URL=https://kemlock.example \
+//   KLAVIDOR_SERVER_EMAIL=me@example.com KLAVIDOR_SERVER_PASSWORD='master password' \
+//   [KLAVIDOR_SERVER_TOTP_SECRET=BASE32 for an account with an authenticator] \
+//   [KLAVIDOR_SERVER_SECRET_KEY=... for an account with a Secret Key] \
 //   npm run test:e2e -- kemlock-server
 //
 // The address must be https. The account should have no other trusted device, so that its key opens
 // with the master password; an account that asks for an approval from a phone can't be signed in
-// by a test. SSO is tested only with KEMLOCK_SERVER_SSO=1, and only against a server that has this
+// by a test. SSO is tested only with KLAVIDOR_SERVER_SSO=1, and only against a server that has this
 // extension's id (tests/e2e/extension-key.ts, EXTENSION_ID) in KEMLOCK_BROWSER_EXTENSION_IDS: the
 // server refuses SSO from any extension id that is not on that list.
 import { createHash, randomBytes } from 'node:crypto'
@@ -26,19 +26,19 @@ import {
   openNote,
   saveButton,
 } from './item-ui'
-import { expect, PASSWORD, test, type Kemlock } from './kemlock'
+import { expect, PASSWORD, test, type Klavidor } from './klavidor'
 import { freshTotp } from './otp'
 import { allowAccess, control, enterAddress, pickPlace, setBrowserPassword } from './ui'
 
-const server = process.env.KEMLOCK_SERVER_URL ?? ''
-const email = process.env.KEMLOCK_SERVER_EMAIL ?? ''
-const masterPassword = process.env.KEMLOCK_SERVER_PASSWORD ?? ''
-const totpSecret = process.env.KEMLOCK_SERVER_TOTP_SECRET
-const secretKey = process.env.KEMLOCK_SERVER_SECRET_KEY
+const server = process.env.KLAVIDOR_SERVER_URL ?? ''
+const email = process.env.KLAVIDOR_SERVER_EMAIL ?? ''
+const masterPassword = process.env.KLAVIDOR_SERVER_PASSWORD ?? ''
+const totpSecret = process.env.KLAVIDOR_SERVER_TOTP_SECRET
+const secretKey = process.env.KLAVIDOR_SERVER_SECRET_KEY
 
 /** Signs in as the setup tab's steps do, answering what the account asks. */
-async function signIn(kemlock: Kemlock): Promise<void> {
-  let step = await kemlock.call('signInKemlock', {
+async function signIn(klavidor: Klavidor): Promise<void> {
+  let step = await klavidor.call('signInKlavidor', {
     server,
     email,
     password: masterPassword,
@@ -47,8 +47,11 @@ async function signIn(kemlock: Kemlock): Promise<void> {
   for (let i = 0; i < 6 && step.step !== 'done'; i++) {
     switch (step.step) {
       case 'second':
-        test.skip(!totpSecret, 'the account asks for a second step: set KEMLOCK_SERVER_TOTP_SECRET')
-        step = await kemlock.call('answerStep', {
+        test.skip(
+          !totpSecret,
+          'the account asks for a second step: set KLAVIDOR_SERVER_TOTP_SECRET',
+        )
+        step = await klavidor.call('answerStep', {
           answer: {
             step: 'second',
             method: 'authenticator',
@@ -58,12 +61,12 @@ async function signIn(kemlock: Kemlock): Promise<void> {
         })
         break
       case 'masterPassword':
-        step = await kemlock.call('answerStep', {
+        step = await klavidor.call('answerStep', {
           answer: { step: 'masterPassword', password: masterPassword },
         })
         break
       case 'firstSync':
-        step = await kemlock.call('answerStep', { answer: { step: 'firstSync', go: true } })
+        step = await klavidor.call('answerStep', { answer: { step: 'firstSync', go: true } })
         break
       case 'approval':
         test.skip(true, 'the account wants an approval from another device')
@@ -76,9 +79,9 @@ async function signIn(kemlock: Kemlock): Promise<void> {
 }
 
 test.describe('Klavidor Server, address checks (no server needed)', () => {
-  test('an http address is refused', async ({ kemlock }) => {
-    await kemlock.createVault()
-    const step = await kemlock.call('signInKemlock', {
+  test('an http address is refused', async ({ klavidor }) => {
+    await klavidor.createVault()
+    const step = await klavidor.call('signInKlavidor', {
       server: 'http://vault.example',
       email: 'a@b.c',
       password: 'x',
@@ -87,16 +90,16 @@ test.describe('Klavidor Server, address checks (no server needed)', () => {
   })
 
   test('an address that is not a Klavidor Server is refused before anything is sent', async ({
-    kemlock,
+    klavidor,
     site,
   }) => {
-    await kemlock.createVault()
-    const step = await kemlock.call('signInKemlock', {
+    await klavidor.createVault()
+    const step = await klavidor.call('signInKlavidor', {
       server: 'https://orbit-cloud.com',
       email: 'a@b.c',
       password: 'x',
     })
-    expect(step).toMatchObject({ step: 'error', problem: 'kemlockAddress' })
+    expect(step).toMatchObject({ step: 'error', problem: 'klavidorAddress' })
     expect(site.posts).toEqual([])
   })
 })
@@ -104,15 +107,15 @@ test.describe('Klavidor Server, address checks (no server needed)', () => {
 test.describe('Klavidor Server', () => {
   test.skip(
     !server || !email || !masterPassword,
-    'set KEMLOCK_SERVER_URL, KEMLOCK_SERVER_EMAIL and KEMLOCK_SERVER_PASSWORD',
+    'set KLAVIDOR_SERVER_URL, KLAVIDOR_SERVER_EMAIL and KLAVIDOR_SERVER_PASSWORD',
   )
 
   test('signs in with the master password and syncs as a device of the account', async ({
-    kemlock,
+    klavidor,
   }) => {
-    await kemlock.createVault()
-    await signIn(kemlock)
-    const status = await kemlock.call('syncNow')
+    await klavidor.createVault()
+    await signIn(klavidor)
+    const status = await klavidor.call('syncNow')
     expect(status.problem).toBeUndefined()
     expect(status).toMatchObject({ place: 'kemlock', account: email })
     // The device is "Klavidor · Chrome", "· Edge", "· Opera", "· Firefox" or "· Safari", as the phone's device list shows it
@@ -120,33 +123,33 @@ test.describe('Klavidor Server', () => {
     expect(new URL(status.server).host).toBe(new URL(server).host)
 
     // The browser's own password is what unlocks it, not the account's
-    await kemlock.call('lock')
-    expect((await kemlock.call('unlock', { password: masterPassword })).ok).toBe(false)
+    await klavidor.call('lock')
+    expect((await klavidor.call('unlock', { password: masterPassword })).ok).toBe(false)
 
     // Unlocked again with the browser's own password, the popup says where it syncs
-    expect((await kemlock.call('unlock', { password: PASSWORD })).ok).toBe(true)
+    expect((await klavidor.call('unlock', { password: PASSWORD })).ok).toBe(true)
     // The popup's footer names where the vault syncs, and that it did
-    const popup = await kemlock.popup()
+    const popup = await klavidor.popup()
     await expect(popup.getByRole('contentinfo')).toContainText(/Klavidor Server · synced/)
   })
 
-  test('the codes and logins of the account are listed', async ({ kemlock }) => {
-    await kemlock.createVault()
-    await signIn(kemlock)
-    await kemlock.call('syncNow')
+  test('the codes and logins of the account are listed', async ({ klavidor }) => {
+    await klavidor.createVault()
+    await signIn(klavidor)
+    await klavidor.call('syncNow')
     // Whatever the account holds: the lists answer, and every item is kept for the next sync
-    const [codes, logins] = await Promise.all([kemlock.call('codes'), kemlock.call('logins')])
+    const [codes, logins] = await Promise.all([klavidor.call('codes'), klavidor.call('logins')])
     expect(Array.isArray(codes) && Array.isArray(logins)).toBe(true)
   })
 
-  test("signing out keeps the browser's items", async ({ kemlock }) => {
-    await kemlock.createVault()
-    await signIn(kemlock)
-    await kemlock.call('syncNow')
-    const before = (await kemlock.call('codes')).length
-    await kemlock.call('signOut', {})
-    expect(await kemlock.call('syncStatus')).toBeNull()
-    expect(await kemlock.call('codes')).toHaveLength(before)
+  test("signing out keeps the browser's items", async ({ klavidor }) => {
+    await klavidor.createVault()
+    await signIn(klavidor)
+    await klavidor.call('syncNow')
+    const before = (await klavidor.call('codes')).length
+    await klavidor.call('signOut', {})
+    expect(await klavidor.call('syncStatus')).toBeNull()
+    expect(await klavidor.call('codes')).toHaveLength(before)
   })
 
   // Files and custom fields (docs/plans/add-item-format.md): they work only here, with Klavidor Server's file routes and its
@@ -158,11 +161,11 @@ test.describe('Klavidor Server', () => {
     const bigFile = () => randomBytes(1_572_864 + 17)
 
     /** Signs in, syncs, and says files are carried (the sync is with Klavidor Server). */
-    async function ready(kemlock: Kemlock): Promise<void> {
-      await kemlock.createVault()
-      await signIn(kemlock)
-      expect((await kemlock.call('syncNow')).problem).toBeUndefined()
-      expect(await kemlock.call('syncStatus')).toMatchObject({
+    async function ready(klavidor: Klavidor): Promise<void> {
+      await klavidor.createVault()
+      await signIn(klavidor)
+      expect((await klavidor.call('syncNow')).problem).toBeUndefined()
+      expect(await klavidor.call('syncStatus')).toMatchObject({
         place: 'kemlock',
         fileSync: 'kemlock',
       })
@@ -170,11 +173,11 @@ test.describe('Klavidor Server', () => {
 
     /** The Files tab takes the file; some builds want one more click to start. */
     async function giveFile(
-      kemlock: Kemlock,
+      klavidor: Klavidor,
       hash: string,
       file: { name: string; mimeType: string; buffer: Buffer },
     ): Promise<Page> {
-      const tab = await openFilesTab(kemlock.context, (path) => kemlock.url(path), hash)
+      const tab = await openFilesTab(klavidor.context, (path) => klavidor.url(path), hash)
       await chooseFile(tab, file)
       await tab
         .getByRole('button', { name: /^(save file|add to the note|replace file)$/i })
@@ -199,16 +202,16 @@ test.describe('Klavidor Server', () => {
       if (await confirm.isVisible().catch(() => false)) await confirm.click()
     }
 
-    test('a file attached to a note is downloaded as it was, and removed', async ({ kemlock }) => {
-      await ready(kemlock)
-      const note = await kemlock.call('saveNote', {
+    test('a file attached to a note is downloaded as it was, and removed', async ({ klavidor }) => {
+      await ready(klavidor)
+      const note = await klavidor.call('saveNote', {
         id: null,
         input: { title: `Klavidor e2e attachment ${Date.now()}`, text: 'a note with a file' },
       })
       try {
         const data = bigFile()
         const name = 'e2e-attachment.bin'
-        await giveFile(kemlock, `attach/${note.id}`, {
+        await giveFile(klavidor, `attach/${note.id}`, {
           name,
           mimeType: 'application/octet-stream',
           buffer: data,
@@ -217,7 +220,7 @@ test.describe('Klavidor Server', () => {
           .poll(
             // The note names the file before it is up when the note itself is as new
             async () =>
-              (await kemlock.call('revealNote', { id: note.id })).attachments.map(
+              (await klavidor.call('revealNote', { id: note.id })).attachments.map(
                 (file) => file.onServer,
               ),
             {
@@ -225,12 +228,12 @@ test.describe('Klavidor Server', () => {
             },
           )
           .toEqual([true])
-        const [attached] = (await kemlock.call('revealNote', { id: note.id })).attachments
+        const [attached] = (await klavidor.call('revealNote', { id: note.id })).attachments
         expect(attached).toMatchObject({ name, size: data.length, onServer: true })
         expect(attached!.sha256).toBe(sha256(data))
 
         // The popup downloads it back, piece by piece: the same bytes, under the same name
-        const popup = await kemlock.popup()
+        const popup = await klavidor.popup()
         await openNote(popup, note.title)
         const got = await downloaded(popup)
         expect(got.name).toBe(name)
@@ -241,23 +244,23 @@ test.describe('Klavidor Server', () => {
         // Removing it takes it off the note, and the next sync takes it off the server
         await confirmed(popup, /^remove\b/i)
         await expect
-          .poll(async () => (await kemlock.call('revealNote', { id: note.id })).attachments.length)
+          .poll(async () => (await klavidor.call('revealNote', { id: note.id })).attachments.length)
           .toBe(0)
-        expect((await kemlock.call('syncNow')).problem).toBeUndefined()
-        expect((await kemlock.call('revealNote', { id: note.id })).attachments).toEqual([])
+        expect((await klavidor.call('syncNow')).problem).toBeUndefined()
+        expect((await klavidor.call('revealNote', { id: note.id })).attachments).toEqual([])
       } finally {
-        await kemlock.call('deleteNote', { id: note.id }).catch(() => undefined)
-        await kemlock.call('syncNow').catch(() => undefined)
+        await klavidor.call('deleteNote', { id: note.id }).catch(() => undefined)
+        await klavidor.call('syncNow').catch(() => undefined)
       }
     })
 
-    test('a File item is added, downloaded as it was, and deleted', async ({ kemlock }) => {
-      await ready(kemlock)
+    test('a File item is added, downloaded as it was, and deleted', async ({ klavidor }) => {
+      await ready(klavidor)
       const data = bigFile()
-      const fileName = `kemlock-e2e-${Date.now()}.bin`
+      const fileName = `klavidor-e2e-${Date.now()}.bin`
       let id: string | undefined
       try {
-        await giveFile(kemlock, 'newFile', {
+        await giveFile(klavidor, 'newFile', {
           name: fileName,
           mimeType: 'application/octet-stream',
           buffer: data,
@@ -265,17 +268,17 @@ test.describe('Klavidor Server', () => {
         await expect
           .poll(
             async () =>
-              (await kemlock.call('files')).find((f) => f.fileName === fileName)?.onServer,
+              (await klavidor.call('files')).find((f) => f.fileName === fileName)?.onServer,
             {
               timeout: 120_000,
             },
           )
           .toBeTruthy()
-        const item = (await kemlock.call('files')).find((f) => f.fileName === fileName)!
+        const item = (await klavidor.call('files')).find((f) => f.fileName === fileName)!
         id = item.id
         expect(item).toMatchObject({ size: data.length, onServer: true })
 
-        const popup = await kemlock.popup()
+        const popup = await klavidor.popup()
         await openFileItem(popup, item.name)
         const got = await downloaded(popup)
         expect(got.name).toBe(fileName)
@@ -283,23 +286,23 @@ test.describe('Klavidor Server', () => {
 
         await confirmed(popup, /^delete\b/i)
         await expect
-          .poll(async () => (await kemlock.call('files')).some((f) => f.id === item.id))
+          .poll(async () => (await klavidor.call('files')).some((f) => f.id === item.id))
           .toBe(false)
         id = undefined
       } finally {
-        if (id) await kemlock.call('deleteFile', { id }).catch(() => undefined)
-        await kemlock.call('syncNow').catch(() => undefined)
+        if (id) await klavidor.call('deleteFile', { id }).catch(() => undefined)
+        await klavidor.call('syncNow').catch(() => undefined)
       }
     })
 
     test('the fields an admin defined are offered in the editor, and one is added', async ({
-      kemlock,
+      klavidor,
     }) => {
-      await ready(kemlock)
-      const defs = await kemlock.call('customFieldDefs', { refresh: true })
+      await ready(klavidor)
+      const defs = await klavidor.call('customFieldDefs', { refresh: true })
       const def = defs.fields.find((f) => f.kinds === 'all' || f.kinds.includes('login'))
       test.skip(!def, 'the account has no admin-defined field for logins')
-      const login = await kemlock.call('saveLogin', {
+      const login = await klavidor.call('saveLogin', {
         id: null,
         input: {
           name: `Klavidor e2e fields ${Date.now()}`,
@@ -309,7 +312,7 @@ test.describe('Klavidor Server', () => {
         },
       })
       try {
-        const popup = await kemlock.popup()
+        const popup = await klavidor.popup()
         await openLogin(popup, login.name)
         await editButton(popup).click()
         await control(popup, /add a field/i).click()
@@ -327,25 +330,25 @@ test.describe('Klavidor Server', () => {
           await saveButton(popup).click()
           await expect
             .poll(async () =>
-              (await kemlock.call('logins'))
+              (await klavidor.call('logins'))
                 .find((l) => l.id === login.id)
                 ?.fields.find((f) => f.adminField === def!.id),
             )
             .toMatchObject({ name: def!.name, kind: 'text', value: 'e2e value' })
         }
       } finally {
-        await kemlock.call('deleteLogin', { id: login.id }).catch(() => undefined)
-        await kemlock.call('syncNow').catch(() => undefined)
+        await klavidor.call('deleteLogin', { id: login.id }).catch(() => undefined)
+        await klavidor.call('syncNow').catch(() => undefined)
       }
     })
 
     test('when the account allows it, a field of the person’s own is added', async ({
-      kemlock,
+      klavidor,
     }) => {
-      await ready(kemlock)
-      const defs = await kemlock.call('customFieldDefs', {})
+      await ready(klavidor)
+      const defs = await klavidor.call('customFieldDefs', {})
       test.skip(!defs.allowOwn, 'this server lets only its admin-defined fields be used')
-      const login = await kemlock.call('saveLogin', {
+      const login = await klavidor.call('saveLogin', {
         id: null,
         input: {
           name: `Klavidor e2e own field ${Date.now()}`,
@@ -355,40 +358,40 @@ test.describe('Klavidor Server', () => {
         },
       })
       try {
-        const popup = await kemlock.popup()
+        const popup = await klavidor.popup()
         await openLogin(popup, login.name)
         await editButton(popup).click()
         await addOwnField(popup, 'E2E note', 'hello')
         await saveButton(popup).click()
         await expect
           .poll(async () =>
-            (await kemlock.call('logins'))
+            (await klavidor.call('logins'))
               .find((l) => l.id === login.id)
               ?.fields.map((f) => f.name),
           )
           .toContain('E2E note')
       } finally {
-        await kemlock.call('deleteLogin', { id: login.id }).catch(() => undefined)
-        await kemlock.call('syncNow').catch(() => undefined)
+        await klavidor.call('deleteLogin', { id: login.id }).catch(() => undefined)
+        await klavidor.call('syncNow').catch(() => undefined)
       }
     })
   })
 
   test.describe('SSO', () => {
     test.skip(
-      process.env.KEMLOCK_SERVER_SSO !== '1',
-      `needs a server with extension id ${EXTENSION_ID} in KEMLOCK_BROWSER_EXTENSION_IDS: set KEMLOCK_SERVER_SSO=1`,
+      process.env.KLAVIDOR_SERVER_SSO !== '1',
+      `needs a server with extension id ${EXTENSION_ID} in KEMLOCK_BROWSER_EXTENSION_IDS: set KLAVIDOR_SERVER_SSO=1`,
     )
 
     test("the SSO button opens the server's sign-in in the browser's own window", async ({
-      kemlock,
+      klavidor,
     }) => {
-      const setup = await kemlock.setup()
+      const setup = await klavidor.setup()
       await setBrowserPassword(setup, PASSWORD)
       await pickPlace(setup, 'Klavidor Server')
       await enterAddress(setup, server)
       await allowAccess(setup)
-      const opened = kemlock.context.waitForEvent('page', {
+      const opened = klavidor.context.waitForEvent('page', {
         predicate: (page) => page.url().includes(new URL(server).host),
         timeout: 30_000,
       })

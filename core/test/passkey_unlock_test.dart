@@ -5,16 +5,16 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kemlock_core/crypto/aes_gcm.dart';
-import 'package:kemlock_core/crypto/bytes.dart';
-import 'package:kemlock_core/crypto/ml_kem.dart';
-import 'package:kemlock_core/vault/sealed_value.dart' show isAuthenticatedWrapNonce;
-import 'package:kemlock_extension_core/src/browser.dart';
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/failure.dart';
-import 'package:kemlock_extension_core/src/passkey_unlock.dart';
-import 'package:kemlock_extension_core/src/platform.dart';
-import 'package:kemlock_extension_core/src/storage_area.dart';
+import 'package:klavidor_core/crypto/aes_gcm.dart';
+import 'package:klavidor_core/crypto/bytes.dart';
+import 'package:klavidor_core/crypto/ml_kem.dart';
+import 'package:klavidor_core/vault/sealed_value.dart' show isAuthenticatedWrapNonce;
+import 'package:klavidor_extension_core/src/browser.dart';
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/failure.dart';
+import 'package:klavidor_extension_core/src/passkey_unlock.dart';
+import 'package:klavidor_extension_core/src/platform.dart';
+import 'package:klavidor_extension_core/src/storage_area.dart';
 import 'package:test/test.dart';
 
 import 'support.dart';

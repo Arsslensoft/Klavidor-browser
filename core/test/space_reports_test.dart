@@ -7,17 +7,17 @@
 // and Klavidor-core's tests', so a read of the critical sites here ends as "unavailable" and a write is refused before it is sent.
 import 'dart:async';
 
-import 'package:kemlock_core/features/reports/change_password_requests.dart' show requestItemId;
-import 'package:kemlock_core/features/spaces/space_state.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_space_reports_api.dart' show KmChangePasswordRequest;
-import 'package:kemlock_core/features/sync/sync_merge.dart' show Lists;
-import 'package:kemlock_core/models/login.dart';
-import 'package:kemlock_core/models/secure_note.dart';
-import 'package:kemlock_core/models/website_rule.dart';
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/failure.dart';
-import 'package:kemlock_extension_core/src/spaces_service.dart';
-import 'package:kemlock_extension_core/src/storage_area.dart';
+import 'package:klavidor_core/features/reports/change_password_requests.dart' show requestItemId;
+import 'package:klavidor_core/features/spaces/space_state.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_space_reports_api.dart' show KmChangePasswordRequest;
+import 'package:klavidor_core/features/sync/sync_merge.dart' show Lists;
+import 'package:klavidor_core/models/login.dart';
+import 'package:klavidor_core/models/secure_note.dart';
+import 'package:klavidor_core/models/website_rule.dart';
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/failure.dart';
+import 'package:klavidor_extension_core/src/spaces_service.dart';
+import 'package:klavidor_extension_core/src/storage_area.dart';
 import 'package:test/test.dart';
 
 import 'chain_kit.dart';

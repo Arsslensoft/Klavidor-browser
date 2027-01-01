@@ -91,7 +91,7 @@ jobs:
         run: |
           set -euo pipefail
           version="${TAG#v}"
-          # Releases up to 0.14.0 have the zip as kemlock-<version>-safari.zip
+          # Releases up to 0.14.0 have the zip as klavidor-<version>-safari.zip
           gh release download "${TAG}" --repo "${REPO}" --pattern "*-${version}-safari.zip" --dir "${RUNNER_TEMP}/download"
           unzip -q "${RUNNER_TEMP}/download/"*"-${version}-safari.zip" -d "${RUNNER_TEMP}/safari"
           bash tool/safari/convert.sh "${RUNNER_TEMP}/safari" "${RUNNER_TEMP}/xcode"

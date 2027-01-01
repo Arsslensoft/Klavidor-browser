@@ -10,16 +10,16 @@
 #
 # What it takes, as environment variables (all optional; the defaults make an unsigned project that builds):
 #
-#   KEMLOCK_SAFARI_APP_NAME     the app's name, in the Dock and the Mac App Store                  Klavidor
-#   KEMLOCK_SAFARI_BUNDLE_ID    the app's bundle identifier; the extension's is this + ".Extension"  com.kemlock.browser
-#   KEMLOCK_SAFARI_TEAM         your Apple Developer team id (ten characters), the only signing    none: the project is unsigned
+#   KLAVIDOR_SAFARI_APP_NAME     the app's name, in the Dock and the Mac App Store                  Klavidor
+#   KLAVIDOR_SAFARI_BUNDLE_ID    the app's bundle identifier; the extension's is this + ".Extension"  com.kemlock.browser
+#   KLAVIDOR_SAFARI_TEAM         your Apple Developer team id (ten characters), the only signing    none: the project is unsigned
 #                               input; with it, Xcode signs automatically with that team
-#   KEMLOCK_SAFARI_BUILD        the build number (CFBundleVersion), which App Store Connect wants   1
+#   KLAVIDOR_SAFARI_BUILD        the build number (CFBundleVersion), which App Store Connect wants   1
 #                               to go up with each upload of the same version
-#   KEMLOCK_SAFARI_MACOS        the Mac app's minimum macOS (11.0 or later)                         14.0
-#   KEMLOCK_SAFARI_IOS          the iOS app's minimum iOS (15.0 or later)                           17.0
-#   KEMLOCK_SAFARI_PLATFORMS    all, macos or ios                                                   all
-#   KEMLOCK_SAFARI_ICON         a square PNG, 1024 pixels wide for the best result, for the app's   icons/kemlock-128.png
+#   KLAVIDOR_SAFARI_MACOS        the Mac app's minimum macOS (11.0 or later)                         14.0
+#   KLAVIDOR_SAFARI_IOS          the iOS app's minimum iOS (15.0 or later)                           17.0
+#   KLAVIDOR_SAFARI_PLATFORMS    all, macos or ios                                                   all
+#   KLAVIDOR_SAFARI_ICON         a square PNG, 1024 pixels wide for the best result, for the app's   icons/klavidor-128.png
 #                               icon (the app's mobile/assets/brand has the master)
 #
 # The version is the extension's own (its manifest.json), so the app's version agrees with the zip it was made from. The
@@ -31,18 +31,18 @@ repo="$(cd "$here/../.." && pwd -P)"
 
 folder="${1:-$repo/dist/safari}"
 output="${2:-$repo/dist/safari-xcode}"
-app_name="${KEMLOCK_SAFARI_APP_NAME:-Klavidor}"
-bundle_id="${KEMLOCK_SAFARI_BUNDLE_ID:-com.kemlock.browser}"
-team="${KEMLOCK_SAFARI_TEAM:-}"
-build="${KEMLOCK_SAFARI_BUILD:-1}"
-macos="${KEMLOCK_SAFARI_MACOS:-14.0}"
-ios="${KEMLOCK_SAFARI_IOS:-17.0}"
-platforms="${KEMLOCK_SAFARI_PLATFORMS:-all}"
-icon="${KEMLOCK_SAFARI_ICON:-$repo/icons/kemlock-128.png}"
+app_name="${KLAVIDOR_SAFARI_APP_NAME:-Klavidor}"
+bundle_id="${KLAVIDOR_SAFARI_BUNDLE_ID:-com.kemlock.browser}"
+team="${KLAVIDOR_SAFARI_TEAM:-}"
+build="${KLAVIDOR_SAFARI_BUILD:-1}"
+macos="${KLAVIDOR_SAFARI_MACOS:-14.0}"
+ios="${KLAVIDOR_SAFARI_IOS:-17.0}"
+platforms="${KLAVIDOR_SAFARI_PLATFORMS:-all}"
+icon="${KLAVIDOR_SAFARI_ICON:-$repo/icons/klavidor-128.png}"
 # The tools, which a test replaces
-xcrun_cmd="${KEMLOCK_XCRUN:-xcrun}"
-sips_cmd="${KEMLOCK_SIPS:-sips}"
-xcodebuild_cmd="${KEMLOCK_XCODEBUILD:-xcodebuild}"
+xcrun_cmd="${KLAVIDOR_XCRUN:-xcrun}"
+sips_cmd="${KLAVIDOR_SIPS:-sips}"
+xcodebuild_cmd="${KLAVIDOR_XCODEBUILD:-xcodebuild}"
 
 fail() {
   echo "convert.sh: $*" >&2
@@ -54,15 +54,15 @@ case "$platforms" in
   all) platform_flags=() ;;
   macos) platform_flags=(--macos-only) ;;
   ios) platform_flags=(--ios-only) ;;
-  *) fail "KEMLOCK_SAFARI_PLATFORMS is all, macos or ios, not $platforms" ;;
+  *) fail "KLAVIDOR_SAFARI_PLATFORMS is all, macos or ios, not $platforms" ;;
 esac
 # [[ =~ ]] reads the whole value, where grep reads line by line and lets one with a newline through
 bundle_re='^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$'
 name_re='^[A-Za-z0-9][A-Za-z0-9 ._-]*$'
 [[ $bundle_id =~ $bundle_re ]] ||
-  fail "KEMLOCK_SAFARI_BUNDLE_ID is not a bundle identifier like com.example.app: $bundle_id"
+  fail "KLAVIDOR_SAFARI_BUNDLE_ID is not a bundle identifier like com.example.app: $bundle_id"
 [[ $app_name =~ $name_re ]] ||
-  fail "KEMLOCK_SAFARI_APP_NAME has characters a project name should not: $app_name"
+  fail "KLAVIDOR_SAFARI_APP_NAME has characters a project name should not: $app_name"
 
 # The output folder is deleted first, so it is resolved (links followed) and held against what must never go: the repository
 # and anything above it, the folder this runs from, the home folder, the extension's own folder and anything that holds it, and
@@ -85,7 +85,7 @@ inside "${HOME:-/nonexistent}" "$output" && unsafe="the home folder, or one abov
 [ "$output" != "$repo/dist" ] || unsafe="the repository's dist folder"
 if inside "$output" "$repo" && ! inside "$output" "$repo/dist"; then unsafe="a folder of the repository's own files"; fi
 [ -z "$unsafe" ] || fail "the output folder is deleted first, so it is not $unsafe: $output"
-if [ "$(uname -s)" != "Darwin" ] && [ -z "${KEMLOCK_XCRUN:-}" ]; then
+if [ "$(uname -s)" != "Darwin" ] && [ -z "${KLAVIDOR_XCRUN:-}" ]; then
   fail "this needs macOS with Xcode (xcrun safari-web-extension-converter)"
 fi
 
@@ -146,5 +146,5 @@ fi
 [ -n "$scheme" ] || scheme="the app's scheme (xcodebuild -list -project <the .xcodeproj> shows them)"
 
 echo
-echo "The project is in $output. Open it in Xcode, set the signing team of both targets (or give KEMLOCK_SAFARI_TEAM),"
+echo "The project is in $output. Open it in Xcode, set the signing team of both targets (or give KLAVIDOR_SAFARI_TEAM),"
 echo "and build \"$scheme\". Safari then lists Klavidor under Settings > Extensions."

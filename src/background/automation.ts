@@ -5,14 +5,14 @@
 // (before `core.settings()` can be read). Default is `true` (agent-safe).
 //
 // Once automation is detected anywhere in this browser session (worker, extension page, or content
-// script), `kemlock_automated_detected = true` is persisted stickily in `chrome.storage.session` so
+// script), `klavidor_automated_detected = true` is persisted stickily in `chrome.storage.session` so
 // MV3 worker restarts or subframes sending `automated: undefined` cannot clear detection.
 import type { Settings } from '../shared/api'
 import { detect } from '../shared/capabilities'
 import { ensureOffscreenDocument } from './clipboard'
 
 export const automationPrefsKey = 'kemlock_automation_prefs'
-export const automatedSessionKey = 'kemlock_automated_detected'
+export const automatedSessionKey = 'klavidor_automated_detected'
 
 /**
  * Probes `navigator.webdriver` via the MV3 offscreen document (which has a real DOM `Window`).

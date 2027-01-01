@@ -1,9 +1,9 @@
 // The newest keys of an account are kept with the vault's sealed values, per account.
 import 'dart:typed_data';
 
-import 'package:kemlock_core/features/sync/kemlock/km_host.dart' show KmFlushedValues;
-import 'package:kemlock_core/features/sync/kemlock/km_marks.dart';
-import 'package:kemlock_extension_core/src/key_marks.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_host.dart' show KmFlushedValues;
+import 'package:klavidor_core/features/sync/klavidor/km_marks.dart';
+import 'package:klavidor_extension_core/src/key_marks.dart';
 import 'package:test/test.dart';
 
 class _Values implements KmFlushedValues {

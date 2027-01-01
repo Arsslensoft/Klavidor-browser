@@ -2,7 +2,7 @@
 // and Delete. The link is rebuilt by the core from the Send's sealed key and goes to the clipboard in the background: this page never
 // holds it.
 import { useEffect, useState } from 'preact/hooks'
-import { KemlockIcon } from '../shared/brand/brand'
+import { KlavidorIcon } from '../shared/brand/brand'
 import {
   Button,
   Confirm,
@@ -284,7 +284,7 @@ export function SendPage(props: { id: string; vault: Vault; onBack: () => void }
     <div class="screen">
       <header class="bar login-bar">
         <IconButton icon="back" label={t('popup_back')} onClick={props.onBack} />
-        <KemlockIcon size={24} class="mark" />
+        <KlavidorIcon size={24} class="mark" />
         <Tile name={name} size={32} />
         <h1 class="login-title">{name}</h1>
         {send.readable && (

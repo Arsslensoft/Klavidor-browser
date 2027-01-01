@@ -1,5 +1,5 @@
 // Which core the background runs on: the Dart core compiled to WebAssembly (./wasm), or, in a build
-// made with `KEMLOCK_FAKE_CORE=1` (the `__FAKE_CORE__` define), the fake in memory.
+// made with `KLAVIDOR_FAKE_CORE=1` (the `__FAKE_CORE__` define), the fake in memory.
 // Both imports are static: a service worker may not `import()`.
 import type { CoreApi } from '../../shared/api'
 import { browserHooks } from '../browser-hooks'

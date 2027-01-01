@@ -12,7 +12,7 @@ import {
   seedFile,
   withLogins,
 } from './dav'
-import { expect, ORBIT, PASSWORD, test } from './kemlock'
+import { expect, ORBIT, PASSWORD, test } from './klavidor'
 import { makeSyncFile, openSyncFile, totpNear } from './otp'
 import {
   allowAccess,
@@ -30,11 +30,11 @@ const HARBOR_LINK =
 
 test.describe('sync with a WebDAV folder', () => {
   test("setup joins the phone's folder and the codes appear in the popup", async ({
-    kemlock,
+    klavidor,
     site,
   }) => {
     seedFile(site.dav, personal.text)
-    const setup = await kemlock.setup()
+    const setup = await klavidor.setup()
     await setBrowserPassword(setup, PASSWORD)
 
     // "After the browser's password, setup asks where the phone syncs"
@@ -58,10 +58,12 @@ test.describe('sync with a WebDAV folder', () => {
       timeout: 60_000,
     })
 
-    await expect.poll(async () => (await kemlock.call('codes')).length, { timeout: 60_000 }).toBe(3)
-    expect((await kemlock.call('popup')).state.sync).toMatchObject({ place: 'webdav' })
+    await expect
+      .poll(async () => (await klavidor.call('codes')).length, { timeout: 60_000 })
+      .toBe(3)
+    expect((await klavidor.call('popup')).state.sync).toMatchObject({ place: 'webdav' })
 
-    const popup = await kemlock.popup()
+    const popup = await klavidor.popup()
     await openSection(popup, 'MFA codes')
     await expect(popup.getByText('GitHub').first()).toBeVisible()
     await expect(popup.getByText('Société Générale ✓').first()).toBeVisible()
@@ -79,28 +81,28 @@ test.describe('sync with a WebDAV folder', () => {
     expect(totpNear('JBSWY3DPEHPK3PXP')).toContain(github)
   })
 
-  test('a wrong passphrase stores nothing', async ({ kemlock, site }) => {
+  test('a wrong passphrase stores nothing', async ({ klavidor, site }) => {
     seedFile(site.dav, personal.text)
-    await kemlock.createVault()
-    let step = await kemlock.call('signInWebdav', { folder: FOLDER, ...DAV_LOGIN })
+    await klavidor.createVault()
+    let step = await klavidor.call('signInWebdav', { folder: FOLDER, ...DAV_LOGIN })
     expect(step.step).toBe('passphrase')
-    step = await kemlock.call('answerStep', {
+    step = await klavidor.call('answerStep', {
       answer: { step: 'passphrase', passphrase: 'not the passphrase' },
     })
     expect(step).toMatchObject({ step: 'error', problem: 'key' })
-    expect(await kemlock.call('syncStatus')).toBeNull()
-    expect(await kemlock.call('codes')).toEqual([])
+    expect(await klavidor.call('syncStatus')).toBeNull()
+    expect(await klavidor.call('codes')).toEqual([])
     // Nothing was written to the folder either
     expect(site.dav.writes()).toEqual([])
   })
 
   test('a wrong WebDAV password is refused by the server and says so', async ({
-    kemlock,
+    klavidor,
     site,
   }) => {
     seedFile(site.dav, personal.text)
-    await kemlock.createVault()
-    const step = await kemlock.call('signInWebdav', {
+    await klavidor.createVault()
+    const step = await klavidor.call('signInWebdav', {
       folder: FOLDER,
       username: 'sam',
       password: 'wrong',
@@ -108,25 +110,25 @@ test.describe('sync with a WebDAV folder', () => {
     expect(step).toMatchObject({ step: 'error', problem: 'auth' })
   })
 
-  test('only https folders are accepted', async ({ kemlock }) => {
-    await kemlock.createVault()
-    const step = await kemlock.call('signInWebdav', {
+  test('only https folders are accepted', async ({ klavidor }) => {
+    await klavidor.createVault()
+    const step = await klavidor.call('signInWebdav', {
       folder: `http://${new URL(FOLDER).host}/kemlock/`,
       ...DAV_LOGIN,
     })
     expect(step).toMatchObject({ step: 'error', problem: 'insecure' })
   })
 
-  test('a change in the browser reaches the file, logins included', async ({ kemlock, site }) => {
+  test('a change in the browser reaches the file, logins included', async ({ klavidor, site }) => {
     seedFile(site.dav, personal.text)
-    await kemlock.createVault()
-    expect(await joinFolder(kemlock, PASSPHRASE)).toBe('done')
-    expect(await kemlock.call('codes')).toHaveLength(3)
+    await klavidor.createVault()
+    expect(await joinFolder(klavidor, PASSPHRASE)).toBe('done')
+    expect(await klavidor.call('codes')).toHaveLength(3)
 
-    await kemlock.seedOrbit()
-    await kemlock.call('addCodeFromLink', { otpauth: HARBOR_LINK })
+    await klavidor.seedOrbit()
+    await klavidor.call('addCodeFromLink', { otpauth: HARBOR_LINK })
     const before = site.dav.etag(SYNC_PATH)
-    await kemlock.call('syncNow')
+    await klavidor.call('syncNow')
 
     // Written against the ETag it read: no write over a change it hadn't seen
     expect(site.dav.etag(SYNC_PATH)).not.toBe(before)
@@ -142,10 +144,10 @@ test.describe('sync with a WebDAV folder', () => {
     expect(doc.backupServices).toEqual(personal.decrypted.backupServices)
   })
 
-  test('a change on the phone reaches the browser', async ({ kemlock, site }) => {
+  test('a change on the phone reaches the browser', async ({ klavidor, site }) => {
     seedFile(site.dav, personal.text)
-    await kemlock.createVault()
-    await joinFolder(kemlock, PASSPHRASE)
+    await klavidor.createVault()
+    await joinFolder(klavidor, PASSPHRASE)
 
     const doc = readFolder(site.dav, PASSPHRASE)
     doc.accounts!.push({
@@ -159,21 +161,21 @@ test.describe('sync with a WebDAV folder', () => {
       addedAt: Date.now(),
     })
     phoneWrites(site.dav, doc, PASSPHRASE)
-    await kemlock.call('syncNow')
-    expect((await kemlock.call('codes')).map((c) => c.issuer)).toContain('Zephyr')
+    await klavidor.call('syncNow')
+    expect((await klavidor.call('codes')).map((c) => c.issuer)).toContain('Zephyr')
 
     // And on screen
-    const popup = await kemlock.popup()
+    const popup = await klavidor.popup()
     await openSection(popup, 'MFA codes')
     await expect(popup.getByText('Zephyr').first()).toBeVisible()
   })
 
-  test('two changes to one item: both end with the later one', async ({ kemlock, site }) => {
+  test('two changes to one item: both end with the later one', async ({ klavidor, site }) => {
     seedFile(site.dav, personal.text)
-    await kemlock.createVault()
-    await joinFolder(kemlock, PASSPHRASE)
+    await klavidor.createVault()
+    await joinFolder(klavidor, PASSPHRASE)
     // The browser has its own login; the phone then changes it later, with the old password kept
-    const login = await kemlock.call('saveLogin', {
+    const login = await klavidor.call('saveLogin', {
       id: null,
       input: {
         name: 'Orbit Cloud',
@@ -182,20 +184,20 @@ test.describe('sync with a WebDAV folder', () => {
         websites: ['orbit-cloud.com'],
       },
     })
-    await kemlock.call('syncNow')
+    await klavidor.call('syncNow')
     const doc = readFolder(site.dav, PASSPHRASE)
     const phone = doc.logins!.find((l) => l.id === login.id)!
     phone.password = 'two'
     phone.updatedAt = Date.now() + 60_000
     phoneWrites(site.dav, doc, PASSPHRASE)
-    await kemlock.call('syncNow')
-    expect(await kemlock.call('showPassword', { id: login.id })).toBe('two')
-    const after = (await kemlock.call('logins')).find((l) => l.id === login.id)!
+    await klavidor.call('syncNow')
+    expect(await klavidor.call('showPassword', { id: login.id })).toBe('two')
+    const after = (await klavidor.call('logins')).find((l) => l.id === login.id)!
     expect(after.previousPasswords).toBeGreaterThanOrEqual(1)
   })
 
   test('keys, notes, passkeys and unknown kinds come back unchanged, and attached files stay', async ({
-    kemlock,
+    klavidor,
     site,
   }) => {
     const passphrase = 'sync passphrase one'
@@ -211,10 +213,10 @@ test.describe('sync with a WebDAV folder', () => {
     const files = [...site.dav.files.keys()].filter((p) => p.includes('backmycodes-file-'))
     expect(files).toHaveLength(2)
 
-    await kemlock.createVault()
-    expect(await joinFolder(kemlock, passphrase)).toBe('done')
-    await kemlock.call('addCodeFromLink', { otpauth: HARBOR_LINK })
-    await kemlock.call('syncNow')
+    await klavidor.createVault()
+    expect(await joinFolder(klavidor, passphrase)).toBe('done')
+    await klavidor.call('addCodeFromLink', { otpauth: HARBOR_LINK })
+    await klavidor.call('syncNow')
 
     const doc = readFolder(site.dav, passphrase)
     expect(doc.keys).toEqual(original.keys)
@@ -234,7 +236,7 @@ test.describe('sync with a WebDAV folder', () => {
   })
 
   test("a login of the app's own file arrives with its previous passwords", async ({
-    kemlock,
+    klavidor,
     site,
   }) => {
     const passphrase = 'sync passphrase two'
@@ -242,15 +244,15 @@ test.describe('sync with a WebDAV folder', () => {
       site.dav,
       makeSyncFile(openSyncFile(withLogins.file, { key: withLogins.key }), passphrase),
     )
-    await kemlock.createVault()
-    await joinFolder(kemlock, passphrase)
-    const logins = await kemlock.call('logins')
+    await klavidor.createVault()
+    await joinFolder(klavidor, passphrase)
+    const logins = await klavidor.call('logins')
     expect(logins.map((l) => l.name).sort()).toEqual(['Banking app', 'Larkspur Mail'])
     expect(logins.find((l) => l.name === 'Larkspur Mail')).toMatchObject({ previousPasswords: 2 })
   })
 
   test('a sync that would remove 6 of 22 items stops, and Keep and Remove answer it', async ({
-    kemlock,
+    klavidor,
     site,
   }) => {
     const passphrase = 'sync passphrase three'
@@ -265,9 +267,9 @@ test.describe('sync with a WebDAV folder', () => {
       addedAt: 1_700_000_000_000 + i,
     }))
     seedFile(site.dav, makeSyncFile({ accounts, backupServices: [], deleted: [] }, passphrase))
-    await kemlock.createVault()
-    await joinFolder(kemlock, passphrase)
-    expect(await kemlock.call('codes')).toHaveLength(22)
+    await klavidor.createVault()
+    await joinFolder(klavidor, passphrase)
+    expect(await klavidor.call('codes')).toHaveLength(22)
 
     // Another device deletes six of them
     const gone = accounts.slice(0, 6)
@@ -283,15 +285,15 @@ test.describe('sync with a WebDAV folder', () => {
       )
     otherDeletes()
     const writes = site.dav.writes().length
-    const status = await kemlock.call('syncNow')
+    const status = await klavidor.call('syncNow')
     expect(status).toMatchObject({ problem: 'removals', pendingRemovals: 6, scopeSize: 22 })
     expect(status.pendingRemovalItems).toEqual(gone.map((a) => ({ name: a.issuer, kind: 'code' })))
     // Nothing was written, and nothing was removed
     expect(site.dav.writes()).toHaveLength(writes)
-    expect(await kemlock.call('codes')).toHaveLength(22)
+    expect(await klavidor.call('codes')).toHaveLength(22)
 
     // The sync card of the popup's settings says how many, lists them on Review, and offers Keep and Remove
-    const popup = await kemlock.popup()
+    const popup = await klavidor.popup()
     await openSection(popup, 'Settings')
     await expect(popup.getByText(/would remove 6 of 22 items/i)).toBeVisible()
     await control(popup, /^review$/i).click()
@@ -301,23 +303,26 @@ test.describe('sync with a WebDAV folder', () => {
     // Keep: one run with no deletion either way. The file holds all 22 and none of the deletions
     await control(popup, /^keep$/i).click()
     await expect(popup.getByText(/would remove/i)).toHaveCount(0)
-    expect(await kemlock.call('codes')).toHaveLength(22)
+    expect(await klavidor.call('codes')).toHaveLength(22)
     const kept = readFolder(site.dav, passphrase)
     expect((kept.accounts ?? []).map((a) => a.id).sort()).toEqual(accounts.map((a) => a.id))
     expect(kept.deleted ?? []).toEqual([])
 
     // The other device deletes them again: this time, Remove (asked first) takes them off here and in the file
     otherDeletes()
-    expect(await kemlock.call('syncNow')).toMatchObject({ problem: 'removals', pendingRemovals: 6 })
-    const again = await kemlock.popup()
+    expect(await klavidor.call('syncNow')).toMatchObject({
+      problem: 'removals',
+      pendingRemovals: 6,
+    })
+    const again = await klavidor.popup()
     await openSection(again, 'Settings')
     await expect(again.getByText(/would remove 6 of 22 items/i)).toBeVisible()
     await control(again, /^remove$/i).click()
     await expect(again.getByText(/remove them?/i)).toBeVisible()
-    expect(await kemlock.call('codes')).toHaveLength(22)
+    expect(await klavidor.call('codes')).toHaveLength(22)
     await control(again, /^remove$/i).click()
     await expect(again.getByText(/would remove/i)).toHaveCount(0)
-    expect(await kemlock.call('codes')).toHaveLength(16)
+    expect(await klavidor.call('codes')).toHaveLength(16)
     const removed = readFolder(site.dav, passphrase)
     expect((removed.accounts ?? []).map((a) => a.id).sort()).toEqual(
       accounts.slice(6).map((a) => a.id),
@@ -326,20 +331,20 @@ test.describe('sync with a WebDAV folder', () => {
   })
 
   test('the settings show the folder, and signing out keeps the items and deletes nothing', async ({
-    kemlock,
+    klavidor,
     site,
   }) => {
     seedFile(site.dav, personal.text)
-    await kemlock.createVault()
-    await joinFolder(kemlock, PASSPHRASE)
-    const popup = await kemlock.popup()
+    await klavidor.createVault()
+    await joinFolder(klavidor, PASSPHRASE)
+    const popup = await klavidor.popup()
     await openSection(popup, 'Settings')
     await expect(popup.getByText(new RegExp(new URL(FOLDER).host, 'i')).first()).toBeVisible()
 
     const before = site.dav.text(SYNC_PATH)
-    await kemlock.call('signOut', {})
-    expect(await kemlock.call('syncStatus')).toBeNull()
-    expect(await kemlock.call('codes')).toHaveLength(3)
+    await klavidor.call('signOut', {})
+    expect(await klavidor.call('syncStatus')).toBeNull()
+    expect(await klavidor.call('codes')).toHaveLength(3)
     expect(site.dav.text(SYNC_PATH)).toBe(before)
     expect(site.dav.log.filter((r) => r.method === 'DELETE')).toEqual([])
   })

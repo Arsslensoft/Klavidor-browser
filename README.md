@@ -60,8 +60,8 @@ websites. It syncs with your own Klavidor Server or WebDAV folder, as the
 
 ## Using the extension
 
-**Install.** Take `kemlock-<version>-chrome.zip` (Chrome, Edge and Opera), `kemlock-<version>-firefox.zip` or
-`kemlock-<version>-safari.zip` (Safari: see below) from the [latest release](https://github.com/Arsslensoft/Klavidor-browser/releases/latest), or build
+**Install.** Take `klavidor-<version>-chrome.zip` (Chrome, Edge and Opera), `klavidor-<version>-firefox.zip` or
+`klavidor-<version>-safari.zip` (Safari: see below) from the [latest release](https://github.com/Arsslensoft/Klavidor-browser/releases/latest), or build
 one (below). To load a build unzipped:
 
 - Chrome: `chrome://extensions`, turn on Developer mode, Load unpacked, pick `dist/chrome`.
@@ -74,7 +74,7 @@ one (below). To load a build unzipped:
   `dist/firefox/manifest.json`. Firefox keeps a temporary add-on until it restarts.
 - Safari: it runs an extension only from a Mac app. On a Mac with Xcode, `npm run build:safari`, then
   `npm run safari:project` makes the Xcode project (`dist/safari-xcode`, or the release's
-  `kemlock-<version>-safari-xcode.zip`); run it from Xcode and turn Klavidor on in Safari › Settings ›
+  `klavidor-<version>-safari-xcode.zip`); run it from Xcode and turn Klavidor on in Safari › Settings ›
   Extensions. Signing for the App Store is the owner's: [docs/store/safari.md](docs/store/safari.md).
 
 **First run.** Click the toolbar icon: the setup tab opens.
@@ -302,9 +302,9 @@ you point them at one:
 
 ```bash
 # Klavidor Server (https; an account with no other trusted device)
-KEMLOCK_SERVER_URL=https://kemlock.example KEMLOCK_SERVER_EMAIL=me@example.com \
-KEMLOCK_SERVER_PASSWORD='master password' npm run test:e2e -- kemlock-server
-# add KEMLOCK_SERVER_TOTP_SECRET=... for an account with an authenticator, and KEMLOCK_SERVER_SSO=1
+KLAVIDOR_SERVER_URL=https://kemlock.example KLAVIDOR_SERVER_EMAIL=me@example.com \
+KLAVIDOR_SERVER_PASSWORD='master password' npm run test:e2e -- kemlock-server
+# add KLAVIDOR_SERVER_TOTP_SECRET=... for an account with an authenticator, and KLAVIDOR_SERVER_SSO=1
 # for the SSO test, which needs the server to list the extension id (see above)
 ```
 
@@ -350,15 +350,15 @@ commits only the subject is read: their body holds other projects' release notes
 
 The commit is built twice, on two runners, with `tool/build.sh --version`, and it is tagged and
 released only if the two builds are the same bytes. Each
-[release](https://github.com/Arsslensoft/Klavidor-browser/releases) holds `kemlock-<version>-chrome.zip`
-(for Chrome, Edge and Opera), `kemlock-<version>-firefox.zip`, `kemlock-<version>-safari.zip`,
-`kemlock-<version>-safari-xcode.zip` (the Safari zip in an unsigned Xcode project, made on a Mac runner by
+[release](https://github.com/Arsslensoft/Klavidor-browser/releases) holds `klavidor-<version>-chrome.zip`
+(for Chrome, Edge and Opera), `klavidor-<version>-firefox.zip`, `klavidor-<version>-safari.zip`,
+`klavidor-<version>-safari-xcode.zip` (the Safari zip in an unsigned Xcode project, made on a Mac runner by
 [`safari-project.yml`](.github/workflows/safari-project.yml) after the release, with its sum in
 `SHA256SUMS-safari-xcode`) and `SHA256SUMS`, with the changes since the last release in its notes. To check one, run `tool/build.sh v<version>` and compare the sums
 ([docs/reproducible-builds.md](docs/reproducible-builds.md)).
 
 The zips also carry a GitHub build attestation, checked with
-`gh attestation verify kemlock-<version>-chrome.zip --repo Arsslensoft/Klavidor-browser`. For the
+`gh attestation verify klavidor-<version>-chrome.zip --repo Arsslensoft/Klavidor-browser`. For the
 Chrome, Firefox and Safari zips it says which run of `release.yml` made the file, from the release's
 commit. The Safari Xcode project's zip is attested by `safari-project.yml`, which runs on the newest
 commit of `main`, so its attestation can name a later commit than the release's.
@@ -371,11 +371,11 @@ repository variable `PUBLISH_STORES` is `true` and the secrets of its `stores` e
 
 The extension looks like the app and speaks its words, so some of its files are made from
 the app's. A checkout of the app next to this one (`../kemlock`, or the path in
-`KEMLOCK_APP`) is needed to make them again, never to build:
+`KLAVIDOR_APP`) is needed to make them again, never to build:
 
 - `src/shared/tokens.css`, from `mobile/lib/ui/theme/tokens.dart`: `npm run tokens`.
 - `locales/app/`, from `mobile/assets/i18n`: `npm run locales`.
-- `icons/kemlock-*.png`, from `mobile/assets/brand`: `tool/icons/render.sh`.
+- `icons/klavidor-*.png`, from `mobile/assets/brand`: `tool/icons/render.sh`.
 - `fonts/`, a copy of `mobile/assets/fonts` (Geist, under the SIL Open Font License).
 - `test/fixtures/autofill/fields.json`, a copy of the app's field cases, which the
   extension's field finder and the Android app's are both held to.
@@ -397,7 +397,7 @@ SIL Open Font License ([fonts/OFL.txt](fonts/OFL.txt)).
 
 The zips carry the licences of what is compiled or copied into them, in `licenses/`: Geist's
 (`Geist-OFL.txt`); Lucide's, whose icon shapes the pages draw (ISC, with the Feather parts under the MIT licence,
-`lucide.txt`, copied from `src/shared/ui/LUCIDE-LICENSE.txt`); the Dart SDK's (`dart-sdk.txt`, its runtime is in the compiled core); the licence files of every Dart package the core is compiled from, kemlock_core,
+`lucide.txt`, copied from `src/shared/ui/LUCIDE-LICENSE.txt`); the Dart SDK's (`dart-sdk.txt`, its runtime is in the compiled core); the licence files of every Dart package the core is compiled from, klavidor_core,
 cryptography, zxing2, http, web and what they need (`licenses/dart/<package>/`, copied from the
 packages by `tool/build.mjs`, which fails when one has none); and the notices of the data the core
 reads: the Public Suffix List (MPL-2.0, `public-suffix-list.txt`), the EFF's large word list

@@ -33,7 +33,7 @@ interface Internals {
   extras: FakeExtras
 }
 
-const failure = (word: string): Error => Object.assign(new Error(word), { name: 'KemlockError' })
+const failure = (word: string): Error => Object.assign(new Error(word), { name: 'KlavidorError' })
 
 const maxTagLength = 24
 const fold = (text: string): string =>

@@ -6,30 +6,30 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kemlock_core/crypto/attachment_core.dart' show kma1Length;
-import 'package:kemlock_core/features/sync/kemlock/km_api.dart' show KmError, KmProblem;
-import 'package:kemlock_core/features/sync/kemlock/km_cache.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_files.dart' show kmServerFileId;
-import 'package:kemlock_core/features/sync/kemlock/km_host.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_kinds.dart' show KmEntry;
-import 'package:kemlock_core/features/sync/kemlock/km_models.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_push.dart' show KmPushResult;
-import 'package:kemlock_core/features/sync/kemlock/km_session.dart' show keyKemlockCache;
-import 'package:kemlock_core/features/sync/sync.dart' show ScopeState, SyncTarget, kemlockScope;
-import 'package:kemlock_core/features/sync/sync_merge.dart' show Lists;
-import 'package:kemlock_core/features/sync/webdav.dart' show DavAccount;
-import 'package:kemlock_core/models/secure_note.dart';
-import 'package:kemlock_core/models/vault_file.dart';
-import 'package:kemlock_core/vault/attachment_seal.dart';
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/failure.dart';
-import 'package:kemlock_extension_core/src/item_extras.dart' show listsWithEntry;
-import 'package:kemlock_extension_core/src/item_files.dart';
-import 'package:kemlock_extension_core/src/platform.dart' show CoreData;
-import 'package:kemlock_extension_core/src/spaces_service.dart' show spaceCacheKey;
-import 'package:kemlock_extension_core/src/storage_area.dart';
-import 'package:kemlock_extension_core/src/sync_service.dart';
-import 'package:kemlock_extension_core/src/vault_service.dart' show keyExtensionPendingFiles;
+import 'package:klavidor_core/crypto/attachment_core.dart' show kma1Length;
+import 'package:klavidor_core/features/sync/klavidor/km_api.dart' show KmError, KmProblem;
+import 'package:klavidor_core/features/sync/klavidor/km_cache.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_files.dart' show kmServerFileId;
+import 'package:klavidor_core/features/sync/klavidor/km_host.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_kinds.dart' show KmEntry;
+import 'package:klavidor_core/features/sync/klavidor/km_models.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_push.dart' show KmPushResult;
+import 'package:klavidor_core/features/sync/klavidor/km_session.dart' show keyKlavidorCache;
+import 'package:klavidor_core/features/sync/sync.dart' show ScopeState, SyncTarget, klavidorScope;
+import 'package:klavidor_core/features/sync/sync_merge.dart' show Lists;
+import 'package:klavidor_core/features/sync/webdav.dart' show DavAccount;
+import 'package:klavidor_core/models/secure_note.dart';
+import 'package:klavidor_core/models/vault_file.dart';
+import 'package:klavidor_core/vault/attachment_seal.dart';
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/failure.dart';
+import 'package:klavidor_extension_core/src/item_extras.dart' show listsWithEntry;
+import 'package:klavidor_extension_core/src/item_files.dart';
+import 'package:klavidor_extension_core/src/platform.dart' show CoreData;
+import 'package:klavidor_extension_core/src/spaces_service.dart' show spaceCacheKey;
+import 'package:klavidor_extension_core/src/storage_area.dart';
+import 'package:klavidor_extension_core/src/sync_service.dart';
+import 'package:klavidor_extension_core/src/vault_service.dart' show keyExtensionPendingFiles;
 import 'package:test/test.dart';
 
 import 'support.dart';
@@ -51,12 +51,12 @@ Future<List<Map<String, Object?>>> list(CoreService core, String method, [List<O
 Matcher failure(String code) => throwsA(isA<CoreFailure>().having((e) => e.code, 'code', code));
 
 /// Makes the vault one that syncs with a Klavidor Server account (nobody is signed in: a call to the server fails).
-Future<void> useKemlock(CoreService core) => core.sync.saveSyncSettings(
+Future<void> useKlavidor(CoreService core) => core.sync.saveSyncSettings(
   core.sync.syncSettings.copyWith(
-    kemlock: const KemlockTarget(
+    klavidor: const KlavidorTarget(
       accountId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
       email: 'sam@example.co',
-      servers: [KemlockServer(url: 'https://kem.example.co', role: KemlockServer.home)],
+      servers: [KlavidorServer(url: 'https://kem.example.co', role: KlavidorServer.home)],
       deviceId: 'device',
     ),
   ),
@@ -94,7 +94,7 @@ class _Host extends KmHost {
   Object? refusal;
 
   @override
-  Future<KmPushResult> pushEntry(KemlockTarget target, KmEntry entry, {int? now, int? lastSyncAt}) async {
+  Future<KmPushResult> pushEntry(KlavidorTarget target, KmEntry entry, {int? now, int? lastSyncAt}) async {
     asked.add(lastSyncAt);
     throw refusal ?? StateError('nothing goes up');
   }
@@ -115,12 +115,12 @@ class _Sync extends SyncService {
   }
 
   @override
-  ({KmHost host, KemlockTarget target})? get kemlockPlace => (
+  ({KmHost host, KlavidorTarget target})? get klavidorPlace => (
     host: host,
-    target: const KemlockTarget(
+    target: const KlavidorTarget(
       accountId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
       email: 'sam@example.co',
-      servers: [KemlockServer(url: 'https://kem.example.co', role: KemlockServer.home)],
+      servers: [KlavidorServer(url: 'https://kem.example.co', role: KlavidorServer.home)],
       deviceId: 'device',
     ),
   );
@@ -132,7 +132,7 @@ void main() {
 
   /// The cache of a run that wrote the item [id]: what says the server holds it.
   Future<void> serverHolds(String id, String kind, Map<String, Object?> entry) => core.vault.vault.saveEncryptedValue(
-    keyKemlockCache,
+    keyKlavidorCache,
     KmCache(
       items: {id: KmCachedItem(revision: 1, kind: kind, keyVersion: 1, hash: 'hash', entry: entry, entryId: id)},
     ).toJson(),
@@ -149,24 +149,24 @@ void main() {
 
   group('a restored server', () {
     test('taking its copy keeps what this browser knew it to hold, so a deletion not sent yet is not undone', () async {
-      await useKemlock(core);
-      core.sync.scopeStates[kemlockScope] = const ScopeState(known: ['deleted-here'], lastSyncAt: 4);
+      await useKlavidor(core);
+      core.sync.scopeStates[klavidorScope] = const ScopeState(known: ['deleted-here'], lastSyncAt: 4);
       await core.sync.acceptRestored();
-      expect(core.sync.scopeStates[kemlockScope]!.known, ['deleted-here']);
+      expect(core.sync.scopeStates[klavidorScope]!.known, ['deleted-here']);
     });
   });
 
   test('the server’s client stores a renewed session before it uses it', () async {
-    await useKemlock(core);
+    await useKlavidor(core);
     // The store's own, so a renewal waits for the write
-    expect(core.sync.kemlockPlace!.host.flush, equals(core.vault.store.flush));
+    expect(core.sync.klavidorPlace!.host.flush, equals(core.vault.store.flush));
   });
 
   group('held items of the own vault', () {
     test('are listed with what may be done with them', () async {
-      await useKemlock(core);
+      await useKlavidor(core);
       await core.vault.vault.saveEncryptedValue(
-        keyKemlockCache,
+        keyKlavidorCache,
         KmCache(
           items: {
             f1: KmCachedItem(
@@ -213,7 +213,7 @@ void main() {
         ),
       );
       final sync = _Sync(core.vault);
-      sync.scopeStates[kemlockScope] = const ScopeState(known: [], lastSyncAt: 1234);
+      sync.scopeStates[klavidorScope] = const ScopeState(known: [], lastSyncAt: 1234);
       final files = ItemFiles(core.vault, sync);
       final staged = (await files.call('stageItemFile', [piece(10), null]))! as Map<String, Object?>;
       await expectLater(
@@ -827,7 +827,7 @@ void main() {
     });
 
     test('keep the item and its server file as they were when a new file does not go up', () async {
-      await useKemlock(core);
+      await useKlavidor(core);
       await serverHolds(f1, 'file', core.vault.lists.files.first.toJson());
       final staged = await object(core, 'stageItemFile', [piece(10), null]);
       await expectLater(
@@ -848,7 +848,7 @@ void main() {
     });
 
     test('are not kept when their new file does not go up, and a replaced file of an item no run wrote comes back', () async {
-      await useKemlock(core);
+      await useKlavidor(core);
       final staged = await object(core, 'stageItemFile', [piece(10), null]);
       await expectLater(
         core.call('saveFile', [
@@ -876,7 +876,7 @@ void main() {
     });
 
     test('stay, with their file kept here, when the item may be on the server and the file did not go up', () async {
-      await useKemlock(core);
+      await useKlavidor(core);
       // A write of the item was sent, and the run ended there: it is noted beside the cache before sending
       await kmCacheStore(SealedValues(core.vault.vault, core.vault.session!)).writeSent({
         f2: [(revision: 1, hash: 'hash')],
@@ -896,7 +896,7 @@ void main() {
     });
 
     test('of a space stay too, when the space’s item may be on the server', () async {
-      await useKemlock(core);
+      await useKlavidor(core);
       const space = '33333333-3333-4333-8333-333333333333';
       core.vault.editGuard = null;
       core.vault.spaceNote = null;
@@ -970,7 +970,7 @@ void main() {
     });
 
     test('one is removed, and the others stay as they were', () async {
-      await useKemlock(core);
+      await useKlavidor(core);
       final before = core.vault.lists.notes.single.files.first.toJson();
       final full = await object(core, 'removeAttachment', ['n1', 'a2']);
       expect((full['attachments']! as List<Object?>), hasLength(1));
@@ -982,7 +982,7 @@ void main() {
     });
 
     test('keep their files as they were when new ones do not go up, whether the server holds the note or not', () async {
-      await useKemlock(core);
+      await useKlavidor(core);
       final staged = await object(core, 'stageItemFile', [piece(10), null]);
       final args = [
         'n1',

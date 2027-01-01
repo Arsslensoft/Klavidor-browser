@@ -280,14 +280,14 @@ describe('parsePageMessage', () => {
   it('reads the sign-ins', () => {
     expect(
       parsePageMessage({
-        kind: 'signInKemlock',
+        kind: 'signInKlavidor',
         server: 'https://kemlock.example',
         email: 'sam@example.com',
         password: 'pw',
         token: 'x',
       }),
     ).toEqual({
-      kind: 'signInKemlock',
+      kind: 'signInKlavidor',
       server: 'https://kemlock.example',
       email: 'sam@example.com',
       password: 'pw',
@@ -305,7 +305,7 @@ describe('parsePageMessage', () => {
   it('takes http(s) addresses only, leaving http for the core to refuse, and no marking of a login as autofilled', () => {
     expect(
       parsePageMessage({
-        kind: 'signInKemlock',
+        kind: 'signInKlavidor',
         server: 'http://k.example',
         email: 'a@b.c',
         password: 'p',
@@ -314,7 +314,7 @@ describe('parsePageMessage', () => {
     for (const server of ['ftp://k.example', 'k.example', 'javascript:1']) {
       expect(parsePageMessage({ kind: 'checkServer', server })).toBeNull()
       expect(
-        parsePageMessage({ kind: 'signInKemlock', server, email: 'a@b.c', password: 'p' }),
+        parsePageMessage({ kind: 'signInKlavidor', server, email: 'a@b.c', password: 'p' }),
       ).toBeNull()
       expect(
         parsePageMessage({ kind: 'signInWebdav', folder: server, username: 'u', password: 'p' }),

@@ -1,6 +1,6 @@
 # Opera checklist
 
-Opera runs the Chrome build (`dist/chrome`, or the release's `kemlock-<version>-chrome.zip`), and the
+Opera runs the Chrome build (`dist/chrome`, or the release's `klavidor-<version>-chrome.zip`), and the
 end-to-end tests (`npm run test:e2e`) run it in Chromium, not in Opera.
 
 **Checked on 2026-12-08: the APIs.** Opera 142.0.6098.9 (Chromium 159, Linux), the unpacked `dist/chrome`,
@@ -24,7 +24,7 @@ Run it on a current Opera, in a new profile, and record the run at the end.
 ## What you need
 
 - A build (`npm ci`, `cd core && dart pub get --enforce-lockfile`, `npm run build`, then `dist/chrome`), or
-  the release's `kemlock-<version>-chrome.zip` unzipped.
+  the release's `klavidor-<version>-chrome.zip` unzipped.
 - A Klavidor Server account, its master password, and a site with a sign-in form and one that asks for
   a one-time code. A second tab to paste into. A passkey site (webauthn.io) and, for step 7, a device
   with a platform authenticator.

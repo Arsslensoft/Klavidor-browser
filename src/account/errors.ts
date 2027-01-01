@@ -6,7 +6,7 @@ import { codeOf } from './send'
 export const gateCodes: ReadonlySet<string> = new Set([
   'locked',
   'noVault',
-  'notKemlock',
+  'notKlavidor',
   'sessionEnded',
   'automatedBrowser',
 ])

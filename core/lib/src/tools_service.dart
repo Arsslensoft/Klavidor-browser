@@ -1,19 +1,19 @@
 // The vault's tools in the browser (docs/plans/add-vault-tools.md): tags, pins and the order of codes and logins here; the backup codes
 // (backup_tools.dart), the duplicate cleaner (duplicate_tools.dart) and the breach checks (breach_tools.dart) beside it. Every change
 // goes through `VaultService.saveChanged`, which stamps what changed so sync carries it, in the app's own storage format.
-import 'package:kemlock_core/features/accounts/service_names.dart' show fold;
-import 'package:kemlock_core/features/sync/sync_merge.dart' show Lists;
-import 'package:kemlock_core/models/backup_service.dart';
-import 'package:kemlock_core/models/identity.dart';
-import 'package:kemlock_core/models/json.dart';
-import 'package:kemlock_core/models/key_account.dart';
-import 'package:kemlock_core/models/login.dart';
-import 'package:kemlock_core/models/otp_account.dart';
-import 'package:kemlock_core/models/passkey.dart';
-import 'package:kemlock_core/models/payment_card.dart';
-import 'package:kemlock_core/models/safe_code.dart';
-import 'package:kemlock_core/models/secure_note.dart';
-import 'package:kemlock_core/models/vault_key.dart';
+import 'package:klavidor_core/features/accounts/service_names.dart' show fold;
+import 'package:klavidor_core/features/sync/sync_merge.dart' show Lists;
+import 'package:klavidor_core/models/backup_service.dart';
+import 'package:klavidor_core/models/identity.dart';
+import 'package:klavidor_core/models/json.dart';
+import 'package:klavidor_core/models/key_account.dart';
+import 'package:klavidor_core/models/login.dart';
+import 'package:klavidor_core/models/otp_account.dart';
+import 'package:klavidor_core/models/passkey.dart';
+import 'package:klavidor_core/models/payment_card.dart';
+import 'package:klavidor_core/models/safe_code.dart';
+import 'package:klavidor_core/models/secure_note.dart';
+import 'package:klavidor_core/models/vault_key.dart';
 
 import 'backup_tools.dart';
 import 'breach_tools.dart';

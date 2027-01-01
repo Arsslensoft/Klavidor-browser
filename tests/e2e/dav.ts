@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { Kemlock } from './kemlock'
+import type { Klavidor } from './klavidor'
 import { hosts } from './hosts'
 import { makeSyncFile, openSyncFile, saltOf, type SyncDoc } from './otp'
 import type { WebDavServer } from './webdav-server'
@@ -46,13 +46,13 @@ export function phoneWrites(dav: WebDavServer, doc: SyncDoc, passphrase: string)
  * Joins the folder as the setup tab's steps do, through the background: the folder and its login,
  * the sync passphrase, and the first sync's summary. Returns the step it ended on.
  */
-export async function joinFolder(kemlock: Kemlock, passphrase: string): Promise<string> {
-  let step = await kemlock.call('signInWebdav', { folder: FOLDER, ...DAV_LOGIN })
+export async function joinFolder(klavidor: Klavidor, passphrase: string): Promise<string> {
+  let step = await klavidor.call('signInWebdav', { folder: FOLDER, ...DAV_LOGIN })
   for (let i = 0; i < 5 && step.step !== 'done'; i++) {
     if (step.step === 'passphrase') {
-      step = await kemlock.call('answerStep', { answer: { step: 'passphrase', passphrase } })
+      step = await klavidor.call('answerStep', { answer: { step: 'passphrase', passphrase } })
     } else if (step.step === 'firstSync') {
-      step = await kemlock.call('answerStep', { answer: { step: 'firstSync', go: true } })
+      step = await klavidor.call('answerStep', { answer: { step: 'firstSync', go: true } })
     } else {
       return step.step
     }

@@ -28,7 +28,7 @@ enum Browser {
   String get deviceName => 'Klavidor · $label';
 
   /// What a device of this browser is to Klavidor Server.
-  static const kemlockKind = 'kemlock-browser';
+  static const klavidorKind = 'kemlock-browser';
 
   /// The browser a `User-Agent` names. Edge says `Edg/`, and says Chrome too; Opera (and Opera GX and Opera for Android) says `OPR/`, and
   /// says Chrome too; Firefox says `Firefox/`; Safari says `Safari/` and `Version/` and never Chrome (every Chromium browser says

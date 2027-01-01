@@ -5,15 +5,15 @@
 // leaves only through `exportKey`, and contacts live in the vault's own scope.
 import 'dart:typed_data';
 
-import 'package:kemlock_core/core/ids.dart';
-import 'package:kemlock_core/crypto/bytes.dart';
-import 'package:kemlock_core/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock_core/features/keys/key_bridge.dart';
-import 'package:kemlock_core/features/reports/report_expiry.dart' show expiresAtOfDate;
-import 'package:kemlock_core/models/contact.dart';
-import 'package:kemlock_core/models/json.dart';
-import 'package:kemlock_core/models/vault_key.dart';
-import 'package:kemlock_core/vault/trash.dart' show TrashKind;
+import 'package:klavidor_core/core/ids.dart';
+import 'package:klavidor_core/crypto/bytes.dart';
+import 'package:klavidor_core/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor_core/features/keys/key_bridge.dart';
+import 'package:klavidor_core/features/reports/report_expiry.dart' show expiresAtOfDate;
+import 'package:klavidor_core/models/contact.dart';
+import 'package:klavidor_core/models/json.dart';
+import 'package:klavidor_core/models/vault_key.dart';
+import 'package:klavidor_core/vault/trash.dart' show TrashKind;
 
 import 'failure.dart';
 import 'item_extras.dart';

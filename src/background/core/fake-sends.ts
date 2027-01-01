@@ -23,7 +23,7 @@ import {
 class SendsFakeError extends Error {
   constructor(word: string) {
     super(word)
-    this.name = 'KemlockError'
+    this.name = 'KlavidorError'
   }
 }
 
@@ -185,7 +185,7 @@ export class FakeSends {
     return { ok: true, value: { available: true, sends } }
   }
 
-  private requireKemlock(): SendResult<never> | undefined {
+  private requireKlavidor(): SendResult<never> | undefined {
     const place = this.host.place()
     if (place !== 'kemlock') return fail('noSync', { place })
     return this.reachable ? undefined : fail('network')
@@ -193,7 +193,7 @@ export class FakeSends {
 
   async passwordProtects(): Promise<SendResult<boolean>> {
     this.owned()
-    const refused = this.requireKemlock()
+    const refused = this.requireKlavidor()
     return refused ?? { ok: true, value: this.protects }
   }
 
@@ -203,7 +203,7 @@ export class FakeSends {
 
   async get(id: string): Promise<SendResult<SendDetail>> {
     this.owned()
-    const refused = this.requireKemlock()
+    const refused = this.requireKlavidor()
     if (refused) return refused
     const send = this.find(id)
     if (send === undefined) return fail('notFound')
@@ -223,7 +223,7 @@ export class FakeSends {
 
   async link(id: string): Promise<SendResult<string>> {
     this.owned()
-    const refused = this.requireKemlock()
+    const refused = this.requireKlavidor()
     if (refused) return refused
     const send = this.find(id)
     return send === undefined ? fail('notFound') : { ok: true, value: this.linkOf(send) }
@@ -264,7 +264,7 @@ export class FakeSends {
 
   async make(input: NewSendInput): Promise<SendResult<{ id: string; link: string }>> {
     this.owned()
-    const refused = this.requireKemlock()
+    const refused = this.requireKlavidor()
     if (refused) return refused
     const now = this.host.now()
     if (input.name.trim() === '') return invalid('noName')
@@ -317,7 +317,7 @@ export class FakeSends {
 
   async update(id: string, patch: SendPatch): Promise<SendResult<{ linkChanged: boolean }>> {
     this.owned()
-    const refused = this.requireKemlock()
+    const refused = this.requireKlavidor()
     if (refused) return refused
     const send = this.find(id)
     if (send === undefined) return fail('notFound')
@@ -366,7 +366,7 @@ export class FakeSends {
 
   async delete(id: string): Promise<SendResult<null>> {
     this.owned()
-    const refused = this.requireKemlock()
+    const refused = this.requireKlavidor()
     if (refused) return refused
     const at = this.sends.findIndex((send) => send.id === id)
     if (at >= 0) this.sends.splice(at, 1)

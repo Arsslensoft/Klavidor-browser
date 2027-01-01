@@ -8,12 +8,12 @@ import type { Surface } from '../shared/api'
 export const wideFrom = 880
 
 /**
- * The surface this page is: the one its HTML names (`<meta name="kemlock-surface">`), else `?view=tab|panel`, else the popup. The
+ * The surface this page is: the one its HTML names (`<meta name="klavidor-surface">`), else `?view=tab|panel`, else the popup. The
  * `?view=` form is how the browser tests drive it, as `?tabId=` is.
  */
 export function surface(): Surface {
   if (typeof document === 'undefined') return 'popup'
-  const named = document.querySelector('meta[name="kemlock-surface"]')?.getAttribute('content')
+  const named = document.querySelector('meta[name="klavidor-surface"]')?.getAttribute('content')
   if (named === 'tab' || named === 'panel') return named
   const view = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get(
     'view',

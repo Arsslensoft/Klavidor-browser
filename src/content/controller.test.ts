@@ -76,8 +76,8 @@ describe('finding fields', () => {
     })
     const added = Array.from(document.body.children).slice(page) as HTMLElement[]
     expect(added).toHaveLength(2)
-    expect(added[0].style.getPropertyValue('--kemlock-show')).toBe('block')
-    expect(added[0].style.getPropertyValue('--kemlock-width')).not.toBe('')
+    expect(added[0].style.getPropertyValue('--klavidor-show')).toBe('block')
+    expect(added[0].style.getPropertyValue('--klavidor-width')).not.toBe('')
   })
 
   it('reports the fields again when asked, though they did not change', async () => {
@@ -142,13 +142,13 @@ describe('finding fields', () => {
     const c = make()
     await c.scan()
     const hosts = Array.from(document.body.children).slice(1) as HTMLElement[]
-    expect(hosts[0].style.getPropertyValue('--kemlock-show')).toBe('block')
+    expect(hosts[0].style.getPropertyValue('--klavidor-show')).toBe('block')
     rectTop = -500
     c.place()
-    expect(hosts[0].style.getPropertyValue('--kemlock-show')).toBe('none')
+    expect(hosts[0].style.getPropertyValue('--klavidor-show')).toBe('none')
     rectTop = 10
     c.place()
-    expect(hosts[0].style.getPropertyValue('--kemlock-show')).toBe('block')
+    expect(hosts[0].style.getPropertyValue('--klavidor-show')).toBe('block')
   })
 })
 

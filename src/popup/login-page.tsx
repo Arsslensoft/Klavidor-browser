@@ -1,7 +1,7 @@
 // A login's page: what it holds, its warnings, its code and backup codes, and Edit and Delete.
 import { useState } from 'preact/hooks'
 import type { TabView } from '../shared/api'
-import { KemlockIcon } from '../shared/brand/brand'
+import { KlavidorIcon } from '../shared/brand/brand'
 import {
   Button,
   Confirm,
@@ -136,7 +136,7 @@ export function LoginPage(props: {
     <div class="screen">
       <header class="bar login-bar">
         <IconButton icon="back" label={t('popup_back')} onClick={props.onBack} />
-        <KemlockIcon size={24} class="mark" />
+        <KlavidorIcon size={24} class="mark" />
         <Tile name={login.name} size={32} />
         <h1 class="login-title">{login.name}</h1>
         {login.space?.canEdit !== false && (

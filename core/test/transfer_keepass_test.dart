@@ -5,13 +5,13 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:kemlock_core/crypto/argon2.dart' show Argon2Type;
-import 'package:kemlock_core/features/import/formats/keepass/kdbx_container.dart' show Argon2Kdf, AesKdf;
-import 'package:kemlock_core/features/import/formats/keepass/keepass_import.dart' show KdbxException, KdbxProblem;
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/failure.dart';
-import 'package:kemlock_extension_core/src/storage_area.dart';
-import 'package:kemlock_extension_core/src/transfer_service.dart' show runBoundedKdf;
+import 'package:klavidor_core/crypto/argon2.dart' show Argon2Type;
+import 'package:klavidor_core/features/import/formats/keepass/kdbx_container.dart' show Argon2Kdf, AesKdf;
+import 'package:klavidor_core/features/import/formats/keepass/keepass_import.dart' show KdbxException, KdbxProblem;
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/failure.dart';
+import 'package:klavidor_extension_core/src/storage_area.dart';
+import 'package:klavidor_extension_core/src/transfer_service.dart' show runBoundedKdf;
 import 'package:test/test.dart';
 
 import 'support.dart';

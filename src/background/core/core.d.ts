@@ -1,6 +1,6 @@
 // The module `dart compile wasm` writes beside the core's .wasm (tool/build.mjs puts both in core/ of each browser's folder),
 // as Dart 3.6 and later write it: the module is compiled once, then instantiated, then its `main` runs.
-declare module 'kemlock-core-wasm' {
+declare module 'klavidor-core-wasm' {
   export interface InstantiatedApp {
     invokeMain(...args: unknown[]): unknown
   }

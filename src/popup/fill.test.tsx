@@ -217,7 +217,7 @@ describe('Settings › keyboard shortcuts', () => {
   const withCommands = (commands: unknown) => {
     Object.assign(globalThis.chrome, { commands })
     Object.assign(globalThis.chrome.runtime, {
-      getURL: (path: string) => `chrome-extension://kemlockid/${path}`,
+      getURL: (path: string) => `chrome-extension://klavidorid/${path}`,
     })
   }
 

@@ -8,7 +8,7 @@ import { openSetup } from './links'
 import { ask } from './send'
 
 export const placeNames: Record<SyncPlace, string> = {
-  kemlock: 'popup_placeKemlock',
+  kemlock: 'popup_placeKlavidor',
   webdav: 'popup_placeWebdav',
 }
 
@@ -19,7 +19,7 @@ export const signInProblems = [
   'sessionReused',
   // The server refuses the key that confirms this browser: a new sign-in makes another
   'deviceKeyRefused',
-  'kemlockAddress',
+  'klavidorAddress',
   // The sign-in says what the server answered, and only there can the person go on with it
   'keysWentBack',
 ]
@@ -28,7 +28,7 @@ export const signInProblems = [
 const retryProblems = [
   'network',
   'older',
-  'kemlockOlder',
+  'klavidorOlder',
   'serverStorage',
   'deviceKeyRefused',
   'deviceKeyBusy',
@@ -169,7 +169,7 @@ export function SyncBanner(props: {
   const signIn = problem !== undefined && (signInProblems.includes(problem) || unknown)
   const retry = problem !== undefined && (retryProblems.includes(problem) || unknown)
   // A server restored from a backup serves older data for good: only the person can say to take it
-  const restored = status.place === 'kemlock' && problem === 'kemlockOlder'
+  const restored = status.place === 'kemlock' && problem === 'klavidorOlder'
 
   const run = async (request: 'syncNow' | 'acceptRestored') => {
     setBusy(true)

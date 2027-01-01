@@ -37,11 +37,11 @@ export interface StoredPasskey {
   space?: { id: string; name: string; canEdit: boolean; canUse: boolean; keyHidden?: boolean }
 }
 
-/** An error the way the core's are: `KemlockError` whose message is the code. */
+/** An error the way the core's are: `KlavidorError` whose message is the code. */
 export class PasskeyFakeError extends Error {
   constructor(word: string) {
     super(word)
-    this.name = 'KemlockError'
+    this.name = 'KlavidorError'
   }
 }
 

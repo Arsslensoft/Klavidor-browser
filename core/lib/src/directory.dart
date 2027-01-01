@@ -1,7 +1,7 @@
 // The 2FA directory, from a copy of 2fa.directory the extension ships (MIT licence inside the data file): the domain each
 // service is known under, for a code's websites and for the sites that offer codes. Parsed from the JSON the background hands
 // the core; the app's own `two_factor_directory.dart` reads the same file through Flutter's assets.
-import 'package:kemlock_core/features/accounts/service_names.dart';
+import 'package:klavidor_core/features/accounts/service_names.dart';
 
 /// One service in the directory.
 class DirectoryEntry {

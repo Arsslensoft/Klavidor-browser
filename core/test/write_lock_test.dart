@@ -2,14 +2,14 @@
 // none is lost to another's wait. The tests start the writes without waiting for any of them, as two pages and a sync do.
 import 'dart:async';
 
-import 'package:kemlock_core/features/sync/sync_merge.dart' show Lists;
-import 'package:kemlock_core/models/item_link.dart';
-import 'package:kemlock_core/models/secure_note.dart';
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/failure.dart';
-import 'package:kemlock_extension_core/src/item_extras.dart' show listsWithEntry;
-import 'package:kemlock_extension_core/src/storage_area.dart';
-import 'package:kemlock_extension_core/src/vault_service.dart';
+import 'package:klavidor_core/features/sync/sync_merge.dart' show Lists;
+import 'package:klavidor_core/models/item_link.dart';
+import 'package:klavidor_core/models/secure_note.dart';
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/failure.dart';
+import 'package:klavidor_extension_core/src/item_extras.dart' show listsWithEntry;
+import 'package:klavidor_extension_core/src/storage_area.dart';
+import 'package:klavidor_extension_core/src/vault_service.dart';
 import 'package:test/test.dart';
 
 import 'support.dart';

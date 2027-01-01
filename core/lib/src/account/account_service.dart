@@ -4,12 +4,12 @@
 // account's keys when the call ends.
 import 'dart:typed_data';
 
-import 'package:kemlock_core/crypto/account/encoding.dart' show MalformedException, b64urlDecode;
-import 'package:kemlock_core/crypto/account/secret_key.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_fresh_proof.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_models.dart' show KemlockTarget;
-import 'package:kemlock_core/features/sync/kemlock/km_phrase.dart' show approvalWordCompletions;
-import 'package:kemlock_core/features/sync/kemlock/km_signed_writes.dart';
+import 'package:klavidor_core/crypto/account/encoding.dart' show MalformedException, b64urlDecode;
+import 'package:klavidor_core/crypto/account/secret_key.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_fresh_proof.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_models.dart' show KlavidorTarget;
+import 'package:klavidor_core/features/sync/klavidor/km_phrase.dart' show approvalWordCompletions;
+import 'package:klavidor_core/features/sync/klavidor/km_signed_writes.dart';
 
 import '../failure.dart';
 import '../new_password.dart';
@@ -102,10 +102,10 @@ class AccountService {
 
   /// Runs [run] with the open account over the connection to the server in use.
   Future<T> _withAccount<T>(Future<T> Function(AccountContext c) run) {
-    final host = _sync.kemlockHost();
-    final target = _sync.kemlockTarget ?? (throw const CoreFailure('notKemlock', 'the vault does not sync with Klavidor Server'));
+    final host = _sync.klavidorHost();
+    final target = _sync.klavidorTarget ?? (throw const CoreFailure('notKlavidor', 'the vault does not sync with Klavidor Server'));
     final words = CoreDataAccess(_vault).approvalWords;
-    final pins = _sync.kemlockPins();
+    final pins = _sync.klavidorPins();
     final keys = _sync.secretKeys();
     return host.withAccount(target, (connection, account) async {
       // Kept under the server in use, else under the home
@@ -149,10 +149,10 @@ class AccountService {
   /// one attempt. Null when the vault doesn't sync with Klavidor Server.
   Future<Object?> liveUpgrade() async {
     _vault.requireSession();
-    final target = _sync.kemlockTarget;
+    final target = _sync.klavidorTarget;
     if (target == null) return null;
     try {
-      final upgrade = await _sync.kemlockHost().liveUpgrade(target);
+      final upgrade = await _sync.klavidorHost().liveUpgrade(target);
       return {'url': upgrade.url.toString(), 'headers': upgrade.headers};
     } catch (error) {
       final failure = accountFailure(error);
@@ -165,7 +165,7 @@ class AccountService {
     switch (op) {
       // Making an account, and moving a vault: the sync's own steps
       case 'register':
-        return _sync.registerKemlock(a);
+        return _sync.registerKlavidor(a);
       case 'secretKeyNew':
         return _sync.newSecretKey(_text(a, 'server'), _text(a, 'email'));
       case 'moveStatus':
@@ -377,17 +377,17 @@ class AccountService {
   /// The keys of each emergency contact as the page was last shown their digits.
   final _shownContacts = <String, Uint8List>{};
 
-  KemlockTarget get _target =>
-      _sync.kemlockTarget ?? (throw const CoreFailure('notKemlock', 'the vault does not sync with Klavidor Server'));
+  KlavidorTarget get _target =>
+      _sync.klavidorTarget ?? (throw const CoreFailure('notKlavidor', 'the vault does not sync with Klavidor Server'));
 
   /// Whether the server takes only signed changes, of the vault or of [space]; a yes is remembered on this device.
-  Future<Object?> _signedOnly(String? space) async => {'required': await _sync.kemlockHost().signedWritesRequired(_target, space: space)};
+  Future<Object?> _signedOnly(String? space) async => {'required': await _sync.klavidorHost().signedWritesRequired(_target, space: space)};
 
   /// Turns that on, once what is unsigned is signed: `left` names what couldn't be, and the setting then stays off.
   Future<Object?> _requireSignedOnly(String? space) async {
     try {
       if (space == null) {
-        await _sync.kemlockHost().requireSignedWrites(_target);
+        await _sync.klavidorHost().requireSignedWrites(_target);
       } else {
         await _sync.spaces.requireSignedWrites(space);
       }
@@ -518,7 +518,7 @@ class AccountService {
       }
       await _sync.secretKeys().keep(c.server, c.account.accountId, email, key, keyVersion: c.account.keyVersion);
       // The account has this key now: a restored server's sign-in no longer tries without one
-      await _sync.kemlockPins().clearRestored(c.server, email);
+      await _sync.klavidorPins().clearRestored(c.server, email);
       // Proved now: a key kept aside for this address is done with
       await _sync.secretKeys().dropPending(c.server, email);
       // Copies of the vault key made before don't need this key: replacing the vault key is offered
@@ -535,7 +535,7 @@ class AccountService {
   /// The breach lookup's settings, with the addresses of the vault's logins to offer.
   Future<Object?> _breachConfig() {
     final usernames = [for (final login in _vault.lists.logins) login.username];
-    return _withAccount((c) => breachConfig(c, _sync.kemlockTarget?.email ?? '', usernames));
+    return _withAccount((c) => breachConfig(c, _sync.klavidorTarget?.email ?? '', usernames));
   }
 
   /// Erases the account on the server, then signs this browser out of Klavidor Server (its session ended with the account).

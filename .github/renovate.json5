@@ -33,7 +33,7 @@
         '# Node (?<currentValue>\\d+\\.\\d+\\.\\d+)',
         'nodejs\\.org/dist/v(?<currentValue>\\d+\\.\\d+\\.\\d+)/',
         '/node-v(?<currentValue>\\d+\\.\\d+\\.\\d+)-linux',
-        'kemlock-extension:node-(?<currentValue>\\d+\\.\\d+\\.\\d+)-dart',
+        'klavidor-extension:node-(?<currentValue>\\d+\\.\\d+\\.\\d+)-dart',
       ],
       depNameTemplate: 'node',
       datasourceTemplate: 'node-version',

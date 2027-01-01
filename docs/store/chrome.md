@@ -1,7 +1,7 @@
 # Chrome Web Store listing
 
 Everything the store's dashboard asks for, in the order it asks. The same zip goes to Chrome,
-Edge and Opera (`kemlock-<version>-chrome.zip`; [edge.md](edge.md) and [opera.md](opera.md) hold what differs). Fill in what is in `< >` at submission time. The privacy
+Edge and Opera (`klavidor-<version>-chrome.zip`; [edge.md](edge.md) and [opera.md](opera.md) hold what differs). Fill in what is in `< >` at submission time. The privacy
 statement the answers rest on is the README's
 [What the extension keeps, and where it goes](../../README.md#what-the-extension-keeps-and-where-it-goes):
 keep the two the same.
@@ -16,7 +16,7 @@ keep the two the same.
 - **Homepage URL**: https://github.com/Arsslensoft/Klavidor-browser
 - **Support URL**: https://github.com/Arsslensoft/Klavidor-browser/issues (SUPPORT.md says where to ask what)
 - **Privacy policy URL**: https://github.com/Arsslensoft/Klavidor-browser#what-the-extension-keeps-and-where-it-goes
-- **Icon**: `icons/kemlock-128.png`.
+- **Icon**: `icons/klavidor-128.png`.
 - **Screenshots** (1280×800, at least one, up to five), taken from the built extension in a window of
   that size, English, light theme, with the fixture vault of `tests/e2e` (no real account's data). The
   e2e tests run headed, so a screenshot is one `await page.screenshot(...)` away from any step:
@@ -151,7 +151,7 @@ after.
 
 ## Submitting
 
-1. `kemlock-<version>-chrome.zip` from the release, its SHA-256 checked against `SHA256SUMS`.
+1. `klavidor-<version>-chrome.zip` from the release, its SHA-256 checked against `SHA256SUMS`.
 2. Fill the tabs above. Distribution: public, all regions.
 3. Chrome and Edge 119 are the minimum (`minimum_chrome_version`).
 4. After the review, record the extension's id (the 32 letters in its store address) in the README's

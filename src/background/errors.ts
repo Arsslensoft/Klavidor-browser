@@ -48,13 +48,13 @@ export class BackgroundError extends Error {
 
 /**
  * The word an error is answered with: a handler's own, or the core's when it names itself a
- * `KemlockError` (its message is then the word, e.g. `duplicate`), else just `failed`.
+ * `KlavidorError` (its message is then the word, e.g. `duplicate`), else just `failed`.
  */
 export function errorWord(error: unknown): string {
   if (error instanceof BackgroundError) return error.code
   if (
     error instanceof Error &&
-    error.name === 'KemlockError' &&
+    error.name === 'KlavidorError' &&
     /^[\w.-]{1,100}$/.test(error.message)
   )
     return error.message

@@ -1,4 +1,4 @@
-// The History section of an item's page (kemlock-core docs/item-history.md): the earlier versions the item keeps inside its own
+// The History section of an item's page (klavidor-core docs/item-history.md): the earlier versions the item keeps inside its own
 // encrypted body, newest first, each with its date, what differs from the item now, and Restore. A version that lost a sync reads
 // "Changed on two devices at once". A secret in a version is dots until Show asks the background for it (one call each), and a space
 // that hides passwords hides them for good. Nothing shows while the item has no earlier version.

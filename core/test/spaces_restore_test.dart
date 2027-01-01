@@ -1,11 +1,11 @@
 // A space whose server was restored from a backup: what is compared again (`restoredContact`), as the phone does it, and the way
 // on from there to the stored anchor. The preview and the acceptance are Klavidor-core's (`restorePreview`,
 // `acceptRestoredChain`) and tested there.
-import 'package:kemlock_core/features/spaces/space_contact.dart';
-import 'package:kemlock_core/features/spaces/space_restore.dart' show ChainRestore;
-import 'package:kemlock_core/features/spaces/space_state.dart';
-import 'package:kemlock_extension_core/src/failure.dart';
-import 'package:kemlock_extension_core/src/spaces_service.dart';
+import 'package:klavidor_core/features/spaces/space_contact.dart';
+import 'package:klavidor_core/features/spaces/space_restore.dart' show ChainRestore;
+import 'package:klavidor_core/features/spaces/space_state.dart';
+import 'package:klavidor_extension_core/src/failure.dart';
+import 'package:klavidor_extension_core/src/spaces_service.dart';
 import 'package:test/test.dart';
 
 import 'space_chain_kit.dart';

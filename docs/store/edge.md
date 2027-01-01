@@ -1,6 +1,6 @@
 # Edge Add-ons listing
 
-The same zip as Chrome's (`kemlock-<version>-chrome.zip`), the same texts and screenshots. Only what
+The same zip as Chrome's (`klavidor-<version>-chrome.zip`), the same texts and screenshots. Only what
 differs is here; the rest is [chrome.md](chrome.md): the name, the summary, both descriptions, the
 privacy answers and the permission justifications.
 
@@ -19,7 +19,7 @@ privacy answers and the permission justifications.
 
 - **Description**: chrome.md's, English, then French.
 - **Screenshots**: chrome.md's five, 1280×800 (Edge accepts up to 10).
-- **Small tile** (300×300), logo (128×128, `icons/kemlock-128.png`): the extension's own icon.
+- **Small tile** (300×300), logo (128×128, `icons/klavidor-128.png`): the extension's own icon.
 - **Search terms** (up to 7): one-time codes, 2FA, TOTP, authenticator, password manager,
   autofill, Klavidor.
 

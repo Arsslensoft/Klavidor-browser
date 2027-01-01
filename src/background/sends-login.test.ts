@@ -7,9 +7,9 @@ import type { QrModules } from '../shared/transfer'
 import { content, harness, menuFrame, popup, setup, useClock, type Harness } from './test/harness'
 
 const sendsTab = {
-  id: 'kemlockid',
-  url: 'chrome-extension://kemlockid/src/sends/index.html',
-  origin: 'chrome-extension://kemlockid',
+  id: 'klavidorid',
+  url: 'chrome-extension://klavidorid/src/sends/index.html',
+  origin: 'chrome-extension://klavidorid',
 }
 
 let h: Harness
@@ -22,7 +22,7 @@ afterEach(() => {
   h.done()
 })
 
-const syncsWithKemlock = () => {
+const syncsWithKlavidor = () => {
   h.core.disk.sync = { place: 'kemlock', server: 'https://kem.example', running: false }
 }
 const makeLogin = (name: string, password = 'Hunter2-hunter2', username = 'sam@example.com') =>
@@ -37,7 +37,7 @@ const take = (token: string) => h.ok<SendDraft | null>({ kind: 'sendTakeDraft', 
 
 describe('Send the password', () => {
   it('is the popup’s to ask, and no other page’s, menu frame’s or web page’s', async () => {
-    syncsWithKemlock()
+    syncsWithKlavidor()
     const login = await makeLogin('Orbit Cloud')
     for (const sender of [sendsTab, setup, menuFrame, content('https://evil.example/')])
       expect(await h.send({ kind: 'sendFromLogin', id: login.id }, sender)).toEqual({
@@ -54,7 +54,7 @@ describe('Send the password', () => {
   })
 
   it('answers a token and never the password, and the Sends tab takes the login’s name and password once', async () => {
-    syncsWithKemlock()
+    syncsWithKlavidor()
     const login = await makeLogin('Orbit Cloud', 'Correct-Horse-9')
     const made = await fromLogin(login.id)
     expect(made.ok).toBe(true)
@@ -66,7 +66,7 @@ describe('Send the password', () => {
   })
 
   it('names the Send after the username when the login has no name', async () => {
-    syncsWithKemlock()
+    syncsWithKlavidor()
     const login = await makeLogin('', 'Hunter2-hunter2', 'sam@example.com')
     const made = await fromLogin(login.id)
     if (!made.ok) throw new Error('refused')
@@ -77,13 +77,13 @@ describe('Send the password', () => {
   })
 
   it('has no Send to make of a login without a password', async () => {
-    syncsWithKemlock()
+    syncsWithKlavidor()
     const login = await makeLogin('Orbit Cloud', '')
     expect(await fromLogin(login.id)).toEqual({ ok: false, problem: 'invalid', reason: 'noText' })
   })
 
   it('refuses a password a space hides, as Show and Copy do, and holds nothing', async () => {
-    syncsWithKemlock()
+    syncsWithKlavidor()
     const login = await makeLogin('Orbit Cloud', 'Correct-Horse-9')
     const core = h.core as unknown as { hiddenLoginIds: () => Promise<string[]> }
     core.hiddenLoginIds = async () => [login.id]
@@ -94,7 +94,7 @@ describe('Send the password', () => {
   })
 
   it('is kept two minutes, and let go of when the vault locks', async () => {
-    syncsWithKemlock()
+    syncsWithKlavidor()
     const login = await makeLogin('Orbit Cloud')
     const kept = await fromLogin(login.id)
     const locked = await fromLogin(login.id)
@@ -107,7 +107,7 @@ describe('Send the password', () => {
   })
 
   it('says a login that is not there is not there', async () => {
-    syncsWithKemlock()
+    syncsWithKlavidor()
     expect(await h.send({ kind: 'sendFromLogin', id: 'nope' }, popup)).toMatchObject({ ok: false })
   })
 })
@@ -125,7 +125,7 @@ describe('the QR code of a Send’s link', () => {
     }>
 
   it('is the popup’s to ask, and gives modules and no text of the link', async () => {
-    syncsWithKemlock()
+    syncsWithKlavidor()
     const id = planted()
     const answer = await h.ok<SendResult<QrModules>>({ kind: 'sendQr', id }, popup)
     expect(answer.ok).toBe(true)
@@ -145,7 +145,7 @@ describe('the QR code of a Send’s link', () => {
       problem: 'noSync',
       place: null,
     })
-    syncsWithKemlock()
+    syncsWithKlavidor()
     expect(await h.ok<SendResult<QrModules>>({ kind: 'sendQr', id: 'nope' }, popup)).toEqual({
       ok: false,
       problem: 'notFound',
@@ -157,7 +157,7 @@ describe('the list when the server can’t be reached', () => {
   const list = () => h.ok<SendResult<SendsListing>>({ kind: 'sends' }, popup)
 
   it('is the list as it was last read, marked with when, and nothing else works', async () => {
-    syncsWithKemlock()
+    syncsWithKlavidor()
     h.core.sends.plant({ name: 'Wi-Fi', text: 'on the fridge' })
     const first = await list()
     expect(first).toMatchObject({ ok: true, value: { available: true } })
@@ -184,13 +184,13 @@ describe('the list when the server can’t be reached', () => {
   })
 
   it('says it can’t be reached when no list was read before', async () => {
-    syncsWithKemlock()
+    syncsWithKlavidor()
     h.core.sends.reachable = false
     expect(await list()).toEqual({ ok: false, problem: 'network' })
   })
 
   it('does not bring a Send that was deleted back', async () => {
-    syncsWithKemlock()
+    syncsWithKlavidor()
     h.core.sends.plant({ name: 'Wi-Fi', text: 'a' })
     h.core.sends.plant({ name: 'Router', text: 'b' })
     const read = await list()

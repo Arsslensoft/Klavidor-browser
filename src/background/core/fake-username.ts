@@ -32,7 +32,7 @@ interface Internals {
   log?(name: string): void
 }
 
-const failure = (word: string): Error => Object.assign(new Error(word), { name: 'KemlockError' })
+const failure = (word: string): Error => Object.assign(new Error(word), { name: 'KlavidorError' })
 
 const words = ['acorn', 'badge', 'camel', 'dune', 'ember']
 

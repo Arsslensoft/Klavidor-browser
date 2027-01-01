@@ -7,8 +7,8 @@
     "default_title": "Klavidor",
     "default_panel": "src/popup/panel.html",
     "default_icon": {
-      "16": "icons/kemlock-16.png",
-      "32": "icons/kemlock-32.png"
+      "16": "icons/klavidor-16.png",
+      "32": "icons/klavidor-32.png"
     },
     "open_at_install": false
   },

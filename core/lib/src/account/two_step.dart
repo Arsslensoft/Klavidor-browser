@@ -1,4 +1,4 @@
-// The account's own second steps (crates/kemlock-api-kem/src/routes/two_step.rs and auth.rs), as far as an extension page can set them
+// The account's own second steps (crates/klavidor-api-kem/src/routes/two_step.rs and auth.rs), as far as an extension page can set them
 // up: the authenticator app (a secret and an otpauth link, confirmed by a code), the code mailed to an address, and the account's
 // recovery code. Security keys, YubiKeys and Duo are the web vault's: a key is made by a WebAuthn creation on the server's own address
 // (design 13 of add-browser-extension), which an extension page can't do. A secret goes only where the server must see it to check it.
@@ -30,7 +30,7 @@ Future<Object?> totpBegin(AccountContext c) async {
   return {'secret': enrolment['secret'], 'uri': enrolment['uri']};
 }
 
-/// Turns the authenticator app on with a code from it. The server always wants a fresh proof for this (crates/kemlock-api-kem/src/routes/
+/// Turns the authenticator app on with a code from it. The server always wants a fresh proof for this (crates/klavidor-api-kem/src/routes/
 /// two_step.rs): [password] while no second step is on (made into a fresh OPAQUE login right before the request), [webauthn] with a key
 /// or passkey, else [proofCode], a code of a step that is on. Only an account with nothing to prove with may send none; a refusal reaches
 /// the page as the server's own words.

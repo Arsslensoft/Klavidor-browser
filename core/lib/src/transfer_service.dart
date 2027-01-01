@@ -8,50 +8,50 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:kemlock_core/core/ids.dart';
-import 'package:kemlock_core/core/time.dart';
-import 'package:kemlock_core/crypto/account/encoding.dart' show wipe;
-import 'package:kemlock_core/crypto/aes_gcm.dart' show AesGcmAuthError;
-import 'package:kemlock_core/crypto/attachment_core.dart' show kma1Length;
-import 'package:kemlock_core/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock_core/features/contacts/contact_key_info.dart';
-import 'package:kemlock_core/features/duplicates/duplicate_sites.dart' show siteResolver;
-import 'package:kemlock_core/features/export/bitwarden_json_export.dart';
-import 'package:kemlock_core/features/export/credential_export_plan.dart';
-import 'package:kemlock_core/features/export/csv_export.dart';
-import 'package:kemlock_core/features/export/export_scope.dart';
-import 'package:kemlock_core/features/import/formats/cxf_writer.dart';
-import 'package:kemlock_core/features/import/formats/google_migration.dart';
-import 'package:kemlock_core/features/import/formats/keepass/kdbx_container.dart' show AesKdf, Argon2Kdf;
-import 'package:kemlock_core/features/import/formats/keepass/keepass_import.dart';
-import 'package:kemlock_core/features/import/import_destinations.dart';
-import 'package:kemlock_core/features/import/import_file.dart';
-import 'package:kemlock_core/features/import/import_merge.dart';
-import 'package:kemlock_core/features/import/importers.dart' show ImportSource;
-import 'package:kemlock_core/features/import/password_managers.dart' show csvColumnsOf;
-import 'package:kemlock_core/features/keys/key_bridge.dart' show combinedPgpKey, keyIdentity;
-import 'package:kemlock_core/features/sync/sync_merge.dart' show Lists, stampChanged;
-import 'package:kemlock_core/models/backup_service.dart';
-import 'package:kemlock_core/models/contact.dart';
-import 'package:kemlock_core/models/identity.dart';
-import 'package:kemlock_core/models/item_history.dart' show withoutHistory;
-import 'package:kemlock_core/models/json.dart' show unset;
-import 'package:kemlock_core/models/key_account.dart';
-import 'package:kemlock_core/models/login.dart';
-import 'package:kemlock_core/models/otp_account.dart';
-import 'package:kemlock_core/models/passkey.dart';
-import 'package:kemlock_core/models/payment_card.dart';
-import 'package:kemlock_core/models/safe_code.dart';
-import 'package:kemlock_core/models/secure_note.dart';
-import 'package:kemlock_core/models/trash.dart' show Trashable, TrashableItem;
-import 'package:kemlock_core/models/vault_entry.dart' show VaultEntry;
-import 'package:kemlock_core/models/vault_file.dart';
-import 'package:kemlock_core/models/vault_key.dart';
-import 'package:kemlock_core/vault/attachment_blob_store.dart';
-import 'package:kemlock_core/vault/export_archive.dart';
-import 'package:kemlock_core/vault/export_files.dart';
-import 'package:kemlock_core/vault/qr_transfer.dart';
-import 'package:kemlock_core/vault/vault_export.dart';
+import 'package:klavidor_core/core/ids.dart';
+import 'package:klavidor_core/core/time.dart';
+import 'package:klavidor_core/crypto/account/encoding.dart' show wipe;
+import 'package:klavidor_core/crypto/aes_gcm.dart' show AesGcmAuthError;
+import 'package:klavidor_core/crypto/attachment_core.dart' show kma1Length;
+import 'package:klavidor_core/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor_core/features/contacts/contact_key_info.dart';
+import 'package:klavidor_core/features/duplicates/duplicate_sites.dart' show siteResolver;
+import 'package:klavidor_core/features/export/bitwarden_json_export.dart';
+import 'package:klavidor_core/features/export/credential_export_plan.dart';
+import 'package:klavidor_core/features/export/csv_export.dart';
+import 'package:klavidor_core/features/export/export_scope.dart';
+import 'package:klavidor_core/features/import/formats/cxf_writer.dart';
+import 'package:klavidor_core/features/import/formats/google_migration.dart';
+import 'package:klavidor_core/features/import/formats/keepass/kdbx_container.dart' show AesKdf, Argon2Kdf;
+import 'package:klavidor_core/features/import/formats/keepass/keepass_import.dart';
+import 'package:klavidor_core/features/import/import_destinations.dart';
+import 'package:klavidor_core/features/import/import_file.dart';
+import 'package:klavidor_core/features/import/import_merge.dart';
+import 'package:klavidor_core/features/import/importers.dart' show ImportSource;
+import 'package:klavidor_core/features/import/password_managers.dart' show csvColumnsOf;
+import 'package:klavidor_core/features/keys/key_bridge.dart' show combinedPgpKey, keyIdentity;
+import 'package:klavidor_core/features/sync/sync_merge.dart' show Lists, stampChanged;
+import 'package:klavidor_core/models/backup_service.dart';
+import 'package:klavidor_core/models/contact.dart';
+import 'package:klavidor_core/models/identity.dart';
+import 'package:klavidor_core/models/item_history.dart' show withoutHistory;
+import 'package:klavidor_core/models/json.dart' show unset;
+import 'package:klavidor_core/models/key_account.dart';
+import 'package:klavidor_core/models/login.dart';
+import 'package:klavidor_core/models/otp_account.dart';
+import 'package:klavidor_core/models/passkey.dart';
+import 'package:klavidor_core/models/payment_card.dart';
+import 'package:klavidor_core/models/safe_code.dart';
+import 'package:klavidor_core/models/secure_note.dart';
+import 'package:klavidor_core/models/trash.dart' show Trashable, TrashableItem;
+import 'package:klavidor_core/models/vault_entry.dart' show VaultEntry;
+import 'package:klavidor_core/models/vault_file.dart';
+import 'package:klavidor_core/models/vault_key.dart';
+import 'package:klavidor_core/vault/attachment_blob_store.dart';
+import 'package:klavidor_core/vault/export_archive.dart';
+import 'package:klavidor_core/vault/export_files.dart';
+import 'package:klavidor_core/vault/qr_transfer.dart';
+import 'package:klavidor_core/vault/vault_export.dart';
 
 import 'account/kit_pieces.dart';
 import 'failure.dart';
@@ -241,7 +241,7 @@ Future<Uint8List> runBoundedKdf(Uint8List key, KdbxKdf kdf) async {
 }
 
 /// [lists] with no item's earlier versions (`history`): what leaves the vault in the clear holds what the items are now, not the secrets
-/// they had before. The encrypted export, which only its owner opens, keeps them (kemlock-core docs/item-history.md).
+/// they had before. The encrypted export, which only its owner opens, keeps them (klavidor-core docs/item-history.md).
 Lists _withoutHistory(Lists lists) => Lists(
   accounts: lists.accounts,
   backupServices: lists.backupServices,
@@ -455,7 +455,7 @@ class TransferService {
     }
     final kind = detectQr(texts);
     if (kind == QrKind.none) throw const CoreFailure('importUnsupported');
-    final held = _Opened(format: kind == QrKind.links ? 'qr' : 'kemlockQr', encrypted: kind == QrKind.transfer, qrTexts: texts);
+    final held = _Opened(format: kind == QrKind.links ? 'qr' : 'klavidorQr', encrypted: kind == QrKind.transfer, qrTexts: texts);
     return {..._opening(_keep(held), held), 'codesRead': texts.length, 'imagesUnread': unread};
   }
 
@@ -1153,7 +1153,7 @@ class TransferService {
         final plan = CredentialExportPlan.of(vault.live, owner: vault.accountOwner?.call());
         final written = writeCxf(plan.pick(kinds), now: vault.nowMs, accountId: vault.registry.active);
         return file(
-          'kemlock-credentials-${_stamp()}.json',
+          'klavidor-credentials-${_stamp()}.json',
           'application/json',
           written.json,
           held: {for (final kind in kinds) kind.name: plan.sendable(kind)},
@@ -1206,7 +1206,7 @@ class TransferService {
   }
 
   /// The vault's codes as QR codes, `format`: `google` (Google Authenticator's transfer codes, which any authenticator reads),
-  /// `kemlock` (Klavidor's transfer, encrypted with `transferPassword`) or `kemlockPlain`. Each is answered as its modules, `size`
+  /// `kemlock` (Klavidor's transfer, encrypted with `transferPassword`) or `klavidorPlain`. Each is answered as its modules, `size`
   /// by `size` as `1` and `0`, for the page to draw.
   Future<Map<String, Object?>> exportQr(Map<String, Object?> options) async {
     vault.requireSession();
@@ -1227,7 +1227,7 @@ class TransferService {
         final password = options['transferPassword'];
         if (password is! String || !strongEnough(vault, password)) throw const CoreFailure('exportTooShort');
         contents = await exportVaultQr(lists.accounts, lists.backupServices, password);
-      case 'kemlockPlain':
+      case 'klavidorPlain':
         contents = exportVaultQrPlaintext(lists.accounts, lists.backupServices);
       default:
         throw const CoreFailure(CoreFailure.invalid, 'no such format');

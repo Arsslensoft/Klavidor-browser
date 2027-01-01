@@ -2,13 +2,13 @@
 // and a member signs in with it only as the verified chain says: confirmed, with access to its collection, while the policy "Members
 // can use shared passkeys" is on; read-only members and members whose passwords are hidden may, and nobody may without a verified
 // chain. The key is never in a view, and goes back to the vault only to a member who may be given it.
-import 'package:kemlock_core/features/spaces/space_state.dart';
-import 'package:kemlock_core/features/sync/sync_merge.dart' show Lists;
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/failure.dart';
-import 'package:kemlock_extension_core/src/passkey_service.dart';
-import 'package:kemlock_extension_core/src/spaces_service.dart';
-import 'package:kemlock_extension_core/src/storage_area.dart';
+import 'package:klavidor_core/features/spaces/space_state.dart';
+import 'package:klavidor_core/features/sync/sync_merge.dart' show Lists;
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/failure.dart';
+import 'package:klavidor_extension_core/src/passkey_service.dart';
+import 'package:klavidor_extension_core/src/spaces_service.dart';
+import 'package:klavidor_extension_core/src/storage_area.dart';
 import 'package:test/test.dart';
 
 import 'chain_kit.dart';

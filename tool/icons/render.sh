@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Renders the extension's icons into icons/:
 #
-#   kemlock-{16,32,48,128}.png  the extension's icon, from the logo masters in
-#                               the app's mobile/assets/brand ($KEMLOCK_APP, or
+#   klavidor-{16,32,48,128}.png  the extension's icon, from the logo masters in
+#                               the app's mobile/assets/brand ($KLAVIDOR_APP, or
 #                               ../kemlock): the favicon at 16 and 32, the
 #                               icon at 48 and 128.
 #                               The 128 is drawn at 96 pixels with the transparent
@@ -21,7 +21,7 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 extension="$(cd "$here/../.." && pwd)"
-app="${KEMLOCK_APP:-$extension/../kemlock}"
+app="${KLAVIDOR_APP:-$extension/../kemlock}"
 brand="$(cd "$app/mobile/assets/brand" && pwd)"
 mkdir -p "$extension/icons"
 
@@ -30,11 +30,11 @@ export MSYS_NO_PATHCONV=1
 docker run --rm -v "$here:/icons:ro" -v "$brand:/brand:ro" -v "$extension/icons:/out" fedora:44 bash -c '
   set -e
   dnf install -y -q librsvg2-tools >/dev/null
-  rsvg-convert -w 16 -h 16 /brand/kemlock-favicon.svg -o /out/kemlock-16.png
-  rsvg-convert -w 32 -h 32 /brand/kemlock-favicon.svg -o /out/kemlock-32.png
-  rsvg-convert -w 48 -h 48 /brand/kemlock-icon.svg -o /out/kemlock-48.png
+  rsvg-convert -w 16 -h 16 /brand/klavidor-favicon.svg -o /out/klavidor-16.png
+  rsvg-convert -w 32 -h 32 /brand/klavidor-favicon.svg -o /out/klavidor-32.png
+  rsvg-convert -w 48 -h 48 /brand/klavidor-icon.svg -o /out/klavidor-48.png
   rsvg-convert -w 96 -h 96 --page-width 128 --page-height 128 --left 16 --top 16 \
-    /brand/kemlock-icon.svg -o /out/kemlock-128.png
+    /brand/klavidor-icon.svg -o /out/klavidor-128.png
   for state in locked unlocked sync-stopped; do
     for size in 16 24 32; do
       rsvg-convert -w $size -h $size /icons/$state.svg -o /out/$state-$size.png

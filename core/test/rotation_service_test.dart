@@ -6,13 +6,13 @@ library;
 
 import 'dart:async';
 
-import 'package:kemlock_core/crypto/account/secret_key.dart' show KmSecretKeyV2;
-import 'package:kemlock_extension_core/src/account/vault_key_offer.dart' show noteOldPasskeyCopy;
-import 'package:kemlock_extension_core/src/failure.dart';
-import 'package:kemlock_extension_core/src/sync_service.dart' show SealedValues;
+import 'package:klavidor_core/crypto/account/secret_key.dart' show KmSecretKeyV2;
+import 'package:klavidor_extension_core/src/account/vault_key_offer.dart' show noteOldPasskeyCopy;
+import 'package:klavidor_extension_core/src/failure.dart';
+import 'package:klavidor_extension_core/src/sync_service.dart' show SealedValues;
 import 'package:test/test.dart';
 
-import 'fake_kemlock_server.dart';
+import 'fake_klavidor_server.dart';
 import 'rotation_server_kit.dart';
 
 void main() {
@@ -37,7 +37,7 @@ void main() {
     final world = await RotationWorld.make(hasPassword: false);
     final key = (await world.call('secretKeyStart'))['secretKey']! as String;
     Future<Object?> add() => world.call('secretKeyAdd', {'lastGroup': key.split('-').last, 'proof': rotationCode});
-    Future<String?> aside() async => (await world.core.sync.secretKeys().pendingKey(FakeKemlockServer.url, 'sam@example.co'))?.format();
+    Future<String?> aside() async => (await world.core.sync.secretKeys().pendingKey(FakeKlavidorServer.url, 'sam@example.co'))?.format();
     world.server.loseSecretKeyCopy = true;
 
     await expectLater(add(), throwsA(isA<CoreFailure>().having((e) => e.code, 'code', 'secretKeyUnconfirmed')));
@@ -54,7 +54,7 @@ void main() {
     final key = (await world.call('secretKeyStart'))['secretKey']! as String;
     Future<Object?> add() => world.call('secretKeyAdd', {'lastGroup': key.split('-').last, 'proof': rotationCode});
     Future<List<String>> aside() async => [
-      for (final kept in await world.core.sync.secretKeys().pendingKeys(FakeKemlockServer.url, 'sam@example.co')) kept.format(),
+      for (final kept in await world.core.sync.secretKeys().pendingKeys(FakeKlavidorServer.url, 'sam@example.co')) kept.format(),
     ];
 
     // Refused the first time it is sent: the account has nothing of it
@@ -140,7 +140,7 @@ void main() {
       await world.expectWorks(keyVersion: 1);
       expect(await world.pending(), isTrue);
       // Signing in again is told to keep both until it shows which work
-      expect(await world.core.call('checkServer', ['${FakeKemlockServer.url}']), {'ok': true, 'unsettled': true});
+      expect(await world.core.call('checkServer', ['${FakeKlavidorServer.url}']), {'ok': true, 'unsettled': true});
 
       // The server holds the old keys, so what was kept for this try opens nothing: the page says to destroy it
       expect(await world.call('vaultKeyAbandon', {'page': rotationPage}), {'outcome': 'unused'});

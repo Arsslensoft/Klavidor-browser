@@ -64,9 +64,9 @@ describe('the lock-watch port', () => {
 
   it('is kept for extension pages so a worker restart prompts a lock re-check (B-1)', () => {
     const keysPage = {
-      id: 'kemlockid',
-      url: 'chrome-extension://kemlockid/src/keys/index.html',
-      origin: 'chrome-extension://kemlockid',
+      id: 'klavidorid',
+      url: 'chrome-extension://klavidorid/src/keys/index.html',
+      origin: 'chrome-extension://klavidorid',
     }
     for (const sender of [popup, setup, keysPage]) {
       const { port, listeners } = portFrom(sender)
@@ -78,9 +78,9 @@ describe('the lock-watch port', () => {
 
   it('is closed for menu, offscreen, web pages, another port name, no sender, or another extension (B-1)', () => {
     const offscreen = {
-      id: 'kemlockid',
-      url: 'chrome-extension://kemlockid/src/offscreen/index.html',
-      origin: 'chrome-extension://kemlockid',
+      id: 'klavidorid',
+      url: 'chrome-extension://klavidorid/src/offscreen/index.html',
+      origin: 'chrome-extension://klavidorid',
     }
     for (const sender of [menuFrame, offscreen, content('https://evil.example/'), undefined]) {
       const { port, listeners } = portFrom(sender)

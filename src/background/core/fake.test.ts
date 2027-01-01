@@ -68,7 +68,7 @@ describe('codes', () => {
     })
     expect((await core.logins()).find((l) => l.id === login.id)?.codeId).toBe(code.id)
     await expect(core.addCode(link)).rejects.toMatchObject({
-      name: 'KemlockError',
+      name: 'KlavidorError',
       message: 'duplicate',
     })
     await expect(core.addCode('https://example.com')).rejects.toMatchObject({ message: 'badLink' })
@@ -76,7 +76,7 @@ describe('codes', () => {
 
   it('reads a fake QR image', async () => {
     const core = new FakeCore()
-    expect(await core.readQr('data:image/png;kemlock-fake-qr,otpauth%3A%2F%2Ftotp%2Fx')).toBe(
+    expect(await core.readQr('data:image/png;klavidor-fake-qr,otpauth%3A%2F%2Ftotp%2Fx')).toBe(
       'otpauth://totp/x',
     )
     expect(await core.readQr('data:image/png;base64,AAAA')).toBeNull()
@@ -417,7 +417,7 @@ describe('the pretend sync', () => {
     await core.unlock('correct horse')
     expect(await core.syncStatus()).toBeNull()
     expect(
-      await core.signInKemlock({ server: 'https://k.example', email: 'a@b.c', password: 'bad' }),
+      await core.signInKlavidor({ server: 'https://k.example', email: 'a@b.c', password: 'bad' }),
     ).toMatchObject({ step: 'error', problem: 'auth' })
     expect(
       await core.signInWebdav({ folder: 'https://dav.example/k', username: 'u', password: 'p' }),
@@ -426,7 +426,7 @@ describe('the pretend sync', () => {
       step: 'done',
     })
     expect(
-      await core.signInKemlock({ server: 'https://k.example', email: 'second@x.y', password: 'p' }),
+      await core.signInKlavidor({ server: 'https://k.example', email: 'second@x.y', password: 'p' }),
     ).toMatchObject({ step: 'second' })
     expect(await core.checkServer('https://k.example')).toEqual({ ok: true })
     expect(await core.checkServer('http://k.example')).toEqual({
@@ -438,7 +438,7 @@ describe('the pretend sync', () => {
   it('syncs, and stops with a problem when told to', async () => {
     const core = new FakeCore({ sample: true, now: () => 77 })
     await core.unlock('correct horse')
-    await core.signInKemlock({ server: 'https://k.example', email: 'a@b.c', password: 'p' })
+    await core.signInKlavidor({ server: 'https://k.example', email: 'a@b.c', password: 'p' })
     expect(await core.syncNow()).toMatchObject({ lastSync: 77 })
     core.syncProblem = 'sessionEnded'
     expect(await core.syncNow()).toMatchObject({ problem: 'sessionEnded' })
@@ -452,7 +452,7 @@ describe('the pretend sync', () => {
   it('stops at the removal guard until it is answered with Keep or Remove', async () => {
     const core = new FakeCore({ sample: true, now: () => 77 })
     await core.unlock('correct horse')
-    await core.signInKemlock({ server: 'https://k.example', email: 'a@b.c', password: 'p' })
+    await core.signInKlavidor({ server: 'https://k.example', email: 'a@b.c', password: 'p' })
     core.guard = { count: 6, scope: 22, items: [{ name: 'GitHub', kind: 'code' }] }
     expect(await core.syncNow()).toMatchObject({
       problem: 'removals',
@@ -476,16 +476,16 @@ describe('the pretend sync', () => {
   it('signs in by SSO or a passkey as a password does', async () => {
     const core = new FakeCore({ sample: true })
     await core.unlock('correct horse')
-    expect(await core.signInKemlockSso({ server: 'https://k.example', email: 'a@b.c' })).toMatchObject({
+    expect(await core.signInKlavidorSso({ server: 'https://k.example', email: 'a@b.c' })).toMatchObject({
       step: 'done',
       status: { place: 'kemlock', account: 'a@b.c' },
     })
-    expect(await core.signInKemlockPasskey({ server: 'https://k.example' })).toMatchObject({
+    expect(await core.signInKlavidorPasskey({ server: 'https://k.example' })).toMatchObject({
       step: 'done',
       status: { place: 'kemlock' },
     })
     core.waysStep = { step: 'error', problem: 'cancelled' }
-    expect(await core.signInKemlockSso({ server: 'https://k.example' })).toEqual({
+    expect(await core.signInKlavidorSso({ server: 'https://k.example' })).toEqual({
       step: 'error',
       problem: 'cancelled',
     })

@@ -54,7 +54,7 @@ export function sendSummary(send: SendView): string {
 }
 
 const placeNames: Record<SyncPlace, string> = {
-  kemlock: 'popup_placeKemlock',
+  kemlock: 'popup_placeKlavidor',
   webdav: 'popup_placeWebdav',
 }
 
@@ -80,7 +80,7 @@ export function sendProblemText(failure: SendFailure, received = false): string 
   switch (failure.problem) {
     case 'noSync':
       return failure.place === undefined || failure.place === null
-        ? t('sends_needsKemlock')
+        ? t('sends_needsKlavidor')
         : t('sends_otherPlace', t(placeNames[failure.place]))
     case 'away':
       return t('sends_away', failure.since === undefined ? '' : formatClock(failure.since))

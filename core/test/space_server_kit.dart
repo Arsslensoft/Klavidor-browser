@@ -1,5 +1,5 @@
 // What a whole space run from the extension needs: a fake space server, a space on it and the service over it. The server, the
-// manifest crypto and the rig are kemlock_core's (test/features/spaces/server_spaces_staging_test.dart), which a package can't
+// manifest crypto and the rig are klavidor_core's (test/features/spaces/server_spaces_staging_test.dart), which a package can't
 // import from another's tests.
 import 'dart:convert';
 import 'dart:typed_data';
@@ -7,38 +7,38 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kemlock_core/crypto/account/bundle.dart';
-import 'package:kemlock_core/crypto/account/encoding.dart';
-import 'package:kemlock_core/crypto/account/kem1.dart';
-import 'package:kemlock_core/crypto/account/kx1.dart';
-import 'package:kemlock_core/crypto/account/manifest.dart';
-import 'package:kemlock_core/crypto/account/manifest_compare.dart';
-import 'package:kemlock_core/crypto/account/sig1.dart';
-import 'package:kemlock_core/crypto/bytes.dart' show constantTimeEquals;
-import 'package:kemlock_core/features/spaces/server_spaces.dart';
-import 'package:kemlock_core/features/spaces/space_chain.dart';
-import 'package:kemlock_core/features/spaces/space_head_store.dart';
-import 'package:kemlock_core/features/spaces/space_keys.dart';
-import 'package:kemlock_core/features/spaces/space_manifest.dart';
-import 'package:kemlock_core/features/spaces/space_restore.dart';
-import 'package:kemlock_core/features/spaces/space_seals.dart';
-import 'package:kemlock_core/features/spaces/space_state.dart';
-import 'package:kemlock_core/features/spaces/space_verify.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_account.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_api.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_cache.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_files.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_kinds.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_models.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_move.dart' show kmCopyKey;
-import 'package:kemlock_core/features/sync/kemlock/km_session.dart';
-import 'package:kemlock_core/features/sync/sync.dart';
-import 'package:kemlock_core/features/sync/sync_merge.dart';
-import 'package:kemlock_core/models/login.dart';
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/platform.dart' show CoreData;
-import 'package:kemlock_extension_core/src/spaces_service.dart';
-import 'package:kemlock_extension_core/src/storage_area.dart';
+import 'package:klavidor_core/crypto/account/bundle.dart';
+import 'package:klavidor_core/crypto/account/encoding.dart';
+import 'package:klavidor_core/crypto/account/kem1.dart';
+import 'package:klavidor_core/crypto/account/kx1.dart';
+import 'package:klavidor_core/crypto/account/manifest.dart';
+import 'package:klavidor_core/crypto/account/manifest_compare.dart';
+import 'package:klavidor_core/crypto/account/sig1.dart';
+import 'package:klavidor_core/crypto/bytes.dart' show constantTimeEquals;
+import 'package:klavidor_core/features/spaces/server_spaces.dart';
+import 'package:klavidor_core/features/spaces/space_chain.dart';
+import 'package:klavidor_core/features/spaces/space_head_store.dart';
+import 'package:klavidor_core/features/spaces/space_keys.dart';
+import 'package:klavidor_core/features/spaces/space_manifest.dart';
+import 'package:klavidor_core/features/spaces/space_restore.dart';
+import 'package:klavidor_core/features/spaces/space_seals.dart';
+import 'package:klavidor_core/features/spaces/space_state.dart';
+import 'package:klavidor_core/features/spaces/space_verify.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_account.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_api.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_cache.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_files.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_kinds.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_models.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_move.dart' show kmCopyKey;
+import 'package:klavidor_core/features/sync/klavidor/km_session.dart';
+import 'package:klavidor_core/features/sync/sync.dart';
+import 'package:klavidor_core/features/sync/sync_merge.dart';
+import 'package:klavidor_core/models/login.dart';
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/platform.dart' show CoreData;
+import 'package:klavidor_extension_core/src/spaces_service.dart';
+import 'package:klavidor_extension_core/src/storage_area.dart';
 
 import 'space_chain_kit.dart';
 import 'support.dart';
@@ -559,17 +559,17 @@ class FakeSpaceHost implements SpacesHost {
   final Map<String, ScopeState> scopeStates = {};
 
   @override
-  KemlockTarget? get kemlockTarget => syncSettings.kemlock;
+  KlavidorTarget? get klavidorTarget => syncSettings.klavidor;
 
   @override
   Future<void> saveSyncSettings(SyncSettings next) async => syncSettings = next;
 
   @override
   SyncSettings syncSettings = SyncSettings().copyWith(
-    kemlock: const KemlockTarget(
+    klavidor: const KlavidorTarget(
       accountId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
       email: 'sam@example.co',
-      servers: [KemlockServer(url: 'https://kem.example.com', role: KemlockServer.home)],
+      servers: [KlavidorServer(url: 'https://kem.example.com', role: KlavidorServer.home)],
       deviceId: 'device',
     ),
   );

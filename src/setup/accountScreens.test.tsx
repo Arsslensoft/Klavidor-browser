@@ -258,7 +258,7 @@ describe('making an account', () => {
     await click('Create the account')
     await finish()
     await click('Sign in with this address')
-    expect(ask).toHaveBeenCalledWith('signInKemlock', {
+    expect(ask).toHaveBeenCalledWith('signInKlavidor', {
       server: 'https://km.example',
       email: 'sam@example.com',
       password,

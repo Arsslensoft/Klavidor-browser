@@ -17,25 +17,25 @@ import {
 
 /** The files tab, as the browser reports a message from it. */
 const filesTab = {
-  id: 'kemlockid',
-  url: 'chrome-extension://kemlockid/src/files/index.html',
-  origin: 'chrome-extension://kemlockid',
+  id: 'klavidorid',
+  url: 'chrome-extension://klavidorid/src/files/index.html',
+  origin: 'chrome-extension://klavidorid',
 }
 /** The preview tab, as the browser reports a message from it. */
 const previewTab = {
-  id: 'kemlockid',
-  url: 'chrome-extension://kemlockid/src/preview/index.html',
-  origin: 'chrome-extension://kemlockid',
+  id: 'klavidorid',
+  url: 'chrome-extension://klavidorid/src/preview/index.html',
+  origin: 'chrome-extension://klavidorid',
 }
 const transferTab = {
-  id: 'kemlockid',
-  url: 'chrome-extension://kemlockid/src/transfer/index.html',
-  origin: 'chrome-extension://kemlockid',
+  id: 'klavidorid',
+  url: 'chrome-extension://klavidorid/src/transfer/index.html',
+  origin: 'chrome-extension://klavidorid',
 }
 const sendsTab = {
-  id: 'kemlockid',
-  url: 'chrome-extension://kemlockid/src/sends/index.html',
-  origin: 'chrome-extension://kemlockid',
+  id: 'klavidorid',
+  url: 'chrome-extension://klavidorid/src/sends/index.html',
+  origin: 'chrome-extension://klavidorid',
 }
 
 let h: Harness
@@ -48,7 +48,7 @@ afterEach(() => {
   h.done()
 })
 
-const syncsWithKemlock = () => {
+const syncsWithKlavidor = () => {
   h.core.disk.sync = { place: 'kemlock', server: 'https://kem.example', running: false }
 }
 
@@ -113,7 +113,7 @@ const download = async (
 }
 
 describe('a File item', () => {
-  beforeEach(syncsWithKemlock)
+  beforeEach(syncsWithKlavidor)
 
   it('is staged in pieces, saved, listed, revealed, and read back piece by piece', async () => {
     const bytes = bytesOf(itemFileChunkBytes * 2 + 5)
@@ -227,7 +227,7 @@ describe('a File item', () => {
 })
 
 describe('attachments', () => {
-  beforeEach(syncsWithKemlock)
+  beforeEach(syncsWithKlavidor)
 
   it('are staged, attached to a note with their size and hash, read back, and removed', async () => {
     const note = await saveNote()
@@ -341,7 +341,7 @@ describe('attachments', () => {
 })
 
 describe('attaching when some files do not go up', () => {
-  beforeEach(syncsWithKemlock)
+  beforeEach(syncsWithKlavidor)
 
   it('answers the note with the handles that did not, which stay staged to try again', async () => {
     const note = await saveNote()
@@ -406,7 +406,7 @@ describe('attaching when some files do not go up', () => {
 })
 
 describe('staging', () => {
-  beforeEach(syncsWithKemlock)
+  beforeEach(syncsWithKlavidor)
 
   it('answers a handle and the bytes staged so far, and lets a file go', async () => {
     const first = await h.ok<{ handle: string; length: number }>(
@@ -486,7 +486,7 @@ describe('staging', () => {
 
 describe('without Klavidor Server', () => {
   it('lists the files and does nothing else with them', async () => {
-    syncsWithKemlock()
+    syncsWithKlavidor()
     const file = await makeFile()
     const note = await saveNote()
     const attached = await h.ok<NoteFull>(
@@ -530,7 +530,7 @@ describe('without Klavidor Server', () => {
   })
 
   it('refuses a file with the item when the vault stopped syncing in between', async () => {
-    syncsWithKemlock()
+    syncsWithKlavidor()
     const handle = await stage(bytesOf(4))
     h.core.fileSync = 'readOnly'
     expect(await saveFile(null, { name: 'x', staged: { handle, name: 'x.txt' } })).toEqual({
@@ -553,7 +553,7 @@ describe('without Klavidor Server', () => {
 })
 
 describe('who may ask', () => {
-  beforeEach(syncsWithKemlock)
+  beforeEach(syncsWithKlavidor)
 
   const refused = { ok: false, error: 'refused' }
 
@@ -712,7 +712,7 @@ describe('the port the files tab and the popup hold', () => {
   })
 
   describe('closing', () => {
-    beforeEach(syncsWithKemlock)
+    beforeEach(syncsWithKlavidor)
 
     it('lets go of the files the files tab staged and did not use', async () => {
       const tab = portFrom(filesTab)

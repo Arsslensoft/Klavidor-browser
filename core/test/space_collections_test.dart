@@ -1,18 +1,18 @@
 // Moving an item of a server space to another collection of the same space (SP-L1; the web vault's `recollect`): the item keeps its id
 // and its space, the scope state names the new collection and the item is stamped changed, so the next run writes it there. It needs
 // edit on both collections, and an item whose password or passkey key is hidden from the account stays hidden.
-import 'package:kemlock_core/features/spaces/space_scope.dart' show spaceCollectionsOf, withSpaceCollections;
-import 'package:kemlock_core/features/spaces/space_state.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_session.dart' show keyKemlockAccount;
-import 'package:kemlock_core/features/sync/sync_merge.dart' show Lists;
-import 'package:kemlock_core/models/item_link.dart';
-import 'package:kemlock_core/models/login.dart';
-import 'package:kemlock_core/models/otp_account.dart';
-import 'package:kemlock_core/models/passkey.dart';
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/failure.dart';
-import 'package:kemlock_extension_core/src/spaces_service.dart';
-import 'package:kemlock_extension_core/src/storage_area.dart';
+import 'package:klavidor_core/features/spaces/space_scope.dart' show spaceCollectionsOf, withSpaceCollections;
+import 'package:klavidor_core/features/spaces/space_state.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_session.dart' show keyKlavidorAccount;
+import 'package:klavidor_core/features/sync/sync_merge.dart' show Lists;
+import 'package:klavidor_core/models/item_link.dart';
+import 'package:klavidor_core/models/login.dart';
+import 'package:klavidor_core/models/otp_account.dart';
+import 'package:klavidor_core/models/passkey.dart';
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/failure.dart';
+import 'package:klavidor_extension_core/src/spaces_service.dart';
+import 'package:klavidor_extension_core/src/storage_area.dart';
 import 'package:test/test.dart';
 
 import 'chain_kit.dart';
@@ -154,7 +154,7 @@ void main() {
     verifiedFor(bob, login: team);
     final extra = withSpaceCollections(const {}, {'l1': team});
     // The new id is made with a key of the account this browser holds
-    await core.vault.vault.saveEncryptedValue(keyKemlockAccount, (await newAccount()).toJson(), core.vault.session!);
+    await core.vault.vault.saveEncryptedValue(keyKlavidorAccount, (await newAccount()).toJson(), core.vault.session!);
     spaces.startSync();
 
     final taken = await spaces.withIdsTaken(space, core.vault.lists, extra, ['l1']);

@@ -3,7 +3,7 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import type { KeyView } from '../../shared/keys-api'
-import { KemlockIcon } from '../../shared/brand/brand'
+import { KlavidorIcon } from '../../shared/brand/brand'
 import {
   Button,
   Confirm,
@@ -207,7 +207,7 @@ export function KeyPage(props: {
       <div class="screen">
         <header class="bar">
           <IconButton icon="back" label={t('popup_back')} onClick={props.onBack} />
-          <KemlockIcon size={24} class="mark" />
+          <KlavidorIcon size={24} class="mark" />
           <h1>{t('keys_title')}</h1>
         </header>
         <div class="body">
@@ -283,7 +283,7 @@ export function KeyPage(props: {
     <div class="screen">
       <header class="bar login-bar">
         <IconButton icon="back" label={t('popup_back')} onClick={props.onBack} />
-        <KemlockIcon size={24} class="mark" />
+        <KlavidorIcon size={24} class="mark" />
         <Tile name={item.name} size={32} />
         <h1 class="login-title">{item.name}</h1>
         <IconButton icon="trash" label={t('keys_deleteKey')} onClick={() => setDeleting(true)} />

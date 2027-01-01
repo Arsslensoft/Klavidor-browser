@@ -3,14 +3,14 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:kemlock_core/features/sync/sync_merge.dart' show Lists;
-import 'package:kemlock_core/models/item_link.dart';
-import 'package:kemlock_core/models/login.dart';
-import 'package:kemlock_core/models/secure_note.dart';
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/failure.dart';
-import 'package:kemlock_extension_core/src/storage_area.dart';
-import 'package:kemlock_extension_core/src/vault_service.dart' show comparableSecret, keyExtensionReportIgnores;
+import 'package:klavidor_core/features/sync/sync_merge.dart' show Lists;
+import 'package:klavidor_core/models/item_link.dart';
+import 'package:klavidor_core/models/login.dart';
+import 'package:klavidor_core/models/secure_note.dart';
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/failure.dart';
+import 'package:klavidor_extension_core/src/storage_area.dart';
+import 'package:klavidor_extension_core/src/vault_service.dart' show comparableSecret, keyExtensionReportIgnores;
 import 'package:test/test.dart';
 
 import 'support.dart';
@@ -1029,9 +1029,9 @@ void main() {
       expect(await object(core, 'checkServer', ['http://k.example']), {'ok': false, 'problem': 'insecure'});
       expect(await object(core, 'checkServer', ['ftp://k.example']), containsPair('ok', false));
       final signIns = {
-        'signInKemlock': {'server': 'http://k.example', 'email': 'a@b.c', 'password': 'p'},
-        'signInKemlockSso': {'server': 'http://k.example'},
-        'signInKemlockPasskey': {'server': 'http://k.example'},
+        'signInKlavidor': {'server': 'http://k.example', 'email': 'a@b.c', 'password': 'p'},
+        'signInKlavidorSso': {'server': 'http://k.example'},
+        'signInKlavidorPasskey': {'server': 'http://k.example'},
         'signInWebdav': {'folder': 'http://dav.example/k', 'username': 'u', 'password': 'p'},
       };
       for (final MapEntry(:key, :value) in signIns.entries) {

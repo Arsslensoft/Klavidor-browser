@@ -540,7 +540,7 @@ describe('the right-click menu for a card and an identity', () => {
   it('fills the one card there is', async () => {
     await saveCard()
     await report(shop, cardFields)
-    await click('kemlock-fill-card')
+    await click('klavidor-fill-card')
     expect(fills()).toHaveLength(5)
   })
 
@@ -548,14 +548,14 @@ describe('the right-click menu for a card and an identity', () => {
     await saveCard()
     await saveCard({ name: 'Second', number: '5555555555554444' })
     await report(shop, cardFields)
-    await click('kemlock-fill-card')
+    await click('klavidor-fill-card')
     expect(fills()).toEqual([])
     expect(h.mock.sentToTabs.at(-1)).toMatchObject({ message: { kind: 'openMenu', fieldId: 'n' } })
 
     h.mock.sentToTabs.length = 0
     await h.ok({ kind: 'deleteCard', id: (await h.ok<CardView[]>({ kind: 'cards' }))[1].id })
     await report(plain, cardFields)
-    await click('kemlock-fill-card', 0, plain)
+    await click('klavidor-fill-card', 0, plain)
     expect(fills()).toEqual([])
     expect(h.mock.sentToTabs.at(-1)).toMatchObject({ message: { kind: 'openMenu' } })
   })
@@ -570,7 +570,7 @@ describe('the right-click menu for a card and an identity', () => {
       { id: 'g', kind: 'identity', part: 'givenName', group: '1' },
       { id: 'e', kind: 'identity', part: 'email', group: '1' },
     ])
-    await click('kemlock-fill-identity')
+    await click('klavidor-fill-identity')
     expect(
       fills()
         .map((sent) => sent.fieldId)
@@ -585,7 +585,7 @@ describe('the right-click menu for a card and an identity', () => {
       (sent.message as { kind: string }).kind === 'contextTarget'
         ? { fieldId: 'u', kind: 'username' }
         : undefined
-    await click('kemlock-fill-card')
+    await click('klavidor-fill-card')
     expect(kinds()).toEqual(['contextTarget'])
   })
 })

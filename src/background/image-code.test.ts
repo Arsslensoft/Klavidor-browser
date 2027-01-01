@@ -19,7 +19,7 @@ afterEach(() => {
 })
 
 const otpauth = 'otpauth://totp/Orbit:sam@example.com?secret=JBSWY3DPEHPK3PXP&issuer=Orbit'
-const fake = (text: string) => `data:image/png;kemlock-fake-qr,${encodeURIComponent(text)}`
+const fake = (text: string) => `data:image/png;klavidor-fake-qr,${encodeURIComponent(text)}`
 const tab = () => h.mock.tabs.get(7) as chrome.tabs.Tab
 
 const click = (info: Partial<chrome.contextMenus.OnClickData>) =>
@@ -33,13 +33,13 @@ const click = (info: Partial<chrome.contextMenus.OnClickData>) =>
   )
 const take = (which: 'link' | 'migration') =>
   h.send<ImageCodeTaken | null>({ kind: 'takeImageCode', which })
-const said = () => h.mock.notifications.get('kemlock-image-code')
+const said = () => h.mock.notifications.get('klavidor-image-code')
 
 describe('an image that holds an MFA code', () => {
   it('opens the popup with the code to add, from a data address', async () => {
     await click({ srcUrl: fake(otpauth) })
     expect(h.mock.createdTabs).toEqual([
-      'chrome-extension://kemlockid/src/popup/index.html?tabId=7',
+      'chrome-extension://klavidorid/src/popup/index.html?tabId=7',
     ])
     expect(said()).toBeUndefined()
     const taken = await take('link')
@@ -270,7 +270,7 @@ describe('a Google Authenticator export in an image', () => {
   it('opens the transfer tab, and is held for it, not for Add a code', async () => {
     await click({ srcUrl: fake('otpauth-migration://offline?data=CjEKCkhlbGxvId6tvu8') })
     expect(h.mock.createdTabs).toEqual([
-      'chrome-extension://kemlockid/src/transfer/index.html#import',
+      'chrome-extension://klavidorid/src/transfer/index.html#import',
     ])
     expect(await take('link')).toEqual({ ok: true, value: null })
   })
@@ -285,7 +285,7 @@ describe('who may take a held code', () => {
       ok: false,
       error: 'refused',
     })
-    const transfer = { ...popup, url: 'chrome-extension://kemlockid/src/transfer/index.html' }
+    const transfer = { ...popup, url: 'chrome-extension://klavidorid/src/transfer/index.html' }
     expect(await h.send({ kind: 'takeImageCode', which: 'migration' }, transfer)).toEqual({
       ok: true,
       value: null,

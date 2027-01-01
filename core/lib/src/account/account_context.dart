@@ -2,17 +2,17 @@
 // words an approval is shown in. The connection renews the access token and seals each new session before it is used (KmConnection).
 import 'dart:typed_data';
 
-import 'package:kemlock_core/core/public_suffix_list.dart';
-import 'package:kemlock_core/crypto/account/bundle.dart' show KeyBundle;
-import 'package:kemlock_core/crypto/account/encoding.dart';
-import 'package:kemlock_core/crypto/account/secret_key.dart';
-import 'package:kemlock_core/crypto/account/sig2.dart' show SigSuite;
-import 'package:kemlock_core/features/sync/kemlock/km_account.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_account_changes.dart' show KmAccountError, KmAccountIssue;
-import 'package:kemlock_core/features/sync/kemlock/km_api.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_approvals.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_passkey.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_secret_key_store.dart';
+import 'package:klavidor_core/core/public_suffix_list.dart';
+import 'package:klavidor_core/crypto/account/bundle.dart' show KeyBundle;
+import 'package:klavidor_core/crypto/account/encoding.dart';
+import 'package:klavidor_core/crypto/account/secret_key.dart';
+import 'package:klavidor_core/crypto/account/sig2.dart' show SigSuite;
+import 'package:klavidor_core/features/sync/klavidor/km_account.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_account_changes.dart' show KmAccountError, KmAccountIssue;
+import 'package:klavidor_core/features/sync/klavidor/km_api.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_approvals.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_passkey.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_secret_key_store.dart';
 
 import '../failure.dart';
 import 'kit_pieces.dart';
@@ -156,7 +156,7 @@ String? _slugRefusal(String? slug) {
 }
 
 /// The code a 400 or 422 stands for. Matches a known problem `type` [slug] first; otherwise most are `badRequest`, and the refusals of
-/// a fresh proof (`crates/kemlock-api-kem/src/routes/two_step.rs`) have words of their own, so the page says what to do instead of a
+/// a fresh proof (`crates/klavidor-api-kem/src/routes/two_step.rs`) have words of their own, so the page says what to do instead of a
 /// generic refusal.
 String _refusal(String? detail, {String? slug}) {
   final bySlug = _slugRefusal(slug);

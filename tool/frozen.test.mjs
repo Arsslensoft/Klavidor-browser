@@ -40,7 +40,7 @@ const stored = {
   'src/shared/theme.ts': [`${old}_theme`],
   'core/lib/src/js/device_keys.dart': [`${old}-device-keys`],
   'core/lib/src/js/file_blobs.dart': [`${old}-item-files`],
-  'core/lib/src/kemlock_pins.dart': [`backmycodes_${old}_pins`],
+  'core/lib/src/klavidor_pins.dart': [`backmycodes_${old}_pins`],
   // These two gained the prefix: without it no new worker read them back, so nothing kept under the old names could be lost
   'core/lib/src/spaces_service.dart': [
     `backmycodes_${old}_spaces_older`,

@@ -11,7 +11,7 @@ type Script = chrome.scripting.RegisteredContentScript
 const unknownProperty =
   /unexpected|unknown|unrecognized|unsupported|not supported|property|\bkey\b/i
 
-export const contentScriptId = 'kemlock-content'
+export const contentScriptId = 'klavidor-content'
 /** The built content script (tool/build.mjs). */
 export const contentScriptFile = 'content.js'
 

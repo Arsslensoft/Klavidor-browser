@@ -1,10 +1,10 @@
-// The account's sign-in credentials (crates/kemlock-api-kem/src/routes/profile.rs and account.rs, and the web vault's
+// The account's sign-in credentials (crates/klavidor-api-kem/src/routes/profile.rs and account.rs, and the web vault's
 // `features/account/profileModel.ts`, `reauth.ts`): changing the master password, changing the sign-in address, and erasing the
 // account. Each takes the password again as a fresh OPAQUE login (the last two messages of it), and a change makes the OPAQUE record
 // again under the new password (or the new address, which OPAQUE binds the record to) and wraps the open root key under it; the root
 // key itself does not change, so nothing else in the vault is touched. The password goes nowhere but into the key derivation.
 //
-// The proof and the new record are Kemlock-core's (`KmAccountChanges`, docs/opaque2-pq-spec.md 4.9): the protocol and epoch come
+// The proof and the new record are Klavidor-core's (`KmAccountChanges`, docs/opaque2-pq-spec.md 4.9): the protocol and epoch come
 // from the server's profile, read anew each time, the account keeps its protocol, and an `opaque2` key is checked against the
 // server's identity key, the one this browser remembers when it has one.
 //
@@ -12,17 +12,17 @@
 // account that says it has one and whose key isn't held is asked for nothing (`secretKeyRequired`).
 import 'dart:typed_data';
 
-import 'package:kemlock_core/crypto/account/argon2id.dart';
-import 'package:kemlock_core/crypto/account/encoding.dart';
-import 'package:kemlock_core/crypto/account/secret_key.dart';
-import 'package:kemlock_core/crypto/account/secret_key_copy.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_account_changes.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_api.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_auth_api.dart' show KmPasskeyOptions;
-import 'package:kemlock_core/features/sync/kemlock/km_fresh_proof.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_passkey.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_session.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_signin.dart';
+import 'package:klavidor_core/crypto/account/argon2id.dart';
+import 'package:klavidor_core/crypto/account/encoding.dart';
+import 'package:klavidor_core/crypto/account/secret_key.dart';
+import 'package:klavidor_core/crypto/account/secret_key_copy.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_account_changes.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_api.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_auth_api.dart' show KmPasskeyOptions;
+import 'package:klavidor_core/features/sync/klavidor/km_fresh_proof.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_passkey.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_session.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_signin.dart';
 
 import '../failure.dart';
 import 'account_context.dart';
@@ -146,7 +146,7 @@ Future<KmSecretKeyV2?> _keyFor(AccountContext c, int version) async {
   return await accountSecretKey(c) ?? (throw const CoreFailure('secretKeyRequired'));
 }
 
-/// Kemlock-core's engine for the account's password work. One engine makes a proof and the record that follows it.
+/// Klavidor-core's engine for the account's password work. One engine makes a proof and the record that follows it.
 KmAccountChanges _changes(
   AccountContext c, {
   Argon2idRunner argon2 = isolateArgon2id,
@@ -253,7 +253,7 @@ Future<Map<String, Object?>> webauthnProof(AccountContext c, {KmPasskeyAsserter?
 
 /// The fresh proof a request that takes one carries: a WebAuthn assertion (`{webauthn: ...}`), the password as a fresh OPAQUE login
 /// (`{password: {loginState, finalization}}`), else the code typed (a mailed code, an authenticator code or the recovery code), else
-/// null. Built through [KmFreshProof] so the wire format matches `kemlock-core`.
+/// null. Built through [KmFreshProof] so the wire format matches `klavidor-core`.
 Future<Object?> freshProof(
   AccountContext c, {
   String? code,

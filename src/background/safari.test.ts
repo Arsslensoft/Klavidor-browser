@@ -92,7 +92,7 @@ describe('the content script in the spellings of each browser', () => {
     expect(mock.registered.size).toBe(0)
   })
 
-  const there = ["Duplicate script ID 'kemlock-content'", 'A script with this id already exists']
+  const there = ["Duplicate script ID 'klavidor-content'", 'A script with this id already exists']
   it.each(there)('takes a script that is there already as registered: %s', async (message) => {
     const tries = refuse(1, message)
     expect(await syncContentScripts()).toBe(true)
@@ -120,7 +120,7 @@ describe('the hooks the core is given', () => {
     const hooks = browserHooks()
     expect(typeof hooks.launchWebAuthFlow).toBe('function')
     expect(typeof hooks.passkeyAssertion).toBe('function')
-    expect(hooks.redirectUrl).toBe('https://kemlockid.chromiumapp.org/')
+    expect(hooks.redirectUrl).toBe('https://klavidorid.chromiumapp.org/')
   })
 
   it('are none in Safari, so the core offers neither SSO nor a passkey', () => {
@@ -206,7 +206,7 @@ describe('the whole background with what Safari lacks taken away', () => {
       { id: 'p', kind: 'password' },
     ])
     const sender = {
-      id: 'kemlockid',
+      id: 'klavidorid',
       url,
       origin: 'https://accounts.orbit-cloud.com',
       tab: { id: 7 } as chrome.tabs.Tab,
@@ -227,8 +227,8 @@ describe('the whole background with what Safari lacks taken away', () => {
         token,
       },
       {
-        id: 'kemlockid',
-        url: 'chrome-extension://kemlockid/src/menu/index.html',
+        id: 'klavidorid',
+        url: 'chrome-extension://klavidorid/src/menu/index.html',
         tab: { id: 7 } as chrome.tabs.Tab,
         frameId: 9,
       },
@@ -241,7 +241,7 @@ describe('the whole background with what Safari lacks taken away', () => {
     expect(mock.session.has('kemlock_recent')).toBe(false)
     expect(mock.session.has('kemlock.sessionKey')).toBe(false)
     expect(mock.session.has('kemlock_clipboard')).toBe(false)
-    expect(mock.session.has('kemlock_clipboard_key')).toBe(false)
+    expect(mock.session.has('klavidor_clipboard_key')).toBe(false)
     h.done()
   })
 
@@ -259,7 +259,7 @@ describe('the whole background with what Safari lacks taken away', () => {
     const login = (await h.ok<{ id: string }[]>({ kind: 'logins' }, popup))[0]!
     const code = (await h.ok<{ id: string }[]>({ kind: 'codes' }, popup))[0]!
     const sender = {
-      id: 'kemlockid',
+      id: 'klavidorid',
       url,
       origin: 'https://accounts.orbit-cloud.com',
       tab: { id: 7 } as chrome.tabs.Tab,

@@ -3,10 +3,10 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:kemlock_core/crypto/bytes.dart';
-import 'package:kemlock_core/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock_core/crypto/keys/pgp.dart' as pgp;
-import 'package:kemlock_core/features/keys/key_bridge.dart' show userIdAddress;
+import 'package:klavidor_core/crypto/bytes.dart';
+import 'package:klavidor_core/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor_core/crypto/keys/pgp.dart' as pgp;
+import 'package:klavidor_core/features/keys/key_bridge.dart' show userIdAddress;
 
 import 'failure.dart';
 

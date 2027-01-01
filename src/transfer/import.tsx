@@ -628,7 +628,7 @@ function Review(props: {
         {props.opened.imagesUnread !== undefined && props.opened.imagesUnread > 0 && (
           <Notice kind="warn">{tCount('transfer_unread_images', props.opened.imagesUnread)}</Notice>
         )}
-        {!props.opened.encrypted && preview.format !== 'qr' && preview.format !== 'kemlockQr' && (
+        {!props.opened.encrypted && preview.format !== 'qr' && preview.format !== 'klavidorQr' && (
           <p class="muted small">{t('transfer_review_plainNote')}</p>
         )}
       </div>

@@ -1039,12 +1039,12 @@ export class Background {
         return core.syncStatus()
       },
       // Where the vault syncs is changed only by someone who knows its password, when it asks for that
-      signInKemlock: async ({ server, email, password, secretKey, repromptPassword }, sender) => {
+      signInKlavidor: async ({ server, email, password, secretKey, repromptPassword }, sender) => {
         this.check(sender, pages)
         await this.needOpen()
         await this.requireReprompt({ password: repromptPassword })
         return this.afterSignIn(
-          await core.signInKemlock({
+          await core.signInKlavidor({
             server,
             email,
             password,
@@ -1062,25 +1062,25 @@ export class Background {
         await this.needOpen()
         await core.forgetServerProof(server, email)
       },
-      signInKemlockSso: async ({ server, email, secretKey, repromptPassword }, sender) => {
+      signInKlavidorSso: async ({ server, email, secretKey, repromptPassword }, sender) => {
         this.check(sender, pages)
         await this.needOpen()
         await this.requireReprompt({ password: repromptPassword })
-        if (core.signInKemlockSso === undefined) throw new BackgroundError('unsupported')
-        const step = await core.signInKemlockSso({
+        if (core.signInKlavidorSso === undefined) throw new BackgroundError('unsupported')
+        const step = await core.signInKlavidorSso({
           server,
           ...(email === undefined ? {} : { email }),
           ...(secretKey === undefined ? {} : { secretKey }),
         })
         return this.afterSignIn(this.withExtensionId(step))
       },
-      signInKemlockPasskey: async ({ server, email, secretKey, repromptPassword }, sender) => {
+      signInKlavidorPasskey: async ({ server, email, secretKey, repromptPassword }, sender) => {
         this.check(sender, pages)
         await this.needOpen()
         await this.requireReprompt({ password: repromptPassword })
-        if (core.signInKemlockPasskey === undefined) throw new BackgroundError('unsupported')
+        if (core.signInKlavidorPasskey === undefined) throw new BackgroundError('unsupported')
         return this.afterSignIn(
-          await core.signInKemlockPasskey({
+          await core.signInKlavidorPasskey({
             server,
             ...(email === undefined ? {} : { email }),
             ...(secretKey === undefined ? {} : { secretKey }),
@@ -2275,9 +2275,9 @@ export class Background {
   private async sayImage(problem: ImageProblem): Promise<void> {
     const text = (name: string): string => chrome.i18n.getMessage(name) || name
     await chrome.notifications
-      ?.create('kemlock-image-code', {
+      ?.create('klavidor-image-code', {
         type: 'basic',
-        iconUrl: chrome.runtime.getURL('icons/kemlock-128.png'),
+        iconUrl: chrome.runtime.getURL('icons/klavidor-128.png'),
         title: text('bgMenuAddCode'),
         message: text(`bgImage_${problem}`),
         priority: 1,
@@ -2552,9 +2552,9 @@ export class Background {
   private async sayCommand(name: string): Promise<void> {
     const text = (key: string): string => chrome.i18n.getMessage(key) || key
     await chrome.notifications
-      ?.create('kemlock-command', {
+      ?.create('klavidor-command', {
         type: 'basic',
-        iconUrl: chrome.runtime.getURL('icons/kemlock-128.png'),
+        iconUrl: chrome.runtime.getURL('icons/klavidor-128.png'),
         title: text('extName'),
         message: text(name),
         priority: 1,

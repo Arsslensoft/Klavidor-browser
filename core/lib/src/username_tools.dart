@@ -7,11 +7,11 @@
 // `forwarder_<problem>` for a service that could not make the alias (`ForwarderProblem` and `UsernameProblem` name them), with what the
 // service said, token left out, as the message.
 import 'package:http/http.dart' as http;
-import 'package:kemlock_core/features/generator/forwarders/forwarder.dart';
-import 'package:kemlock_core/features/generator/generator.dart' show SecureByteSource;
-import 'package:kemlock_core/features/generator/username_generator.dart';
-import 'package:kemlock_core/features/generator/username_service.dart';
-import 'package:kemlock_core/features/generator/username_settings.dart';
+import 'package:klavidor_core/features/generator/forwarders/forwarder.dart';
+import 'package:klavidor_core/features/generator/generator.dart' show SecureByteSource;
+import 'package:klavidor_core/features/generator/username_generator.dart';
+import 'package:klavidor_core/features/generator/username_service.dart';
+import 'package:klavidor_core/features/generator/username_settings.dart';
 
 import 'failure.dart';
 import 'sync_service.dart' show CoreDataAccess;

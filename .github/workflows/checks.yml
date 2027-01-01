@@ -26,7 +26,7 @@ on:
         type: boolean
         default: true
     secrets:
-      KEMLOCK_APP_TOKEN:
+      KLAVIDOR_APP_TOKEN:
         description: A read-only token for the Klavidor app's repository, when it is private
         required: false
 
@@ -194,14 +194,14 @@ jobs:
       - name: Can the app be read
         id: app
         env:
-          KEMLOCK_APP_TOKEN: ${{ secrets.KEMLOCK_APP_TOKEN }}
+          KLAVIDOR_APP_TOKEN: ${{ secrets.KLAVIDOR_APP_TOKEN }}
           GIT_TERMINAL_PROMPT: '0'
         run: |
           url="https://github.com/Arsslensoft/Klavidor.git"
-          if [ -n "${KEMLOCK_APP_TOKEN}" ] || git ls-remote --exit-code "${url}" HEAD >/dev/null 2>&1; then
+          if [ -n "${KLAVIDOR_APP_TOKEN}" ] || git ls-remote --exit-code "${url}" HEAD >/dev/null 2>&1; then
             echo "readable=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice title=Klavidor app::Its repository is not readable here (no KEMLOCK_APP_TOKEN): nothing to compare with"
+            echo "::notice title=Klavidor app::Its repository is not readable here (no KLAVIDOR_APP_TOKEN): nothing to compare with"
           fi
 
       # Only what the tests read, a few folders of the app's mobile/
@@ -209,8 +209,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Arsslensoft/Klavidor
-          token: ${{ secrets.KEMLOCK_APP_TOKEN || github.token }}
-          path: kemlock-app
+          token: ${{ secrets.KLAVIDOR_APP_TOKEN || github.token }}
+          path: klavidor-app
           persist-credentials: false
           sparse-checkout: |
             mobile/assets/brand
@@ -233,7 +233,7 @@ jobs:
       - if: steps.app.outputs.readable == 'true'
         name: Tests with the app's files
         env:
-          KEMLOCK_APP: ${{ github.workspace }}/kemlock-app
+          KLAVIDOR_APP: ${{ github.workspace }}/klavidor-app
         run: npm test
 
   # The three browsers' folders (Chrome's, Firefox's and Safari's), and Mozilla's linter over Firefox's (tool/lint-firefox.mjs). The
@@ -298,7 +298,7 @@ jobs:
 
       - name: The Xcode project
         env:
-          KEMLOCK_SAFARI_PLATFORMS: macos
+          KLAVIDOR_SAFARI_PLATFORMS: macos
         run: bash tool/safari/convert.sh dist/safari dist/safari-xcode
 
       - name: Build the app, unsigned
@@ -324,7 +324,7 @@ jobs:
   # (tests/e2e, playwright.config.ts): setup, the vault, sync, the popup and filling pages. The build
   # compiles the Dart core, so this job has the Dart SDK too. Chromium runs headed, under xvfb, as a
   # person would see it: extensions don't run in the old headless mode. The tests that need a real
-  # Klavidor Server skip themselves (KEMLOCK_SERVER_URL)
+  # Klavidor Server skip themselves (KLAVIDOR_SERVER_URL)
   #
   # The job runs in Playwright's own image, which has the Chromium its version drives (and xvfb and
   # the libraries), so nothing downloads a browser here. The image is pinned by its digest (the index

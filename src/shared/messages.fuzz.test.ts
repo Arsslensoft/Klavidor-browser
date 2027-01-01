@@ -349,7 +349,7 @@ const pageArgs: Record<string, Spec> = {
   rememberedSites: rec({ loginId: short(1) }),
   forgetSite: rec({ loginId: short(1), host: short(1) }),
   syncStatus: rec({}),
-  signInKemlock: rec({ server: address, email: short(1), password: free }),
+  signInKlavidor: rec({ server: address, email: short(1), password: free }),
   forgetServerIdentity: rec({ server: address }),
   forgetServerProof: rec({ server: address, email: short(1) }),
   acceptServedKeys: rec({
@@ -358,8 +358,8 @@ const pageArgs: Record<string, Spec> = {
   }),
   ownKeys: rec({}),
   answerHomeChange: rec({ key: fc.string({ minLength: 1, maxLength: 64 }), agree: fc.boolean() }),
-  signInKemlockSso: rec({ server: address }, { email: short() }),
-  signInKemlockPasskey: rec({ server: address }, { email: short() }),
+  signInKlavidorSso: rec({ server: address }, { email: short() }),
+  signInKlavidorPasskey: rec({ server: address }, { email: short() }),
   signInWebdav: rec({ folder: address, username: free, password: free }),
   answerStep: rec({ answer: stepAnswer }),
   checkServer: rec({ server: address }),
@@ -755,7 +755,7 @@ describe('parsePageMessage', () => {
           const server = `${scheme}://${rest}`
           expect(parsePageMessage({ kind: 'checkServer', server })).toBeNull()
           expect(
-            parsePageMessage({ kind: 'signInKemlock', server, email: 'a@b.c', password: 'p' }),
+            parsePageMessage({ kind: 'signInKlavidor', server, email: 'a@b.c', password: 'p' }),
           ).toBeNull()
         },
       ),

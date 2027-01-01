@@ -1,5 +1,5 @@
-import 'package:kemlock_core/features/sync/kemlock/km_signin.dart';
-import 'package:kemlock_extension_core/src/sync_service.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_signin.dart';
+import 'package:klavidor_extension_core/src/sync_service.dart';
 import 'package:test/test.dart';
 
 void main() {

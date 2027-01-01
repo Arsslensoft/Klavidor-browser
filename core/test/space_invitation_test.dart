@@ -1,5 +1,5 @@
 // An invitation says who sent it: the space's own name opens only once this account is confirmed.
-import 'package:kemlock_extension_core/src/failure.dart';
+import 'package:klavidor_extension_core/src/failure.dart';
 import 'package:test/test.dart';
 
 import 'space_server_kit.dart';

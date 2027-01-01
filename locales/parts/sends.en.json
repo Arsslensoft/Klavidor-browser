@@ -13,7 +13,7 @@
   "sends_lockedRetry": "I unlocked it",
   "sends_emptyTitle": "No Sends yet",
   "sends_emptyBody": "A Send is a text or a file that opens from a link until it is deleted, expires or has been opened as often as you allow. Klavidor Server can’t read it.",
-  "sends_needsKemlock": "Sends need Klavidor Server sync. You can still open a Send someone gave you.",
+  "sends_needsKlavidor": "Sends need Klavidor Server sync. You can still open a Send someone gave you.",
   "sends_otherPlace": "Sends need Klavidor Server sync, and this browser syncs with {place}. You can still open a Send someone gave you.",
   "sends_away": "Your home server is offline since {time}. Sends are kept there.",
   "sends_sessionEnded": "Klavidor Server ended this device’s session. Sign in again in the setup tab.",

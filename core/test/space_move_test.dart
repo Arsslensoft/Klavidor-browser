@@ -1,9 +1,9 @@
 // What this browser takes once a WebDAV space has moved to Klavidor Server: the server's copy, and everything done here while the
 // move was running, which that copy was made without.
-import 'package:kemlock_core/features/sync/sync_merge.dart';
-import 'package:kemlock_core/models/safe_code.dart';
-import 'package:kemlock_core/models/secure_note.dart';
-import 'package:kemlock_extension_core/src/spaces_service.dart' show takeMovedSpace;
+import 'package:klavidor_core/features/sync/sync_merge.dart';
+import 'package:klavidor_core/models/safe_code.dart';
+import 'package:klavidor_core/models/secure_note.dart';
+import 'package:klavidor_extension_core/src/spaces_service.dart' show takeMovedSpace;
 import 'package:test/test.dart';
 
 SecureNote note(String id, String title, {String? space = 'team', int updatedAt = 10}) =>

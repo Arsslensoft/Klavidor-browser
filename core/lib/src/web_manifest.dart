@@ -5,8 +5,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart' as c;
-import 'package:kemlock_core/crypto/account/ed25519_scalar.dart';
-import 'package:kemlock_core/crypto/ml_dsa.dart';
+import 'package:klavidor_core/crypto/account/ed25519_scalar.dart';
+import 'package:klavidor_core/crypto/ml_dsa.dart';
 
 /// What both signatures are made over, before the manifest's own bytes.
 const webManifestLabel = 'klavidor-web-manifest-v1\n';

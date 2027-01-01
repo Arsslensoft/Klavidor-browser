@@ -1,4 +1,4 @@
-// The history of an item (kemlock-core docs/item-history.md): the earlier versions it keeps inside its own body, what differs in each
+// The history of an item (klavidor-core docs/item-history.md): the earlier versions it keeps inside its own body, what differs in each
 // from the item now, one secret of a version at a time, and restoring one. A part of the vault service, so a restore has the vault's
 // lock and is counted as a change made here. The lists carry no secret: a login's old password is revealed one call at a time, as a
 // hidden custom field is.

@@ -22,7 +22,7 @@ const decode = (text: string): unknown =>
     ),
   )
 
-const redirect = 'https://kemlockid.chromiumapp.org/'
+const redirect = 'https://klavidorid.chromiumapp.org/'
 const asked = JSON.stringify({
   challenge: 'Y2hhbGxlbmdl',
   rpId: 'k.example',

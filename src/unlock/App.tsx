@@ -5,7 +5,7 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { PasskeyUnlockInfo } from '../shared/api'
 import { isAutomatedBrowser } from '../shared/automation'
-import { KemlockIcon } from '../shared/brand/brand'
+import { KlavidorIcon } from '../shared/brand/brand'
 import { Button, IconButton, Notice, SelectField, TextField } from '../shared/ui/components'
 import { t } from '../shared/ui/i18n'
 import { useVaultLock } from '../shared/vault-lock'
@@ -65,7 +65,7 @@ function Frame(props: { title: string; children: ComponentChildren }) {
     <main class="unlock-page">
       <div class="unlock-card">
         <div class="unlock-head">
-          <KemlockIcon size={32} />
+          <KlavidorIcon size={32} />
           <h1>{props.title}</h1>
         </div>
         {props.children}

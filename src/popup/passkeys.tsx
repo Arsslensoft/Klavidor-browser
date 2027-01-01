@@ -4,7 +4,7 @@
 import { useState } from 'preact/hooks'
 import type { LoginView, Settings, TabView } from '../shared/api'
 import type { PasskeyView } from '../shared/passkeys'
-import { KemlockIcon } from '../shared/brand/brand'
+import { KlavidorIcon } from '../shared/brand/brand'
 import {
   Button,
   Confirm,
@@ -183,7 +183,7 @@ export function PasskeyPage(props: {
       <div class="screen">
         <header class="bar login-bar">
           <IconButton icon="back" label={t('popup_back')} onClick={props.onBack} />
-          <KemlockIcon size={24} class="mark" />
+          <KlavidorIcon size={24} class="mark" />
           <h1 class="login-title">{t('passkeys_tab')}</h1>
         </header>
         <div class="body">
@@ -216,7 +216,7 @@ export function PasskeyPage(props: {
     <div class="screen">
       <header class="bar login-bar">
         <IconButton icon="back" label={t('popup_back')} onClick={props.onBack} />
-        <KemlockIcon size={24} class="mark" />
+        <KlavidorIcon size={24} class="mark" />
         <Tile name={passkey.name} size={32} />
         <h1 class="login-title">{passkey.name}</h1>
         <IconButton

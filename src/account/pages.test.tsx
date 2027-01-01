@@ -58,7 +58,7 @@ beforeEach(() => {
       .then(() => fake.call(request))
       .catch((error: Error) => Promise.reject(new AccountError(error.message)))
   }) as never)
-  channel = lockChannel('kemlockid')
+  channel = lockChannel('klavidorid')
   vi.stubGlobal('chrome', {
     i18n: { getMessage: makeGetMessage(messages), getUILanguage: () => 'en' },
     tabs: { create: vi.fn() },
@@ -284,11 +284,11 @@ describe('the approvals', () => {
 describe('the devices', () => {
   it('keep the name each signed in with, from before the rename or after it', async () => {
     fake.state.devices = fake.state.devices.map((d) =>
-      d.current ? d : { ...d, name: 'Kemlock · Firefox' },
+      d.current ? d : { ...d, name: 'Klavidor · Firefox' },
     )
     await open('devices')
     expect(text()).toContain('Klavidor · Chrome')
-    expect(text()).toContain('Kemlock · Firefox')
+    expect(text()).toContain('Klavidor · Firefox')
   })
 
   it('name the device that approved another, and sign out both', async () => {
@@ -1182,7 +1182,7 @@ describe('the page', () => {
     await open('approvals')
     expect(text()).toContain('Klavidor is locked')
     expect(container.querySelector('[role="tablist"]')).toBeNull()
-    failure = 'notKemlock'
+    failure = 'notKlavidor'
     await click('Try again')
     expect(text()).toContain("doesn't sync with Klavidor Server")
     expect(button('Set up Klavidor Server')).toBeDefined()

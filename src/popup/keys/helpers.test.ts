@@ -148,6 +148,6 @@ describe('base64', () => {
     const big = Uint8Array.from({ length: 0x8000 * 2 + 17 }, (_, i) => (i * 31) % 256)
     expect(base64ToBytes(bytesToBase64(big))).toEqual(big)
     expect(bytesToBase64(new Uint8Array())).toBe('')
-    expect(bytesToBase64(new TextEncoder().encode('Kemlock'))).toBe('S2VtbG9jaw==')
+    expect(bytesToBase64(new TextEncoder().encode('Klavidor'))).toBe('S2xhdmlkb3I=')
   })
 })

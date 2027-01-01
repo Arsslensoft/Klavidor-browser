@@ -5,38 +5,38 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kemlock_core/core/ids.dart';
-import 'package:kemlock_core/crypto/account/argon2id.dart';
-import 'package:kemlock_core/crypto/account/bundle.dart';
-import 'package:kemlock_core/crypto/account/encoding.dart';
-import 'package:kemlock_core/crypto/account/keys.dart';
-import 'package:kemlock_core/crypto/account/kx1.dart';
-import 'package:kemlock_core/crypto/account/password_wrap.dart';
-import 'package:kemlock_core/crypto/account/prf_wrap.dart';
-import 'package:kemlock_core/crypto/account/private_keys.dart';
-import 'package:kemlock_core/crypto/account/sealed_box.dart';
-import 'package:kemlock_core/crypto/account/secret_key.dart';
-import 'package:kemlock_core/crypto/account/secret_key_copy.dart';
-import 'package:kemlock_core/crypto/account/sig1.dart';
-import 'package:kemlock_core/crypto/account/sig2.dart';
-import 'package:kemlock_core/crypto/opaque/opaque2_client.dart' show opaque2ServerKeySigningInput;
-import 'package:kemlock_core/features/sync/kemlock/km_account.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_approvals.dart' show approvalAad;
-import 'package:kemlock_core/features/sync/kemlock/km_auth_api.dart' show KmPasskeyOptions;
-import 'package:kemlock_core/features/sync/kemlock/km_passkey.dart' show KmPasskeyAssertion, KmPasskeyAsserter;
-import 'package:kemlock_core/features/sync/kemlock/km_phrase.dart' show approvalPhrase;
-import 'package:kemlock_core/features/sync/kemlock/km_rotation_state.dart' show KmRotationJournal;
-import 'package:kemlock_core/features/sync/kemlock/km_session.dart' show keyKemlockRotation, keyKemlockSession;
-import 'package:kemlock_core/features/sync/kemlock/km_signin.dart' show KmOpaque, KmSignInIssue, OpaqueKmOpaque;
-import 'package:kemlock_extension_core/src/account/account_context.dart' show maskedFingerprint;
-import 'package:kemlock_extension_core/src/account/kit.dart' show makeRecoveryKit;
-import 'package:kemlock_extension_core/src/account/vault_key_offer.dart' show vaultKeyOffer;
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/failure.dart';
-import 'package:kemlock_extension_core/src/generate.dart' show parseWordList;
-import 'package:kemlock_extension_core/src/platform.dart' show CoreData, CorePlatform;
-import 'package:kemlock_extension_core/src/storage_area.dart';
-import 'package:kemlock_extension_core/src/sync_service.dart';
+import 'package:klavidor_core/core/ids.dart';
+import 'package:klavidor_core/crypto/account/argon2id.dart';
+import 'package:klavidor_core/crypto/account/bundle.dart';
+import 'package:klavidor_core/crypto/account/encoding.dart';
+import 'package:klavidor_core/crypto/account/keys.dart';
+import 'package:klavidor_core/crypto/account/kx1.dart';
+import 'package:klavidor_core/crypto/account/password_wrap.dart';
+import 'package:klavidor_core/crypto/account/prf_wrap.dart';
+import 'package:klavidor_core/crypto/account/private_keys.dart';
+import 'package:klavidor_core/crypto/account/sealed_box.dart';
+import 'package:klavidor_core/crypto/account/secret_key.dart';
+import 'package:klavidor_core/crypto/account/secret_key_copy.dart';
+import 'package:klavidor_core/crypto/account/sig1.dart';
+import 'package:klavidor_core/crypto/account/sig2.dart';
+import 'package:klavidor_core/crypto/opaque/opaque2_client.dart' show opaque2ServerKeySigningInput;
+import 'package:klavidor_core/features/sync/klavidor/km_account.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_approvals.dart' show approvalAad;
+import 'package:klavidor_core/features/sync/klavidor/km_auth_api.dart' show KmPasskeyOptions;
+import 'package:klavidor_core/features/sync/klavidor/km_passkey.dart' show KmPasskeyAssertion, KmPasskeyAsserter;
+import 'package:klavidor_core/features/sync/klavidor/km_phrase.dart' show approvalPhrase;
+import 'package:klavidor_core/features/sync/klavidor/km_rotation_state.dart' show KmRotationJournal;
+import 'package:klavidor_core/features/sync/klavidor/km_session.dart' show keyKlavidorRotation, keyKlavidorSession;
+import 'package:klavidor_core/features/sync/klavidor/km_signin.dart' show KmOpaque, KmSignInIssue, OpaqueKmOpaque;
+import 'package:klavidor_extension_core/src/account/account_context.dart' show maskedFingerprint;
+import 'package:klavidor_extension_core/src/account/kit.dart' show makeRecoveryKit;
+import 'package:klavidor_extension_core/src/account/vault_key_offer.dart' show vaultKeyOffer;
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/failure.dart';
+import 'package:klavidor_extension_core/src/generate.dart' show parseWordList;
+import 'package:klavidor_extension_core/src/platform.dart' show CoreData, CorePlatform;
+import 'package:klavidor_extension_core/src/storage_area.dart';
+import 'package:klavidor_extension_core/src/sync_service.dart';
 import 'package:test/test.dart';
 
 import 'rotation_server_kit.dart' show RotationOpaque;
@@ -208,17 +208,17 @@ void main() {
     await core.call('createVault', [password]);
     const input = {'server': 'https://kemlock.example.com', 'email': 'sam@example.com', 'password': password};
 
-    Future<Object?> problem() async => ((await core.call('signInKemlock', [input]))! as Map<String, Object?>)['problem'];
+    Future<Object?> problem() async => ((await core.call('signInKlavidor', [input]))! as Map<String, Object?>)['problem'];
     expect(await problem(), 'unreadable');
 
     final server = Uri.parse('https://kemlock.example.com');
-    await core.sync.kemlockPins().pinOpaque2ServerKey(server, identity.publicKey);
+    await core.sync.klavidorPins().pinOpaque2ServerKey(server, identity.publicKey);
     expect(await problem(), 'unreadable');
 
     // Held to another key than the server now shows
     final old = await Sig2.generate();
-    await core.sync.kemlockPins().forgetOpaque2ServerKey(server);
-    await core.sync.kemlockPins().pinOpaque2ServerKey(server, old.publicKey);
+    await core.sync.klavidorPins().forgetOpaque2ServerKey(server);
+    await core.sync.klavidorPins().pinOpaque2ServerKey(server, old.publicKey);
     expect(await problem(), 'serverIdentity');
   });
 
@@ -257,12 +257,12 @@ void main() {
     await core.call('createVault', [password]);
     final server = Uri.parse('https://kemlock.example.com');
     const input = {'server': 'https://kemlock.example.com', 'email': 'sam@example.com', 'password': password};
-    await core.call('signInKemlock', [input]);
+    await core.call('signInKlavidor', [input]);
     expect(tries, 1);
 
     await core.sync.secretKeys().keepPending(server, 'sam@example.com', KmSecretKeyV2.generate());
     tries = 0;
-    await core.call('signInKemlock', [input]);
+    await core.call('signInKlavidor', [input]);
     expect(tries, 2, reason: 'with the key kept aside, then without');
   });
 
@@ -304,21 +304,21 @@ void main() {
     final replacement = (await unfinished('sam@example.com')).toJson();
     Future<List<String>> tried() async {
       secrets.clear();
-      await core.call('signInKemlock', [
+      await core.call('signInKlavidor', [
         {'server': '$server', 'email': 'sam@example.com', 'password': password},
       ]);
       return [...secrets];
     }
 
     // What each key alone gives the password protocol
-    await values.save(keyKemlockRotation, replacement);
+    await values.save(keyKlavidorRotation, replacement);
     final replaced = (await tried()).first;
-    values.remove(keyKemlockRotation);
+    values.remove(keyKlavidorRotation);
     await core.sync.secretKeys().keep(server, '3f1c2a9e-5b7d-4c1e-8a2b-9d4e6f708192', 'sam@example.com', KmSecretKeyV2.generate());
     final held = (await tried()).single;
     expect(held, isNot(replaced));
 
-    await values.save(keyKemlockRotation, replacement);
+    await values.save(keyKlavidorRotation, replacement);
     expect(await tried(), [replaced, held], reason: 'with the replacement’s key, then with the held one');
   });
 
@@ -328,14 +328,14 @@ void main() {
     final keys = core.vault.platform.deviceKeys as FakeDeviceKeys;
     final tag = deviceKeyTags(core.vault.registry.active).first;
     final inUse = await keys.create(tag);
-    await SealedValues(core.vault.vault, core.vault.session!).save(keyKemlockSession, {
+    await SealedValues(core.vault.vault, core.vault.session!).save(keyKlavidorSession, {
       'userId': '3f1c2a9e-5b7d-4c1e-8a2b-9d4e6f708192',
       'deviceId': '6a0c9a52-5b7d-4c1e-8a2b-9d4e6f708192',
       'tokens': <String, Object?>{},
       'deviceKey': {'protection': 'browser', 'tag': tag},
     });
     // The server answers 404 to everything: the sign-in fails once its key is made
-    await core.call('signInKemlock', [
+    await core.call('signInKlavidor', [
       {'server': 'https://kemlock.example.com', 'email': 'sam@example.com', 'password': password},
     ]);
     expect(keys.keys[tag], same(inUse));
@@ -360,7 +360,7 @@ void main() {
         CoreData(publicSuffixList: smallSuffixList, wordList: File('data/eff_large_wordlist.txt').readAsStringSync()),
       );
       await core.call('createVault', [password]);
-      await core.call('signInKemlockSso', [
+      await core.call('signInKlavidorSso', [
         {'server': 'https://kemlock.example.com', 'email': ?typed},
       ]);
       return server.asked;
@@ -411,7 +411,7 @@ void main() {
     await core.call('createVault', [password]);
     // The address is never tried with the password alone, so a try that sends no key is seen as one
     await core.sync.secretKeys().pinSecretKeyVersion(Uri.parse('https://kemlock.example.com'), 'ada@example.com', 2);
-    await core.call('signInKemlockSso', [
+    await core.call('signInKlavidorSso', [
       {'server': 'https://kemlock.example.com'},
     ]);
     Future<Object?> byPassword(String? secretKey) async =>
@@ -444,7 +444,7 @@ void main() {
         CoreData(publicSuffixList: smallSuffixList, wordList: approval ? File('data/eff_large_wordlist.txt').readAsStringSync() : null),
       );
       await core.call('createVault', [password]);
-      final step = await core.call('signInKemlockSso', [
+      final step = await core.call('signInKlavidorSso', [
         {'server': 'https://kemlock.example.com'},
       ]);
       // The session is ended without the answer waiting for it
@@ -570,9 +570,9 @@ void main() {
         // The typed address is another account's, known here and pinned
         final home = Uri.parse('https://kemlock.example.com');
         await core.sync.secretKeys().alias(home, typed, '0b0b0b0b-5b7d-4c1e-8a2b-9d4e6f708192');
-        await core.sync.kemlockPins().pinAuthProtocolVersion(home, typed, 2);
+        await core.sync.klavidorPins().pinAuthProtocolVersion(home, typed, 2);
       }
-      final step = await ask(core, 'signInKemlockPasskey', {'server': 'https://kemlock.example.com', 'email': ?typed});
+      final step = await ask(core, 'signInKlavidorPasskey', {'server': 'https://kemlock.example.com', 'email': ?typed});
       final bundle = KeyBundle.parse(b64urlDecode(keys['publicBundle']! as String));
       return (core: core, signedOut: server.signedOut, step: step, fingerprint: bundle.fingerprintDigits);
     }
@@ -623,9 +623,9 @@ void main() {
       final core = await start(server.client, passkeys: _Passkeys(credential, prf));
       final address = Uri.parse('https://kemlock.example.com');
       await core.sync.secretKeys().keep(address, userId, 'ada@example.com', held, keyVersion: 1);
-      await SealedValues(core.vault.vault, core.vault.session!).save(keyKemlockRotation, (await unfinished('ada@example.com')).toJson());
+      await SealedValues(core.vault.vault, core.vault.session!).save(keyKlavidorRotation, (await unfinished('ada@example.com')).toJson());
 
-      final step = await ask(core, 'signInKemlockPasskey', {'server': address.toString(), 'email': 'ada@example.com'});
+      final step = await ask(core, 'signInKlavidorPasskey', {'server': address.toString(), 'email': 'ada@example.com'});
       expect(step['step'], isNot('secretKey'));
       expect(step['problem'], isNull);
       expect(await core.sync.secretKeys().loadSecretKeyV2(address, userId), held);
@@ -674,7 +674,7 @@ void main() {
       final address = Uri.parse('https://kemlock.example.com');
       await core.sync.secretKeys().keep(address, userId, 'ada@example.com', KmSecretKeyV2.generate(), keyVersion: 1);
 
-      final asked = await ask(core, 'signInKemlockPasskey', {'server': address.toString(), 'email': 'ada@example.com'});
+      final asked = await ask(core, 'signInKlavidorPasskey', {'server': address.toString(), 'email': 'ada@example.com'});
       expect(asked['step'], 'secretKey');
       // Passed over with nothing typed, and the account opened with its Recovery Kit
       await ask(core, 'answerStep', {'step': 'secretKey', 'secretKey': ''});
@@ -766,7 +766,7 @@ void main() {
       await core.sync.secretKeys().keepPending(home, 'ada@example.com', older);
       await core.sync.secretKeys().keepPending(home, 'ada@example.com', KmSecretKeyV2.generate());
 
-      final step = await ask(core, 'signInKemlock', signIn);
+      final step = await ask(core, 'signInKlavidor', signIn);
 
       expect(step['step'], 'done');
       expect(server.tried, hasLength(2), reason: 'the newest, then the one before');
@@ -781,7 +781,7 @@ void main() {
       await core.sync.secretKeys().keepPending(home, 'ada@example.com', KmSecretKeyV2.generate());
       await core.sync.secretKeys().keepPending(home, 'ada@example.com', KmSecretKeyV2.generate());
 
-      final step = await ask(core, 'signInKemlock', signIn);
+      final step = await ask(core, 'signInKlavidor', signIn);
 
       expect(step['step'], 'done');
       expect(server.tried, hasLength(3), reason: 'each kept key, then the password alone');
@@ -796,7 +796,7 @@ void main() {
       await core.sync.secretKeys().keep(home, userId, 'ada@example.com', held);
       await core.sync.secretKeys().forgetServerProof(home, 'ada@example.com');
 
-      final step = await ask(core, 'signInKemlock', signIn);
+      final step = await ask(core, 'signInKlavidor', signIn);
 
       expect(step['step'], 'done');
       expect(server.tried, hasLength(2), reason: 'with the held key, then without');
@@ -845,13 +845,13 @@ void main() {
       await keys.keep(home, userId, 'ada@example.com', KmSecretKeyV2.generate());
       await keys.forgetServerProof(home, 'ada@example.com');
 
-      expect((await ask(core, 'signInKemlock', signIn))['problem'], 'wrongPasswordOrReplacedKey');
+      expect((await ask(core, 'signInKlavidor', signIn))['problem'], 'wrongPasswordOrReplacedKey');
       expect(tried, 2, reason: 'with the held key, then without');
 
       // A key added since: the account has one
       await keys.pinSecretKeyVersion(home, 'ada@example.com', 2);
       tried = 0;
-      expect((await ask(core, 'signInKemlock', signIn))['problem'], 'wrongPasswordOrReplacedKey');
+      expect((await ask(core, 'signInKlavidor', signIn))['problem'], 'wrongPasswordOrReplacedKey');
       expect(tried, 1);
     });
 
@@ -861,7 +861,7 @@ void main() {
       final core = await passwordCore(server.client);
       await core.sync.secretKeys().keepPending(home, 'ada@example.com', key);
 
-      final step = await ask(core, 'signInKemlock', signIn);
+      final step = await ask(core, 'signInKlavidor', signIn);
 
       expect((step['step'], step['problem']), ('error', 'accountBusy'));
       expect(server.tried, hasLength(1));
@@ -931,7 +931,7 @@ void main() {
         },
       );
       final core = await start(server.client, wordList: text);
-      final asked = await ask(core, 'signInKemlockSso', {'server': 'https://kemlock.example.com'});
+      final asked = await ask(core, 'signInKlavidorSso', {'server': 'https://kemlock.example.com'});
       expect(asked['step'], 'approval');
       sealed = await sealBox(asking, root, context: SealContext.deviceApproval, aad: approvalAad(userId, requestId));
       final owed = await ask(core, 'answerStep', {'step': 'approval', 'requestId': requestId});
@@ -1016,7 +1016,7 @@ void main() {
       );
       await core.call('createVault', [password]);
       await before?.call(core);
-      final signedIn = await core.call('signInKemlockSso', [
+      final signedIn = await core.call('signInKlavidorSso', [
         {'server': 'https://kemlock.example.com'},
       ]);
       expect((signedIn! as Map<String, Object?>)['step'], 'masterPassword');
@@ -1144,7 +1144,7 @@ void main() {
     }
 
     Future<Map<String, Object?>> signIn(CoreService core) async =>
-        (await core.call('signInKemlockSso', [
+        (await core.call('signInKlavidorSso', [
               {'server': 'https://kemlock.example.com'},
             ]))!
             as Map<String, Object?>;

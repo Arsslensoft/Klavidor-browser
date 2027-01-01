@@ -1,9 +1,9 @@
 // The core as `CoreApi`: the Dart module (core/, compiled with dart2wasm) answers one method name and a JSON array of
 // arguments with one JSON envelope, and this turns each `CoreApi` method into that call. No failure crosses as anything
-// but a `KemlockError` whose message is one short code word, which is how the pages read it.
+// but a `KlavidorError` whose message is one short code word, which is how the pages read it.
 import type { CoreApi } from '../../shared/api'
 
-/** What the Dart module registers as `globalThis.kemlockCore` (core/lib/src/js/bridge.dart). */
+/** What the Dart module registers as `globalThis.klavidorCore` (core/lib/src/js/bridge.dart). */
 export interface CoreBridge {
   /** Takes the host object (callbacks, the session key, the data files) and answers an envelope. */
   init(host: object): Promise<string>
@@ -12,10 +12,10 @@ export interface CoreBridge {
 }
 
 /** An error of the core. `message` is a code word: `locked`, `noVault`, `duplicate`, `notAnOtpauth`, … */
-export class KemlockError extends Error {
+export class KlavidorError extends Error {
   constructor(code: string, detail?: string) {
     super(code)
-    this.name = 'KemlockError'
+    this.name = 'KlavidorError'
     this.detail = detail
   }
 
@@ -26,18 +26,18 @@ export class KemlockError extends Error {
 type Envelope =
   { ok: true; value: unknown } | { ok: false; error: { code?: unknown; message?: unknown } }
 
-/** The value an envelope holds, or the `KemlockError` it says. */
+/** The value an envelope holds, or the `KlavidorError` it says. */
 export function open(text: string): unknown {
   let envelope: Envelope
   try {
     envelope = JSON.parse(text) as Envelope
   } catch {
-    throw new KemlockError('failed', 'the core answered something that is not JSON')
+    throw new KlavidorError('failed', 'the core answered something that is not JSON')
   }
   if (envelope.ok === true) return envelope.value
   const error = envelope.ok === false ? envelope.error : undefined
   const code = typeof error?.code === 'string' && /^\w+$/.test(error.code) ? error.code : 'failed'
-  throw new KemlockError(code, typeof error?.message === 'string' ? error.message : undefined)
+  throw new KlavidorError(code, typeof error?.message === 'string' ? error.message : undefined)
 }
 
 /** Every method of `CoreApi` the Dart side answers, by name. */
@@ -66,11 +66,11 @@ export const methods = [
   'match',
   'generate',
   'syncStatus',
-  'signInKemlock',
+  'signInKlavidor',
   'forgetServerIdentity',
   'forgetServerProof',
-  'signInKemlockSso',
-  'signInKemlockPasskey',
+  'signInKlavidorSso',
+  'signInKlavidorPasskey',
   'signInWebdav',
   'answerStep',
   'cancelSignIn',

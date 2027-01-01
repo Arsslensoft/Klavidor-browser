@@ -14,13 +14,13 @@ import { installChromeMock, type ChromeMock } from './chrome-mock'
 // thread, so no amount of fake time or microtask flushing makes it finish.
 const realSetTimeout = globalThis.setTimeout
 
-export const self: Identity = { id: 'kemlockid', origins: ['chrome-extension://kemlockid'] }
+export const self: Identity = { id: 'klavidorid', origins: ['chrome-extension://klavidorid'] }
 export const start = 1_800_000_000_000
 
 const extension = (path: string, extra: Partial<chrome.runtime.MessageSender> = {}) => ({
-  id: 'kemlockid',
-  url: `chrome-extension://kemlockid${path}`,
-  origin: 'chrome-extension://kemlockid',
+  id: 'klavidorid',
+  url: `chrome-extension://klavidorid${path}`,
+  origin: 'chrome-extension://klavidorid',
   ...extra,
 })
 
@@ -39,7 +39,7 @@ export const content = (
   frameId = 0,
   documentId = `doc-${tabId}-${frameId}`,
 ): chrome.runtime.MessageSender => ({
-  id: 'kemlockid',
+  id: 'klavidorid',
   url,
   origin: new URL(url).origin,
   tab: { id: tabId } as chrome.tabs.Tab,

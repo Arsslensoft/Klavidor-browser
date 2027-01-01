@@ -1,6 +1,6 @@
 # Firefox Add-ons (AMO) listing
 
-`kemlock-<version>-firefox.zip` from the release. Firefox 140 or later (`strict_min_version`; the
+`klavidor-<version>-firefox.zip` from the release. Firefox 140 or later (`strict_min_version`; the
 current ESR, and the first version that reads `data_collection_permissions`). The texts and the
 screenshots are [chrome.md](chrome.md)'s; what differs is here.
 
@@ -66,7 +66,7 @@ Build, from the source archive: see below. The result is byte for byte the submi
 AMO asks for the source of anything built. The same files the release is built from:
 
 1. Check out the release's tag: `git clone --branch v<version> https://github.com/Arsslensoft/Klavidor-browser`.
-2. `git archive --format=zip --output kemlock-<version>-source.zip v<version>`. It is what
+2. `git archive --format=zip --output klavidor-<version>-source.zip v<version>`. It is what
    `tool/build.sh` builds from (`git archive` of the commit, not the working copy), with
    `package-lock.json` pinning every package.
 3. The core's source: the pinned commit of Klavidor-core, in the archive's `core/` or named in the

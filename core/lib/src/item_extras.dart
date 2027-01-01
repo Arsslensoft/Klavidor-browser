@@ -4,30 +4,30 @@
 // written back as it was (a field nobody edited, a link or an entry it can't read, the keys of a later version).
 import 'dart:convert';
 
-import 'package:kemlock_core/core/website_input.dart' show websiteInput;
-import 'package:kemlock_core/core/website_rules.dart' show patternRefusal;
-import 'package:kemlock_core/core/websites.dart';
-import 'package:kemlock_core/crypto/account/encoding.dart' show Owner;
-import 'package:kemlock_core/features/sync/kemlock/km_kinds.dart' show itemKindOf;
-import 'package:kemlock_core/features/sync/sync_merge.dart' show Lists;
-import 'package:kemlock_core/models/backup_service.dart';
-import 'package:kemlock_core/models/contact.dart';
-import 'package:kemlock_core/models/custom_field.dart';
-import 'package:kemlock_core/models/identity.dart';
-import 'package:kemlock_core/models/item_link.dart';
-import 'package:kemlock_core/models/json.dart';
-import 'package:kemlock_core/models/key_account.dart';
-import 'package:kemlock_core/models/login.dart';
-import 'package:kemlock_core/models/otp_account.dart';
-import 'package:kemlock_core/models/passkey.dart';
-import 'package:kemlock_core/models/payment_card.dart';
-import 'package:kemlock_core/models/safe_code.dart';
-import 'package:kemlock_core/models/secure_note.dart';
-import 'package:kemlock_core/models/vault_entry.dart';
-import 'package:kemlock_core/models/vault_file.dart';
-import 'package:kemlock_core/models/vault_key.dart';
-import 'package:kemlock_core/models/website_rule.dart';
-import 'package:kemlock_core/vault/item_links.dart';
+import 'package:klavidor_core/core/website_input.dart' show websiteInput;
+import 'package:klavidor_core/core/website_rules.dart' show patternRefusal;
+import 'package:klavidor_core/core/websites.dart';
+import 'package:klavidor_core/crypto/account/encoding.dart' show Owner;
+import 'package:klavidor_core/features/sync/klavidor/km_kinds.dart' show itemKindOf;
+import 'package:klavidor_core/features/sync/sync_merge.dart' show Lists;
+import 'package:klavidor_core/models/backup_service.dart';
+import 'package:klavidor_core/models/contact.dart';
+import 'package:klavidor_core/models/custom_field.dart';
+import 'package:klavidor_core/models/identity.dart';
+import 'package:klavidor_core/models/item_link.dart';
+import 'package:klavidor_core/models/json.dart';
+import 'package:klavidor_core/models/key_account.dart';
+import 'package:klavidor_core/models/login.dart';
+import 'package:klavidor_core/models/otp_account.dart';
+import 'package:klavidor_core/models/passkey.dart';
+import 'package:klavidor_core/models/payment_card.dart';
+import 'package:klavidor_core/models/safe_code.dart';
+import 'package:klavidor_core/models/secure_note.dart';
+import 'package:klavidor_core/models/vault_entry.dart';
+import 'package:klavidor_core/models/vault_file.dart';
+import 'package:klavidor_core/models/vault_key.dart';
+import 'package:klavidor_core/models/website_rule.dart';
+import 'package:klavidor_core/vault/item_links.dart';
 
 import 'failure.dart';
 

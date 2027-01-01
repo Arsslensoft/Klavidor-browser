@@ -1,8 +1,8 @@
 // What a browser holds a server's sign-in to after the first time.
 import 'dart:typed_data';
 
-import 'package:kemlock_core/features/sync/kemlock/km_host.dart' show KmVaultValues;
-import 'package:kemlock_extension_core/src/kemlock_pins.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_host.dart' show KmVaultValues;
+import 'package:klavidor_extension_core/src/klavidor_pins.dart';
 import 'package:test/test.dart';
 
 class Values implements KmVaultValues {
@@ -22,7 +22,7 @@ void main() {
   final server = Uri.parse('https://kem.example.co/kem');
 
   test('keeps the first identity key, and the highest protocol an address signed in with', () async {
-    final pins = KemlockPins(Values());
+    final pins = KlavidorPins(Values());
     expect(await pins.opaque2ServerKey(server), isNull);
     expect(await pins.minAuthProtocolVersion(server, 'Sam@example.co'), 1);
 
@@ -37,7 +37,7 @@ void main() {
   });
 
   test('forgets a server’s identity key on the person’s word, and nothing else', () async {
-    final pins = KemlockPins(Values());
+    final pins = KlavidorPins(Values());
     await pins.pinOpaque2ServerKey(server, Uint8List.fromList([1, 2, 3]));
     await pins.pinAuthProtocolVersion(server, 'sam@example.co', 2);
 

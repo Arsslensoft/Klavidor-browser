@@ -1,11 +1,11 @@
-// The history of an item through the core's calls (kemlock-core docs/item-history.md): a save records what it replaced, the list carries
+// The history of an item through the core's calls (klavidor-core docs/item-history.md): a save records what it replaced, the list carries
 // no secret, one secret is revealed at a time, and a restore makes a version the item again.
 import 'dart:convert';
 
-import 'package:kemlock_core/models/item_history.dart';
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/failure.dart';
-import 'package:kemlock_extension_core/src/storage_area.dart';
+import 'package:klavidor_core/models/item_history.dart';
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/failure.dart';
+import 'package:klavidor_extension_core/src/storage_area.dart';
 import 'package:test/test.dart';
 
 import 'support.dart';

@@ -4,7 +4,7 @@
 //
 // - With Klavidor Server sync the file goes to the server: held in memory while the sync's run uploads it, and fetched back on demand,
 //   a piece at a time, when the person opens it. No file's bytes are kept on disk.
-// - With WebDAV sync, or no sync, the sealed file is kept in the extension's IndexedDB (`kemlock-item-files`), and a WebDAV run
+// - With WebDAV sync, or no sync, the sealed file is kept in the extension's IndexedDB (`klavidor-item-files`), and a WebDAV run
 //   uploads it beside the document (`backmycodes-file-<id>`, Klavidor-core's docs/item-files.md) and deletes it when nothing names it
 //   any more. A file another device brought is fetched from the folder when it is opened. A WebDAV space's files are kept the same way,
 //   in the space's folder. An item of a Klavidor Server space needs that sync, as before.
@@ -28,31 +28,31 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
-import 'package:kemlock_core/core/ids.dart';
-import 'package:kemlock_core/core/storage/key_value_store.dart' show StorageWriteError;
-import 'package:kemlock_core/crypto/account/encoding.dart' show CorruptedException, MalformedException, b64urlEncode, wipe;
-import 'package:kemlock_core/crypto/attachment_core.dart' show AttachmentDamagedError, attachmentSha256, kma1Decrypt, kma1Encrypt;
-import 'package:kemlock_core/crypto/bytes.dart' show randomBytes, unb64;
-import 'package:kemlock_core/features/sync/attachment_sync.dart' show attachmentsOf;
-import 'package:kemlock_core/features/sync/kemlock/km_api.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_cache.dart' show KmCache;
-import 'package:kemlock_core/features/sync/kemlock/km_failover.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_files.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_host.dart' show kmCacheStore;
-import 'package:kemlock_core/features/sync/kemlock/km_kinds.dart' show KmEntry, KmKind;
-import 'package:kemlock_core/features/sync/kemlock/km_session.dart' show keyKemlockCache;
-import 'package:kemlock_core/features/sync/kemlock/km_taken.dart' show kmIsIdTaken;
-import 'package:kemlock_core/features/sync/sync.dart' show kemlockScope;
-import 'package:kemlock_core/features/sync/sync_merge.dart' show Lists;
-import 'package:kemlock_core/features/sync/webdav.dart' show DavError, WebDav;
-import 'package:kemlock_core/models/json.dart';
-import 'package:kemlock_core/models/secure_note.dart';
-import 'package:kemlock_core/models/vault_entry.dart';
-import 'package:kemlock_core/models/vault_file.dart';
-import 'package:kemlock_core/vault/attachment_seal.dart';
-import 'package:kemlock_core/vault/attachment_store_interface.dart' show AttachmentStore;
-import 'package:kemlock_core/vault/item_links.dart' show linkIdOf;
-import 'package:kemlock_core/vault/trash.dart' show TrashKind;
+import 'package:klavidor_core/core/ids.dart';
+import 'package:klavidor_core/core/storage/key_value_store.dart' show StorageWriteError;
+import 'package:klavidor_core/crypto/account/encoding.dart' show CorruptedException, MalformedException, b64urlEncode, wipe;
+import 'package:klavidor_core/crypto/attachment_core.dart' show AttachmentDamagedError, attachmentSha256, kma1Decrypt, kma1Encrypt;
+import 'package:klavidor_core/crypto/bytes.dart' show randomBytes, unb64;
+import 'package:klavidor_core/features/sync/attachment_sync.dart' show attachmentsOf;
+import 'package:klavidor_core/features/sync/klavidor/km_api.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_cache.dart' show KmCache;
+import 'package:klavidor_core/features/sync/klavidor/km_failover.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_files.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_host.dart' show kmCacheStore;
+import 'package:klavidor_core/features/sync/klavidor/km_kinds.dart' show KmEntry, KmKind;
+import 'package:klavidor_core/features/sync/klavidor/km_session.dart' show keyKlavidorCache;
+import 'package:klavidor_core/features/sync/klavidor/km_taken.dart' show kmIsIdTaken;
+import 'package:klavidor_core/features/sync/sync.dart' show klavidorScope;
+import 'package:klavidor_core/features/sync/sync_merge.dart' show Lists;
+import 'package:klavidor_core/features/sync/webdav.dart' show DavError, WebDav;
+import 'package:klavidor_core/models/json.dart';
+import 'package:klavidor_core/models/secure_note.dart';
+import 'package:klavidor_core/models/vault_entry.dart';
+import 'package:klavidor_core/models/vault_file.dart';
+import 'package:klavidor_core/vault/attachment_seal.dart';
+import 'package:klavidor_core/vault/attachment_store_interface.dart' show AttachmentStore;
+import 'package:klavidor_core/vault/item_links.dart' show linkIdOf;
+import 'package:klavidor_core/vault/trash.dart' show TrashKind;
 
 import 'failure.dart';
 import 'item_extras.dart';
@@ -281,9 +281,9 @@ class ItemFiles {
 
   /// Whether the files of the items of [space] (null or empty for the vault's own) are Klavidor Server's. If not, this browser keeps
   /// them, and a WebDAV run carries them. An item of a Klavidor Server space needs that sync: `unavailable` without it.
-  bool _onKemlock(String? space) {
+  bool _onKlavidor(String? space) {
     if (_sync.spaces.keepsFilesInFolder(space)) return false;
-    if (_sync.kemlockPlace != null) return true;
+    if (_sync.klavidorPlace != null) return true;
     if (space != null && space.isNotEmpty) {
       throw const CoreFailure(CoreFailure.unavailable, 'the files of a Klavidor Server space need Klavidor Server sync');
     }
@@ -641,7 +641,7 @@ class ItemFiles {
   /// end noted it had sent.
   Future<KmCache> _cacheOf(VaultEntry<Object?> entry) async {
     final space = entry.spaceId;
-    final key = space == null || space.isEmpty ? keyKemlockCache : spaceCacheKey(space);
+    final key = space == null || space.isEmpty ? keyKlavidorCache : spaceCacheKey(space);
     return kmCacheStore(SealedValues(_vault.vault, _vault.requireSession()), key).read();
   }
 
@@ -692,7 +692,7 @@ class ItemFiles {
   /// answers the ones still not named.
   Future<List<String>> _push(String kind, String itemId, List<String> ids) async {
     final entry = findEntry(_vault.lists, kind, itemId);
-    final place = _sync.kemlockPlace;
+    final place = _sync.klavidorPlace;
     if (entry == null || place == null) return ids;
     final space = entry.spaceId;
     if (space != null && space.isNotEmpty) return _upload(kind, itemId, ids);
@@ -700,7 +700,7 @@ class ItemFiles {
     final Map<String, NoteAttachment> named;
     try {
       // The last run's time dates what was read then: without it a browser long away would send again what was deleted elsewhere
-      final lastSyncAt = _sync.scopeStates[kemlockScope]?.lastSyncAt;
+      final lastSyncAt = _sync.scopeStates[klavidorScope]?.lastSyncAt;
       final result = await place.host.pushEntry(place.target, sent, now: _vault.nowMs, lastSyncAt: lastSyncAt);
       named = {
         for (final file in kmAttachmentsOf(result.entry))
@@ -759,7 +759,7 @@ class ItemFiles {
     final chosen = [for (final item in raw) _chosen(item)];
     final note = _note(noteId);
     // A space of Klavidor Server needs Klavidor Server before anything else is asked of its chain (`unavailable`, not `space_notChecked`)
-    final onKemlock = _onKemlock(note.spaceId);
+    final onKlavidor = _onKlavidor(note.spaceId);
     _vault.editGuard?.call(note.spaceId, noteId);
     if (note.files.length + chosen.length > attachmentsPerNote) {
       throw const CoreFailure(CoreFailure.tooMany, 'a note holds at most 100 files');
@@ -776,7 +776,7 @@ class ItemFiles {
       rethrow;
     }
     final ids = [for (final file in sealed) file.entry.id];
-    if (!onKemlock) {
+    if (!onKlavidor) {
       // This browser keeps them, and a WebDAV run carries them
       await _attachHere(noteId, sealed);
       return _answerAttached(noteId, chosen, const []);
@@ -914,7 +914,7 @@ class ItemFiles {
     _vault.requireSession();
     final note = _note(noteId);
     _vault.editGuard?.call(note.spaceId, noteId);
-    _onKemlock(note.spaceId);
+    _onKlavidor(note.spaceId);
     if (!note.files.any((file) => file.id == attachmentId)) throw const CoreFailure(CoreFailure.notFound, 'no such file');
     await _vault.saveChanged((held) {
       final current = held.notes.where((note) => note.id == noteId).firstOrNull;
@@ -971,7 +971,7 @@ class ItemFiles {
     final refs = input.containsKey('links') ? parseRefs(input['links']) : null;
     final current = id == null ? null : _file(id);
     if (current != null) _vault.editGuard?.call(current.spaceId, current.id);
-    final onKemlock = staged == null || _onKemlock(current?.spaceId);
+    final onKlavidor = staged == null || _onKlavidor(current?.spaceId);
     // The edit is made on the item the write holds, never on a copy read before it waited: what a run wrote meanwhile stays
     VaultFile edit(VaultFile held, {NoteAttachment? file}) => held.copyWith(
       name: !input.containsKey('name') || name == held.name.trim() ? null : name,
@@ -993,7 +993,7 @@ class ItemFiles {
         addedAt: _vault.nowMs,
       );
       savedId = fresh.id;
-      if (onKemlock) {
+      if (onKlavidor) {
         await _saveFileSaved(fresh, sealed, fresh: true);
       } else {
         await _saveFileHere(fresh, sealed, fresh: true);
@@ -1003,7 +1003,7 @@ class ItemFiles {
       await _vault.saveChanged((held) => listsWithFiles(held, [for (final item in held.files) item.id == current.id ? edit(item) : item]));
     } else {
       savedId = current.id;
-      if (!onKemlock) {
+      if (!onKlavidor) {
         await _saveFileHere(edit(current, file: sealed.entry), sealed, fresh: false);
       } else if (await _onServer(current)) {
         await _replaceFirst(current, sealed, edit);
@@ -1149,7 +1149,7 @@ class ItemFiles {
         throw const CoreFailure(CoreFailure.invalid, 'this item holds no file');
     }
     // A file this browser kept before the vault synced with Klavidor Server, and that has not gone up yet, is read from here
-    final here = !_onKemlock(entry.spaceId) || (kmServerFileId(file) == null && await _heldSealed(entry.spaceId, file) != null);
+    final here = !_onKlavidor(entry.spaceId) || (kmServerFileId(file) == null && await _heldSealed(entry.spaceId, file) != null);
     final Uint8List bytes = here ? await _readHere(entry.spaceId, file) : await _fetchFromServer(entry, file);
     // The vault may have locked while the file came: nothing holds these bytes then
     if (_vault.session == null) {
@@ -1235,7 +1235,7 @@ class ItemFiles {
     try {
       final held = await _heldSealed(entry.spaceId, file);
       if (held != null) return held;
-      final plain = !_onKemlock(entry.spaceId) ? await _readHere(entry.spaceId, file) : await _fetchFromServer(entry, file);
+      final plain = !_onKlavidor(entry.spaceId) ? await _readHere(entry.spaceId, file) : await _fetchFromServer(entry, file);
       try {
         return await kma1Encrypt(plain, unb64(file.key));
       } finally {

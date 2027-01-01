@@ -1,8 +1,8 @@
 // Reading a QR code from a screenshot: the code is found at the size the screen shows it, whatever the page's scaling.
 import 'dart:typed_data';
 
-import 'package:kemlock_extension_core/src/platform.dart';
-import 'package:kemlock_extension_core/src/qr.dart';
+import 'package:klavidor_extension_core/src/platform.dart';
+import 'package:klavidor_extension_core/src/qr.dart';
 import 'package:test/test.dart';
 import 'package:zxing2/qrcode.dart';
 
