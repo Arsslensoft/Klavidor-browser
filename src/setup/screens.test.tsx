@@ -434,6 +434,27 @@ describe('Klavidor Server', () => {
     expect(text()).not.toContain('shows another identity')
   })
 
+  it('drops what a restored server can’t meet only on the second press', async () => {
+    await open()
+    await toForm('Klavidor Server', 'https://km.example')
+    handlers.signInKemlock = () => ({ step: 'error', problem: 'wrongPassword', restorable: true })
+    handlers.forgetServerProof = () => undefined
+    await type('Email', 'me@km.example')
+    await type('Master password', 'pw')
+    await click('Sign in')
+
+    await click('Server was restored')
+    expect(vi.mocked(ask)).not.toHaveBeenCalledWith('forgetServerProof', expect.anything())
+    await click('Cancel')
+    await click('Server was restored')
+    await click('I restored it')
+    expect(vi.mocked(ask)).toHaveBeenCalledWith('forgetServerProof', {
+      server: 'https://km.example',
+      email: 'me@km.example',
+    })
+    expect(text()).toContain('Sign in again')
+  })
+
   it('says the server went back to older keys, and goes on only on a second press', async () => {
     await open()
     await toForm('Klavidor Server', 'https://km.example')

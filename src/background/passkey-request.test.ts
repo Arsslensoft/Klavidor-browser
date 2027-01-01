@@ -54,6 +54,25 @@ describe('a creation Klavidor serves', () => {
     })
   })
 
+  it('leaves ML-DSA alone to the browser while it is not made, and takes it when it is', () => {
+    const only = creation({ pubKeyCredParams: [{ type: 'public-key', alg: -50 }] })
+    expect(serveCreate(only)).toEqual({ serve: false, reason: 'algorithm' })
+    expect(serveCreate(only, false)).toEqual({ serve: false, reason: 'algorithm' })
+    for (const alg of [-50, -49, -48, -7])
+      expect(
+        serveCreate(creation({ pubKeyCredParams: [{ type: 'public-key', alg }] }), true).serve,
+        String(alg),
+      ).toBe(true)
+    // ES256 beside ML-DSA is served either way
+    const both = creation({
+      pubKeyCredParams: [
+        { type: 'public-key', alg: -48 },
+        { type: 'public-key', alg: -7 },
+      ],
+    })
+    expect(serveCreate(both).serve).toBe(true)
+  })
+
   it('takes a platform attachment, and asks credProps', () => {
     const served = serveCreate(
       creation({ authenticatorSelection: { authenticatorAttachment: 'platform' } }),

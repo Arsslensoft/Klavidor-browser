@@ -165,6 +165,7 @@ class CoreService {
     'syncStatus',
     'signInKemlock',
     'forgetServerIdentity',
+    'forgetServerProof',
     'acceptServedKeys',
     'answerHomeChange',
     'ownKeys',
@@ -253,6 +254,7 @@ class CoreService {
     'deletePasskey',
     'checkPasskeyRp',
     'findPasskeys',
+    'holdsPasskey',
     'createPasskey',
     'signPasskey',
     ...TransferService.methods,
@@ -693,6 +695,9 @@ class CoreService {
       case 'forgetServerIdentity':
         await sync.forgetServerIdentity(_string(args, 0));
         return null;
+      case 'forgetServerProof':
+        await sync.forgetServerProof(_string(args, 0), _string(args, 1));
+        return null;
       case 'signInKemlockSso':
         return sync.signInKemlockSso(_object(args, 0));
       case 'signInKemlockPasskey':
@@ -871,6 +876,11 @@ class CoreService {
       case 'findPasskeys':
         final allowed = args.length > 1 && args[1] is List<Object?> ? (args[1]! as List<Object?>).whereType<String>().toList() : <String>[];
         return passkeys.find(_string(args, 0), allowed);
+      case 'holdsPasskey':
+        final excluded = args.length > 1 && args[1] is List<Object?>
+            ? (args[1]! as List<Object?>).whereType<String>().toList()
+            : <String>[];
+        return passkeys.holds(_string(args, 0), excluded);
       case 'createPasskey':
         return passkeys.create(_object(args, 0), _string(args, 1), _optionalString(args, 2));
       case 'signPasskey':

@@ -25,6 +25,7 @@
   "passkeys_shareWarning": "Toute personne de cet espace qui peut voir cet élément peut se connecter comme vous sur {site}. Ne déplacez qu’une clé d’accès que vous acceptez de partager.",
   "passkeys_sharedNote": "Partagée dans {space}. Toute personne de cet espace qui peut la voir peut se connecter comme vous sur {site}.",
   "passkeys_cantUse": "Vous ne pouvez pas vous connecter avec cette clé d’accès : l’espace n’autorise pas ses membres à utiliser les clés d’accès partagées, ou vous n’y avez pas accès.",
+  "passkeys_needsUpdate": "Mettez à jour Klavidor sur cet appareil pour utiliser cette clé d’accès.",
   "passkeys_keyHidden": "L’espace vous cache les secrets : vous pouvez vous connecter avec cette clé d’accès, mais pas la sortir de l’espace.",
   "passkeys_failed": "Klavidor n’a pas pu terminer. Réessayez, ou utilisez un autre appareil ou une clé de sécurité.",
   "passkeys_create_title": "Enregistrer une clé d’accès dans Klavidor",

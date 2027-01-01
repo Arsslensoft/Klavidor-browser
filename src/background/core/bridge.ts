@@ -68,6 +68,7 @@ export const methods = [
   'syncStatus',
   'signInKemlock',
   'forgetServerIdentity',
+  'forgetServerProof',
   'signInKemlockSso',
   'signInKemlockPasskey',
   'signInWebdav',
@@ -243,6 +244,7 @@ export const methods = [
   'deletePasskey',
   'checkPasskeyRp',
   'findPasskeys',
+  'holdsPasskey',
   'createPasskey',
   'signPasskey',
   // Added by transfer
@@ -323,6 +325,7 @@ const answersNothing = new Set<string>([
   'forgetPick',
   'setSiteExclusion',
   'forgetServerIdentity',
+  'forgetServerProof',
   'acceptServedKeys',
   'spaceRestoreAccept',
   'spaceKeepReturned',

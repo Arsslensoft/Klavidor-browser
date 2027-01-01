@@ -62,12 +62,12 @@ class RotationOpaque implements KmOpaque {
   ({Uint8List request, Object state}) start(Uint8List masterKey) => (request: record(masterKey), state: Uint8List.fromList(masterKey));
 
   @override
-  ({Uint8List finalization, Uint8List exportKey}) finish(Object state, Uint8List response) {
+  ({Uint8List finalization, Uint8List exportKey, Uint8List sessionKey}) finish(Object state, Uint8List response) {
     final secret = state as Uint8List;
     if (!constantTimeEquals(response, RotationOpaque.response(record(secret)))) {
       throw const OpaqueException(OpaqueFailure.authentication, 'the server proof does not verify');
     }
-    return (finalization: _hash('finalization', record(secret)), exportKey: _exportKey(secret));
+    return (finalization: _hash('finalization', record(secret)), exportKey: _exportKey(secret), sessionKey: Uint8List(64));
   }
 
   @override

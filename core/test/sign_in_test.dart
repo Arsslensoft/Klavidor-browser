@@ -68,12 +68,15 @@ Future<http.Client> spoiledServer(({Uint8List publicKey, Uint8List privateKey}) 
       'methods': ['password'],
     },
     '/auth/prelogin': {
-      'authProtocolVersion': 2,
+      'authProtocolVersion': 1,
       'secretKeyVersion': 0,
       'opaqueEpoch': 3,
       'kdf': {'memoryKib': 65536, 'iterations': 3, 'parallelism': 4, 'salt': b64urlEncode(Uint8List(Argon2idSettings.saltLength))},
-      'serverKx1Public': b64urlEncode(kx1.publicKey),
-      'serverKx1Sig': b64urlEncode(signature),
+      'signIn': 2,
+      'serverIdentityPublic': b64urlEncode(identity.publicKey),
+      'serverKeys': [
+        {'epoch': 3, 'kx1Public': b64urlEncode(kx1.publicKey), 'signature': b64urlEncode(signature)},
+      ],
     },
   };
   return MockClient((request) async {
@@ -187,7 +190,8 @@ class _SpyOpaque implements KmOpaque {
   }
 
   @override
-  ({Uint8List finalization, Uint8List exportKey}) finish(Object state, Uint8List response) => _real.finish(state, response);
+  ({Uint8List finalization, Uint8List exportKey, Uint8List sessionKey}) finish(Object state, Uint8List response) =>
+      _real.finish(state, response);
 
   @override
   ({Uint8List request, Object state}) registerStart(Uint8List masterKey) => _real.registerStart(masterKey);
@@ -205,12 +209,11 @@ void main() {
     const input = {'server': 'https://kemlock.example.com', 'email': 'sam@example.com', 'password': password};
 
     Future<Object?> problem() async => ((await core.call('signInKemlock', [input]))! as Map<String, Object?>)['problem'];
-    // The key the server names now doesn't vouch for the server itself
-    expect(await problem(), 'serverKeyUnknown');
+    expect(await problem(), 'unreadable');
 
     final server = Uri.parse('https://kemlock.example.com');
     await core.sync.kemlockPins().pinOpaque2ServerKey(server, identity.publicKey);
-    expect(await problem(), 'downgrade');
+    expect(await problem(), 'unreadable');
 
     // Held to another key than the server now shows
     final old = await Sig2.generate();
@@ -784,6 +787,72 @@ void main() {
       expect(server.tried, hasLength(3), reason: 'each kept key, then the password alone');
       expect(await core.sync.secretKeys().pendingKeys(home, 'ada@example.com'), isEmpty);
       await pumpEventQueue();
+    });
+
+    test('after a restore, an account with no Secret Key opens with the password alone, and the held key is set aside', () async {
+      final held = KmSecretKeyV2.generate();
+      final server = await passwordServer();
+      final core = await passwordCore(server.client);
+      await core.sync.secretKeys().keep(home, userId, 'ada@example.com', held);
+      await core.sync.secretKeys().forgetServerProof(home, 'ada@example.com');
+
+      final step = await ask(core, 'signInKemlock', signIn);
+
+      expect(step['step'], 'done');
+      expect(server.tried, hasLength(2), reason: 'with the held key, then without');
+      expect(await core.sync.secretKeys().loadSecretKeyV2(home, userId), isNull);
+      expect(await core.sync.secretKeys().pendingKeys(home, 'ada@example.com'), [held]);
+      await pumpEventQueue();
+    });
+
+    test('a password typed wrong after a restore is not called a missing key, and a pin ends the try without it', () async {
+      var tried = 0;
+      final client = MockClient((request) async {
+        http.Response json(Object? value, [int status = 200]) =>
+            http.Response(jsonEncode(value), status, headers: {'content-type': 'application/json'});
+        final path = request.url.path;
+        if (path.endsWith('/config')) {
+          return json({
+            'server': 'kemlock-server',
+            'apiVersions': ['v1'],
+            'serverId': 'id',
+            'domain': 'kemlock.example.com',
+            'version': '1',
+            'features': const <String>[],
+            'setup': 'complete',
+          });
+        }
+        if (path.endsWith('/auth/methods')) {
+          return json({
+            'methods': ['password'],
+          });
+        }
+        if (path.endsWith('/auth/prelogin')) {
+          return json({
+            'authProtocolVersion': 1,
+            'kdf': {'memoryKib': 65536, 'iterations': 3, 'parallelism': 4, 'salt': b64urlEncode(Uint8List(Argon2idSettings.saltLength))},
+          });
+        }
+        if (path.endsWith('/auth/opaque/start')) {
+          tried++;
+          // A server proof that doesn't verify, as for a password typed wrong
+          return json({'response': b64urlEncode(Uint8List(32)), 'loginState': 'LS'});
+        }
+        return json({'title': 'no'}, 404);
+      });
+      final core = await passwordCore(client);
+      final keys = core.sync.secretKeys();
+      await keys.keep(home, userId, 'ada@example.com', KmSecretKeyV2.generate());
+      await keys.forgetServerProof(home, 'ada@example.com');
+
+      expect((await ask(core, 'signInKemlock', signIn))['problem'], 'wrongPasswordOrReplacedKey');
+      expect(tried, 2, reason: 'with the held key, then without');
+
+      // A key added since: the account has one
+      await keys.pinSecretKeyVersion(home, 'ada@example.com', 2);
+      tried = 0;
+      expect((await ask(core, 'signInKemlock', signIn))['problem'], 'wrongPasswordOrReplacedKey');
+      expect(tried, 1);
     });
 
     test('a server still saving a change of the account says to try again, and nothing is dropped', () async {

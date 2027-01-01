@@ -8,6 +8,7 @@ import type { FlowState } from './flow'
 import { askSignIn } from './gated'
 import { t } from './i18n'
 import { Glyph, type GlyphName } from './icons'
+import { IdentityAlert } from './identityAlert'
 import { SecretKeyField } from './secretKeyField'
 import { ask } from './send'
 import {
@@ -326,10 +327,19 @@ export function FormScreen({ state, dispatch }: Props) {
   const [busy, run] = useBusy(dispatch)
   const [way, setWay] = useState<Way | null>(null)
   const webdav = place === 'webdav'
-  // The server shows another identity than this browser holds it to: said here, with the way to accept it
+  // Said by the identity alert rather than as a problem of the form
   const changed = state.error?.problem === 'serverIdentity'
-  const [accepting, setAccepting] = useState(false)
-  const [accepted, setAccepted] = useState(false)
+  // The server may have been restored from a backup: the way out, in two presses
+  const restorable = state.error?.restorable === true
+  const [restoring, setRestoring] = useState(false)
+  const [restored, setRestored] = useState(false)
+  const restore = () =>
+    void run(async () => {
+      await ask('forgetServerProof', { server: state.address, email: email.trim() })
+      setRestoring(false)
+      setRestored(true)
+      dispatch({ type: 'cleared' })
+    })
   // The server answered with older keys than this browser has seen
   const wentBack = state.error?.problem === 'keysWentBack'
   const [wentOn, setWentOn] = useState(false)
@@ -342,13 +352,6 @@ export function FormScreen({ state, dispatch }: Props) {
       setWentOn(true)
       dispatch({ type: 'cleared' })
     })
-  const accept = () =>
-    void run(async () => {
-      await ask('forgetServerIdentity', { server: state.address })
-      setAccepting(false)
-      setAccepted(true)
-      dispatch({ type: 'cleared' })
-    })
   const ready = webdav
     ? username !== '' && password !== '' && passphrase !== ''
     : email !== '' && password !== ''
@@ -357,7 +360,8 @@ export function FormScreen({ state, dispatch }: Props) {
     event.preventDefault()
     if (busy || !ready) return
     setWay(null)
-    setAccepted(false)
+    setRestoring(false)
+    setRestored(false)
     setWentOn(false)
     void run(async () => {
       let step: SignInStep
@@ -425,23 +429,39 @@ export function FormScreen({ state, dispatch }: Props) {
           : null
       }
     >
-      {changed ? (
-        <Alert>
-          <p>{t('setup_identity_changed', state.address)}</p>
-          {accepting ? <p>{t('setup_identity_sure')}</p> : null}
+      <IdentityAlert
+        state={state}
+        dispatch={dispatch}
+        busy={busy}
+        run={run}
+        next={t('setup_identity_accepted')}
+      />
+      {restorable ? (
+        <Alert tone="warn">
+          <p>{t(restoring ? 'setup_restored_warning' : 'setup_restored_hint')}</p>
           <div class="inline-actions">
+            {restoring ? (
+              <button
+                type="button"
+                class="secondary small"
+                disabled={busy}
+                onClick={() => setRestoring(false)}
+              >
+                {t('setup_restored_cancel')}
+              </button>
+            ) : null}
             <button
               type="button"
               class="secondary small"
-              disabled={busy}
-              onClick={() => (accepting ? accept() : setAccepting(true))}
+              disabled={busy || email.trim() === ''}
+              onClick={() => (restoring ? restore() : setRestoring(true))}
             >
-              {t(accepting ? 'setup_identity_accept_yes' : 'setup_identity_accept')}
+              {t(restoring ? 'setup_restored_confirm' : 'setup_restored_action')}
             </button>
           </div>
         </Alert>
       ) : null}
-      {accepted ? <Status>{t('setup_identity_accepted')}</Status> : null}
+      {restored ? <Status>{t('setup_restored_done')}</Status> : null}
       {state.unsettled === true ? <Alert tone="warn">{t('setup_form_unsettled')}</Alert> : null}
       {wentBack ? (
         <WentBack keys={servedKeys(state.error?.message)} busy={busy} onGoOn={goOn} />

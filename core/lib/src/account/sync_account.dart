@@ -157,7 +157,7 @@ extension SyncAccount on SyncService {
       final server = kmServerUrl(input['server']! as String);
       final client = _vault.platform.clientFor(null);
       try {
-        final api = KmApi(client, clock: _clock);
+        final api = KmApi(client, clock: _clock, clientFeatures: extensionClientFeatures);
         // A server that isn't a Klavidor Server stops here, before anything is derived from the password
         final config = await api.config(server);
         if (token.isEmpty && !await signupsOpen(api, server)) return {'step': 'error', 'problem': 'signupsClosed'};
@@ -188,6 +188,8 @@ extension SyncAccount on SyncService {
               password: password,
               secretKey: secretKey,
               sealCopy: config.features.contains('secret-key'),
+              offersOpaque2: config.features.contains('opaque2'),
+              pinnedOpaque2ServerKey: await kemlockPins().opaque2ServerKey(server),
               inviteToken: token.isEmpty ? null : token,
               // Nothing is made for a vault that locked meanwhile
               stillWanted: () {

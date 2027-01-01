@@ -225,6 +225,30 @@ describe('making an account', () => {
     }
   })
 
+  it('accepts a server’s new identity from the sign-up, on a second press', async () => {
+    const step = { step: 'error', problem: 'serverIdentity' } as const
+    accountReply = registering(step)
+    await show(<RegisterScreen state={state()} dispatch={dispatch} />)
+    await type('Email', 'sam@example.com')
+    await type('Master password', password)
+    await type('Type it again', password)
+    await click('Create the account')
+    await finish()
+    expect(dispatched).toEqual([{ type: 'step', step }])
+
+    const stopped = state({ error: { problem: 'serverIdentity' } })
+    await show(<RegisterScreen state={stopped} dispatch={dispatch} />)
+    expect(text()).toContain('shows another identity')
+    expect(container.querySelector('.problem')).toBeNull()
+    await click('Accept the new identity…')
+    expect(ask).not.toHaveBeenCalledWith('forgetServerIdentity', expect.anything())
+    await click('Yes, the server was set up again')
+    expect(ask).toHaveBeenCalledWith('forgetServerIdentity', { server: 'https://km.example' })
+    expect(dispatched.at(-1)).toEqual({ type: 'cleared' })
+    await show(<RegisterScreen state={state()} dispatch={dispatch} />)
+    expect(text()).toContain('The new identity will be accepted. Try again.')
+  })
+
   it('offers to sign in when the address has an account already', async () => {
     accountReply = registering({ step: 'error', problem: 'accountExists' })
     await show(<RegisterScreen state={state()} dispatch={dispatch} />)

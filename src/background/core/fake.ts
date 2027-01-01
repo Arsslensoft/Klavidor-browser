@@ -1412,6 +1412,13 @@ export class FakeCore implements CoreApi {
       .map(({ passkey, order }) => fakePasskeys.view(passkey, order))
   }
 
+  async holdsPasskey(rpId: string, excluded: string[]): Promise<boolean> {
+    return (
+      excluded.length > 0 &&
+      fakePasskeys.findIn(this.passkeyList(), rpId, excluded, true).length > 0
+    )
+  }
+
   async createPasskey(
     options: PasskeyCreationOptions,
     origin: string,
@@ -1582,6 +1589,10 @@ export class FakeCore implements CoreApi {
     this.log('forgetServerIdentity')
   }
 
+  async forgetServerProof(): Promise<void> {
+    this.log('forgetServerProof')
+  }
+
   async signInKemlock(input: KemlockSignIn): Promise<SignInStep> {
     this.log('signInKemlock')
     this.need()
@@ -1630,7 +1641,7 @@ export class FakeCore implements CoreApi {
   // The fake's signatures: both say so, or the manifest doesn't pass
   async verifyWebManifest(input: WebManifestSignature): Promise<boolean> {
     this.log('verifyWebManifest')
-    return input.ed25519 === 'signed' && input.mldsa65 === 'signed'
+    return input.ed25519 === 'signed' && input.mldsa87 === 'signed'
   }
 
   async checkServer(server: string): Promise<ServerCheck> {

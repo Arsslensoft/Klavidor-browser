@@ -33,7 +33,8 @@
   "sync_problem_secretKeyNotTyped": "That isn't the last group of your Secret Key.",
   "sync_problem_fingerprintMismatch": "The fingerprint groups didn't match, so nothing was saved and this browser was signed out. Don't try again until you know why.",
   "sync_problem_otherKeyVersion": "The vault key was replaced on the server since this way in was made, so nothing was opened. Use another way in.",
-  "sync_problem_serverKeyUnknown": "This browser doesn't hold the server's identity key, so it won't send your password. Sign in from a device that already uses this server.",
   "sync_problem_approvalDenied": "The sign-in request was denied. Start again.",
-  "sync_problem_approvalExpired": "The sign-in request ran out. Start again."
+  "sync_problem_approvalExpired": "The sign-in request ran out. Start again.",
+  "sync_problem_serverChanged": "This isn’t the server this browser knows: its identity changed. Klavidor didn’t sign you in. Check the address, and ask whoever runs the server.",
+  "sync_problem_tryAgainLater": "Couldn’t sign in right now. Try again in a few minutes."
 }

@@ -27,6 +27,7 @@ import 'package:kemlock_core/features/sync/kemlock/km_auth_api.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_cache.dart' show KmLostVersion, kmSentKey;
 import 'package:kemlock_core/features/sync/kemlock/km_dedup_api.dart' show KmHints;
 import 'package:kemlock_core/features/sync/kemlock/km_device_key.dart';
+import 'package:kemlock_core/features/sync/kemlock/km_device_proof.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_dpop.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_failover.dart' show KmHomeAway, KmHomeChange;
 import 'package:kemlock_core/features/sync/kemlock/km_files.dart' show KmFileStore, kmUnsentFilesOf;
@@ -90,6 +91,7 @@ import 'kemlock_pins.dart';
 import 'key_marks.dart';
 import 'matching.dart' show isSharedHost;
 import 'new_password.dart';
+import 'platform.dart' show SecondDeviceKeys;
 import 'secret_keys.dart';
 import 'spaces_service.dart';
 import 'vault_service.dart';
@@ -149,6 +151,10 @@ typedef RemovalItem = ({String name, String kind});
 
 /// The most entries a "Review" list names.
 const _removalListLimit = 200;
+
+/// What the extension supports, as it tells a server that takes it (`clientFeatures`): at a sign-in and at every renewal of
+/// its session, so the same list goes to each [KmApi] that makes one and to [KmHost].
+const extensionClientFeatures = ['opaque2', 'passkey-mldsa', kmDeviceProofFeature];
 
 /// The key version of an unfinished replacement whose Secret Key the server refused at a sign-in.
 const _refusedUnfinishedKey = 'backmycodes_kemlock_unfinished_refused';
@@ -210,13 +216,19 @@ class NoTrust implements KmKeyWrapper {
   String get protection => DeviceKeyProtection.browser;
 
   @override
-  Future<void> create(String tag) => Future.error(const KmTrustUnavailable());
+  bool get makesTrust3 => false;
+
+  @override
+  Future<Uint8List> createAndWrap(String tag, Uint8List key) => Future.error(const KmTrustUnavailable());
 
   @override
   Future<bool> exists(String tag) async => false;
 
   @override
-  Future<Uint8List> wrap(String tag, Uint8List key) => Future.error(const KmTrustUnavailable());
+  Future<bool> usable(String tag, {Uint8List? wrapped}) async => false;
+
+  @override
+  Future<DateTime?> madeAt(String tag) async => null;
 
   @override
   Future<Uint8List> unwrap(String tag, Uint8List wrapped) => Future.error(const KmTrustUnavailable());
@@ -252,8 +264,15 @@ class _PendingKemlock extends _Pending {
   /// The sign-in was made with a typed key to open with: one with a password is made again without it.
   var madeWithTyped = false;
 
-  /// The password alone went through, after it was refused with the key kept aside for the address.
+  /// The password alone went through, after it was refused with a key: the one kept aside for the address, or, after a
+  /// restored server, the one held.
   var passwordAlone = false;
+
+  /// The server was restored from a backup, by the person's word ([SyncService.forgetServerProof]).
+  var restored = false;
+
+  /// A sign-in or a key added here has shown that the account has a Secret Key: it is never tried without one.
+  var keyPinned = false;
 
   /// The person typed a Secret Key when a passkey sign-in asked for one.
   var typedAnswer = false;
@@ -794,7 +813,7 @@ class SyncService implements SpacesHost {
     String? message;
     switch (failure) {
       // The server's key is not the one this browser holds it to: said apart, since the person may know why
-      case KmSignInError(issue: KmSignInIssue.downgrade, :final detail) when _identityChanged.contains(detail):
+      case KmSignInError(issue: KmSignInIssue.serverChanged):
         problem = 'serverIdentity';
         message = null;
       // The key this browser holds went with the password: it may be the one that is wrong now
@@ -823,7 +842,9 @@ class SyncService implements SpacesHost {
         problem = problemOf(failure).name;
         message = null;
     }
-    return {'step': 'error', 'problem': problem, 'message': ?message};
+    // A refusal of a browser that only uses `opaque2` may be a server restored from a backup: the page offers the way out
+    final restorable = failure is KmSignInError && failure.offerServerRestored;
+    return {'step': 'error', 'problem': problem, 'message': ?message, if (restorable) 'restorable': true};
   }
 
   /// Runs a step, and says how it failed as the step it ends with. A sign-in's first step that fails ends it; an answer that
@@ -947,7 +968,7 @@ class SyncService implements SpacesHost {
     final server = kmServerUrl(address);
     final tag = await _spareDeviceKeyTag();
     final key = await _vault.platform.deviceKeys.create(tag);
-    final proofs = _dpops[tag] = KmDpop(key, clock: _clock);
+    final proofs = _dpops[tag] = _dpopFor(tag, key);
     final client = _vault.platform.clientFor(null);
     final account = email.trim();
     final pins = kemlockPins();
@@ -965,8 +986,9 @@ class SyncService implements SpacesHost {
         ? await keys.pendingKeys(server, account)
         : const <KmSecretKeyV2>[];
     final aside = asides.firstOrNull;
+    final minSecretKey = account.isEmpty ? 0 : await keys.minSecretKeyVersion(server, account);
     final signIn = KmSignIn(
-      api: KmApi(client, proofs: proofs, clock: _clock),
+      api: KmApi(client, proofs: proofs, clock: _clock, clientFeatures: extensionClientFeatures),
       server: server,
       device: _deviceInfo(),
       opaque: opaque(),
@@ -984,9 +1006,10 @@ class SyncService implements SpacesHost {
           : held != null
           ? await keys.secretKeyKeyVersion(server, userId!)
           : null,
-      minSecretKeyVersion: account.isEmpty ? 0 : await keys.minSecretKeyVersion(server, account),
+      minSecretKeyVersion: minSecretKey,
       rememberSecretKeyVersion: account.isEmpty ? null : (version) => keys.pinSecretKeyVersion(server, account, version),
-      minAuthProtocolVersion: await pins.minAuthProtocolVersion(server, account),
+      // Those waiting on a change of address too
+      minAuthProtocolVersion: await keys.minAuthProtocolVersion(server, account),
       rememberAuthProtocolVersion: (version) => pins.pinAuthProtocolVersion(server, account, version),
       pinnedOpaque2ServerKey: await pins.opaque2ServerKey(server),
       rememberOpaque2ServerKey: (identity) => pins.pinOpaque2ServerKey(server, identity),
@@ -995,6 +1018,8 @@ class SyncService implements SpacesHost {
       clock: _clock,
     );
     final pending = _PendingKemlock(signIn: signIn, client: client, server: server, email: account, tag: tag)
+      ..restored = account.isNotEmpty && await pins.restored(server, account)
+      ..keyPinned = minSecretKey > 0
       ..holdsKey = held != null
       ..triesUnfinished = rotating != null
       ..unfinishedVersion = rotatingVersion
@@ -1135,15 +1160,21 @@ class SyncService implements SpacesHost {
     return deviceKeyTags(_vault.registry.active).firstWhere((tag) => tag != inUse);
   }
 
-  /// What core's sign-in says when the server's identity is not the pinned one. A signature that doesn't verify is not said so:
-  /// every sign-in reads the server's configuration first, so a changed key is named as one.
-  static const _identityChanged = {'opaque2 server identity key changed'};
-
   /// Forgets what this browser holds the server at [address] to be, when the person says it was set up again.
   Future<void> forgetServerIdentity(Object? address) async {
     _vault.requireSession();
     if (addressProblem(address) != null) throw const CoreFailure(CoreFailure.invalid, 'not a server address');
     await kemlockPins().forgetOpaque2ServerKey(kmServerUrl(address! as String));
+  }
+
+  /// Forgets what this browser requires of a sign-in of [email] at [address], when the person says the server was restored
+  /// from a backup: the protocol pin and the Secret Key version pin, those waiting on a change of address too. The identity
+  /// key and the Secret Key stay.
+  Future<void> forgetServerProof(Object? address, Object? email) async {
+    _vault.requireSession();
+    if (addressProblem(address) != null) throw const CoreFailure(CoreFailure.invalid, 'not a server address');
+    if (email is! String || email.trim().isEmpty) throw const CoreFailure(CoreFailure.invalid, 'not an email address');
+    await secretKeys().forgetServerProof(kmServerUrl(address! as String), email);
   }
 
   /// Deletes the vault's device keys, but for [keep].
@@ -1183,11 +1214,25 @@ class SyncService implements SpacesHost {
     final KmSignInStep step;
     try {
       step = await pending.signIn.password(pending.email, password, secretKeyV2: typed ?? asides.firstOrNull);
-    } catch (error) {
+    } catch (error, trace) {
       // The server may or may not have taken the replacement: once more with the other key
       if (typed == null && !last && refused(error) && (pending.triesUnfinished || pending.skipsUnfinished)) {
         final other = await _startKemlock(pending.server.toString(), pending.email, unfinished: pending.skipsUnfinished);
         return _byPassword(other, password, null, last: true);
+      }
+      // A restored server may have the account as it was before it had the key held here
+      if (typed == null && refused(error) && pending.restored && pending.holdsKey && !pending.keyPinned) {
+        final again = await _startKemlock(pending.server.toString(), pending.email, unfinished: false);
+        final KmSignInStep alone;
+        try {
+          alone = await again.signIn.password(again.email, password, withoutSecretKey: true);
+        } catch (without) {
+          if (!refused(without)) rethrow;
+          // What the held key was refused with says more: a mistyped password is not a missing key
+          Error.throwWithStackTrace(error, trace);
+        }
+        again.passwordAlone = true;
+        return _afterKemlock(again, alone);
       }
       if (asides.isEmpty || !refused(error)) rethrow;
       // Each of the other keys kept aside, then none
@@ -1639,9 +1684,22 @@ class SyncService implements SpacesHost {
         } else {
           await keys.note(pending.server, session.userId, pending.email);
         }
+        // The account has its key again: a sign-in no longer tries without it
+        await kemlockPins().clearRestored(pending.server, pending.email);
       }
-      // A key was proved for this address, or the password alone opened its account: the one kept aside for it is done with
-      if (key != null || pending.passwordAlone) await keys.dropPending(pending.server, pending.email);
+      // A key was proved for this address, or the password alone opened its account: the one kept aside for it is done with.
+      // A restored account may get its own back
+      if (key != null || (pending.passwordAlone && !pending.restored)) await keys.dropPending(pending.server, pending.email);
+      // A restored account doesn't use the key held here: it is set aside, not dropped, so that the account's own changes
+      // don't prove the password with it
+      if (key == null && pending.restored && pending.passwordAlone) {
+        final newer = await keys.loadSecretKeyV2(pending.server, session.userId);
+        if (newer != null) {
+          await keys.keepPending(pending.server, pending.email, newer);
+          await keys.deleteSecretKeyV2(pending.server, session.userId);
+          newer.wipeKey();
+        }
+      }
       // What the account page offers to replace the vault key for, until it was done
       if (pending.notices.contains('replaceVaultKey')) await noteOldPasskeyCopy(values, session.userId, account.keyVersion);
       if (pending.madeSecretKey && key != null) {
@@ -1804,7 +1862,13 @@ class SyncService implements SpacesHost {
     final cached = _dpops[tag];
     if (cached != null) return cached;
     final key = await _vault.platform.deviceKeys.open(tag);
-    return key == null ? null : _dpops[tag] = KmDpop(key, clock: _clock);
+    return key == null ? null : _dpops[tag] = _dpopFor(tag, key);
+  }
+
+  /// The proofs of the device key under [tag], with its second key beside them where the browser keeps one.
+  KmDpop _dpopFor(String tag, DeviceKey key) {
+    final Object keys = _vault.platform.deviceKeys;
+    return KmDpop(key, clock: _clock, second: keys is SecondDeviceKeys ? keys.secondKey(tag) : null);
   }
 
   /// Whether this browser's storage takes a write now, one of about the size a session is.
@@ -1832,6 +1896,7 @@ class SyncService implements SpacesHost {
     anchors: kmAnchorsOf(anchors, _vault.requireSession()),
     clock: _clock,
     reads: KmReads(clock: _clock),
+    clientFeatures: extensionClientFeatures,
     // Server matching (the duplicate cleaner): how a login's site is read for its `cred` tags, what the server suggested, and the
     // switch following the server's
     dedupSites: () async => SiteResolver(registrable: _vault.matcher.registrable, isShared: isSharedHost),

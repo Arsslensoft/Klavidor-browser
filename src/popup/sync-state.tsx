@@ -17,13 +17,22 @@ export const signInProblems = [
   'auth',
   'sessionEnded',
   'sessionReused',
+  // The server refuses the key that confirms this browser: a new sign-in makes another
+  'deviceKeyRefused',
   'kemlockAddress',
   // The sign-in says what the server answered, and only there can the person go on with it
   'keysWentBack',
 ]
 
 /** Problems a new run may clear by itself: Sync now is offered. */
-const retryProblems = ['network', 'older', 'kemlockOlder', 'serverStorage']
+const retryProblems = [
+  'network',
+  'older',
+  'kemlockOlder',
+  'serverStorage',
+  'deviceKeyRefused',
+  'deviceKeyBusy',
+]
 
 const placeKey = 'kemlock_sync_place'
 

@@ -4,9 +4,9 @@
 export interface WebManifestSignature {
   manifest: string
   ed25519: string
-  mldsa65: string
+  mldsa87: string
   publicEd25519: string
-  publicMldsa65: string
+  publicMldsa87: string
 }
 
 /** Why the web vault could not be checked: said, never taken as fine. */

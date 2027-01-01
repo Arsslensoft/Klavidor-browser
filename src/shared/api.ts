@@ -783,6 +783,8 @@ export type SyncProblem =
   | 'kemlockOlder'
   | 'sessionEnded'
   | 'sessionReused'
+  | 'deviceKeyRefused'
+  | 'deviceKeyBusy'
   | 'spaceCantBeChecked'
   | 'spaceKeysPending'
   | (string & {})
@@ -959,7 +961,8 @@ export type SignInStep =
       /** An earlier move stopped part way and goes on. */
       resumed: boolean
     }
-  | { step: 'error'; problem: SyncProblem; message?: string }
+  /** `restorable`: the server may have been restored from a backup, which the page offers to say. */
+  | { step: 'error'; problem: SyncProblem; message?: string; restorable?: boolean }
 
 export type SecondMethod =
   | 'authenticator'
@@ -1220,6 +1223,8 @@ export interface CoreApi
   signInKemlock(input: KemlockSignIn): Promise<SignInStep>
   /** Forgets the identity key held for this server, on the person's word that it was set up again. */
   forgetServerIdentity(server: string): Promise<void>
+  /** Drops what this browser requires of the account's sign-ins there, on the person's word that the server was restored. */
+  forgetServerProof(server: string, email: string): Promise<void>
   /** The person goes on with the older keys of a sign-in stopped by `keysWentBack`, naming the keys that were shown. */
   acceptServedKeys(account: string, fingerprint: string): Promise<void>
   /** The signed-in Klavidor account's key version and fingerprint, or null. */
@@ -1347,6 +1352,11 @@ export interface CoreApi
   checkPasskeyRp(origin: string, rpId?: string): Promise<string>
   /** The passkeys of exactly `rpId`, limited to the credentials in `allowed` (base64url) when it names any. */
   findPasskeys(rpId: string, allowed: string[]): Promise<PasskeyView[]>
+  /**
+   * Whether the vault holds a passkey of `rpId` with one of the credential ids `excluded` (base64url), which a creation must not
+   * make again. Those this account or this version can't sign in with count too.
+   */
+  holdsPasskey(rpId: string, excluded: string[]): Promise<boolean>
   /** Makes a passkey, keeps it in the vault, and answers what the page is told. */
   createPasskey(
     options: PasskeyCreationOptions,
@@ -1683,6 +1693,7 @@ export interface PageApi
   syncStatus(): Promise<SyncStatus | null>
   signInKemlock(args: KemlockSignIn & { repromptPassword?: string }): Promise<SignInStep>
   forgetServerIdentity(args: { server: string }): Promise<void>
+  forgetServerProof(args: { server: string; email: string }): Promise<void>
   acceptServedKeys(args: { account: string; fingerprint: string }): Promise<void>
   ownKeys(): Promise<KeyMark | null>
   answerHomeChange(args: { key: string; agree: boolean }): Promise<SyncStatus>

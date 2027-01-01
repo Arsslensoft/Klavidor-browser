@@ -771,6 +771,7 @@ const pageSpecs: PageSpecs = {
     repromptPassword: opt(password),
   },
   forgetServerIdentity: { server: req(address) },
+  forgetServerProof: { server: req(address), email: req(text(320, 1)) },
   signInKemlockSso: {
     server: req(address),
     email: opt(text(320)),

@@ -300,8 +300,13 @@ void main() {
   test('a conflict answering a password change is settled by reading the account’s keys', () async {
     final server = _Routes();
     final c = await _context(server.client);
-    server.routes['GET /kem/v1/account/profile'] = (_) =>
-        _json({'email': 'ada@example.com', 'authProtocolVersion': 1, 'secretKeyVersion': 0, 'hasPassword': true});
+    server.routes['GET /kem/v1/account/profile'] = (_) => _json({
+      'userId': c.account.accountId,
+      'email': 'ada@example.com',
+      'authProtocolVersion': 1,
+      'secretKeyVersion': 0,
+      'hasPassword': true,
+    });
     server.routes['POST /kem/v1/auth/prelogin'] = (_) => _json({
       'authProtocolVersion': 1,
       'kdf': {'memoryKib': 65536, 'iterations': 3, 'parallelism': 4, 'salt': b64urlEncode(Uint8List(16))},
@@ -505,23 +510,13 @@ void main() {
       };
       for (final MapEntry(key: account, value: proves) in cases.entries) {
         server.routes['GET /kem/v1/account/profile'] = (_) => _json({'email': 'me@example.com', 'hasPassword': true, ...account});
-        // What prelogin says of a Secret Key is not believed
-        server.routes['POST /kem/v1/auth/prelogin'] = (_) =>
-            _json({'authProtocolVersion': account['authProtocolVersion'] ?? 1, 'secretKeyVersion': 0});
         final view = await profileView(c) as Map<String, Object?>;
         expect(view['passwordProof'], proves, reason: '$account');
         expect(view['hasPassword'], isTrue);
         expect(view['webauthnProof'], isFalse);
       }
-      expect(server.bodies['POST /kem/v1/auth/prelogin'], {'email': 'me@example.com'});
-    });
-
-    test('leaves the password offered when the server can not say, as the call itself then says why', () async {
-      final server = _Routes();
-      server.routes['GET /kem/v1/account/profile'] = (_) => _json({'email': 'me@example.com'});
-      final c = await _context(server.client);
-
-      expect((await profileView(c) as Map<String, Object?>)['passwordProof'], isTrue);
+      // Prelogin answers every address alike, so it is not asked
+      expect(server.bodies.containsKey('POST /kem/v1/auth/prelogin'), isFalse);
     });
   });
 
@@ -729,6 +724,8 @@ void main() {
   });
 
   group('protocol 2 password proof', () {
+    Map<String, Object?> profile() => {'userId': newUuid(), 'email': 'me@example.com', 'authProtocolVersion': 2, 'opaqueEpoch': 3};
+
     Future<Uint8List> cheapArgon2(Uint8List password, Uint8List salt, Argon2idSettings settings) async => Uint8List(32);
 
     Future<({Uint8List identityPublic, Map<String, Object?> prelogin, Map<String, Object?> config})> signedPrelogin({
@@ -768,7 +765,7 @@ void main() {
     test('proves the master password over /kem/v2/auth/login/start after verifying the server key', () async {
       final server = _Routes();
       final data = await signedPrelogin();
-      server.routes['GET /kem/v1/account/profile'] = (_) => _json({'email': 'me@example.com', 'authProtocolVersion': 2});
+      server.routes['GET /kem/v1/account/profile'] = (_) => _json(profile());
       server.routes['GET /kem/v1/config'] = (_) => _json(data.config);
       server.routes['POST /kem/v1/auth/prelogin'] = (_) => _json(data.prelogin);
       server.routes['POST /kem/v2/auth/login/start'] = (_) => _json({
@@ -795,6 +792,7 @@ void main() {
     test('refuses an unverified opaque2 server key before running Argon2id or sending login start', () async {
       final server = _Routes();
       final data = await signedPrelogin(tamperSig: true);
+      server.routes['GET /kem/v1/account/profile'] = (_) => _json(profile());
       server.routes['GET /kem/v1/config'] = (_) => _json(data.config);
       server.routes['POST /kem/v1/auth/prelogin'] = (_) => _json(data.prelogin);
       var kdfRan = false;
@@ -803,7 +801,6 @@ void main() {
       await expectLater(
         passwordProof(
           c,
-          'me@example.com',
           'my password',
           argon2: (pw, salt, settings) async {
             kdfRan = true;
@@ -817,23 +814,63 @@ void main() {
       expect(server.bodies.containsKey('POST /kem/v2/auth/login/start'), isFalse);
     });
 
-    test('never takes the identity key from the server it is to verify', () async {
+    test('takes the advertised identity key for a proof with none remembered, and no other than a remembered one', () async {
       final server = _Routes();
       final data = await signedPrelogin();
+      server.routes['GET /kem/v1/account/profile'] = (_) => _json(profile());
       server.routes['GET /kem/v1/config'] = (_) => _json(data.config);
       server.routes['POST /kem/v1/auth/prelogin'] = (_) => _json(data.prelogin);
-      final c = await _context(server.client);
+      server.routes['POST /kem/v2/auth/login/start'] = (_) => _json({
+        'loginState': 'state-v2',
+        'response': b64urlEncode(Uint8List.fromList([4, 5, 6])),
+      });
 
-      await expectLater(
-        passwordProof(c, 'me@example.com', 'my password', argon2: cheapArgon2, opaque2: _FakeOpaque2()),
-        _failure('serverKeyUnknown'),
-      );
+      final first = await _context(server.client);
+      expect(await passwordProof(first, 'my password', argon2: cheapArgon2, opaque2: _FakeOpaque2()), contains('finalization'));
+
+      server.bodies.clear();
+      final other = await Sig2.generate();
+      final changed = await _context(server.client, identity: other.publicKey);
+      await expectLater(passwordProof(changed, 'my password', argon2: cheapArgon2, opaque2: _FakeOpaque2()), _failure('serverChanged'));
       expect(server.bodies.containsKey('POST /kem/v2/auth/login/start'), isFalse);
+    });
+
+    test('a password change and a change of address of an opaque2 account make an opaque2 record', () async {
+      final server = _Routes();
+      final data = await signedPrelogin();
+      server.routes['GET /kem/v1/account/profile'] = (_) => _json(profile());
+      server.routes['GET /kem/v1/config'] = (_) => _json(data.config);
+      server.routes['POST /kem/v1/auth/prelogin'] = (_) => _json(data.prelogin);
+      server.routes['POST /kem/v2/auth/login/start'] = (_) => _json({
+        'loginState': 'state-v2',
+        'response': b64urlEncode(Uint8List.fromList([4, 5, 6])),
+      });
+      server.routes['POST /kem/v1/account/credentials/start'] = (_) => _json({'response': b64urlEncode(Uint8List(32)), 'ticket': 'T'});
+      server.routes['PUT /kem/v1/account/password'] = (_) => _json(<String, Object?>{});
+      server.routes['POST /kem/v1/account/email'] = (_) => _json({'pendingEmail': 'new@example.com'}, 202);
+      final c = await _context(server.client, identity: data.identityPublic);
+
+      await changePassword(
+        c,
+        current: 'the old password 12',
+        next: 'the next password 12',
+        signOutOthers: false,
+        argon2: cheapArgon2,
+        opaque2: _FakeOpaque2(),
+      );
+      await requestEmailChange(c, newEmail: 'new@example.com', password: 'my password', argon2: cheapArgon2, opaque2: _FakeOpaque2());
+
+      for (final route in ['PUT /kem/v1/account/password', 'POST /kem/v1/account/email']) {
+        final sent = server.bodies[route]! as Map<String, Object?>;
+        expect(sent['authProtocolVersion'], 2, reason: route);
+        expect(sent['upload'], b64urlEncode(Uint8List.fromList([6, 6, 6])), reason: route);
+      }
     });
 
     test('maps opaque2 authentication failure to wrongPassword', () async {
       final server = _Routes();
       final data = await signedPrelogin();
+      server.routes['GET /kem/v1/account/profile'] = (_) => _json(profile());
       server.routes['GET /kem/v1/config'] = (_) => _json(data.config);
       server.routes['POST /kem/v1/auth/prelogin'] = (_) => _json(data.prelogin);
       server.routes['POST /kem/v2/auth/login/start'] = (_) => _json({
@@ -842,10 +879,7 @@ void main() {
       });
       final c = await _context(server.client, identity: data.identityPublic);
 
-      await expectLater(
-        passwordProof(c, 'me@example.com', 'wrong', argon2: cheapArgon2, opaque2: _FakeOpaque2(failAuth: true)),
-        _failure('wrongPassword'),
-      );
+      await expectLater(passwordProof(c, 'wrong', argon2: cheapArgon2, opaque2: _FakeOpaque2(failAuth: true)), _failure('wrongPassword'));
     });
 
     test('refuses prelogin protocol downgrade or secret-key stripping before Argon2id runs', () async {
@@ -856,21 +890,20 @@ void main() {
         return Uint8List(32);
       }
 
-      // Authenticated profile says protocol 2, unauthenticated prelogin attempts downgrade to protocol 1
-      server.routes['GET /kem/v1/account/profile'] = (_) =>
-          _json({'email': 'me@example.com', 'authProtocolVersion': 2, 'secretKeyVersion': 0});
+      // The profile says protocol 2, so a prelogin with no opaque2 key gets nothing, whatever protocol it names
+      server.routes['GET /kem/v1/account/profile'] = (_) => _json({...profile(), 'secretKeyVersion': 0});
       server.routes['POST /kem/v1/auth/prelogin'] = (_) => _json({
         'authProtocolVersion': 1,
         'secretKeyVersion': 0,
         'kdf': {'memoryKib': 65536, 'iterations': 3, 'parallelism': 4, 'salt': b64urlEncode(Uint8List(Argon2idSettings.saltLength))},
       });
+      final data = await signedPrelogin();
+      server.routes['GET /kem/v1/config'] = (_) => _json(data.config);
       final c = await _context(server.client);
 
-      await expectLater(freshProof(c, password: 'my password', argon2: spyArgon2), _failure(CoreFailure.failed));
-      await expectLater(
-        deleteAccount(c, typed: 'me@example.com', password: 'my password', argon2: spyArgon2),
-        _failure(CoreFailure.failed),
-      );
+      // Said as "sign in again": that sign-in then refuses the older protocol by name
+      await expectLater(freshProof(c, password: 'my password', argon2: spyArgon2), _failure('signInAgain'));
+      await expectLater(deleteAccount(c, typed: 'me@example.com', password: 'my password', argon2: spyArgon2), _failure('signInAgain'));
       expect(kdfRan, isFalse);
       expect(server.bodies.containsKey('POST /kem/v1/auth/opaque/start'), isFalse);
 
@@ -987,9 +1020,13 @@ class _FakeOpaque2 implements KmOpaque2 {
   }
 
   @override
-  Future<({Uint8List finalization, Uint8List exportKey})> finish(Object state, Uint8List authSecret, Uint8List response) async {
+  Future<({Uint8List finalization, Uint8List exportKey, Uint8List sessionKey})> finish(
+    Object state,
+    Uint8List authSecret,
+    Uint8List response,
+  ) async {
     if (failAuth) throw const OpaqueException(OpaqueFailure.authentication, 'bad password');
-    return (finalization: Uint8List.fromList(_finalization), exportKey: Uint8List(32));
+    return (finalization: Uint8List.fromList(_finalization), exportKey: Uint8List(32), sessionKey: Uint8List(64));
   }
 
   @override
@@ -998,11 +1035,11 @@ class _FakeOpaque2 implements KmOpaque2 {
     required Uint8List credentialId,
     required int epoch,
     required Uint8List serverKx1Public,
-  }) => throw UnimplementedError();
+  }) async => (request: Uint8List.fromList([9, 9, 9]), state: Object());
 
   @override
-  Future<({Uint8List upload, Uint8List exportKey})> registerFinish(Object state, Uint8List authSecret, Uint8List response) =>
-      throw UnimplementedError();
+  Future<({Uint8List upload, Uint8List exportKey})> registerFinish(Object state, Uint8List authSecret, Uint8List response) async =>
+      (upload: Uint8List.fromList([6, 6, 6]), exportKey: Uint8List(64));
 }
 
 class _FakeAsserter implements KmPasskeyAsserter {

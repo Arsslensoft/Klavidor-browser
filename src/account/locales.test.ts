@@ -119,7 +119,7 @@ describe('the account strings', () => {
       'otherSecretKey',
       'keyChanged',
       'weakPassword',
-      'serverKeyUnknown',
+      'serverChanged',
       'noKey',
       'expired',
       'changed',
