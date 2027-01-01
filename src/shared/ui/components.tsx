@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from 'preact/hooks'
-import { KemlockIcon } from '../brand/brand'
+import { KlavidorIcon } from '../brand/brand'
 import { errorMessage } from './i18n'
 import { Icon, type IconName } from './icons'
 import { capCount, chooseCompact, neededWidth } from './tab-fit'
@@ -362,7 +362,7 @@ export function PageHeader(props: {
   return (
     <header class="bar">
       {props.onBack && <IconButton icon="back" label={props.backLabel} onClick={props.onBack} />}
-      <KemlockIcon size={24} class="mark" />
+      <KlavidorIcon size={24} class="mark" />
       <h1>{props.title}</h1>
       {props.children}
     </header>

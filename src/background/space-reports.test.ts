@@ -457,7 +457,7 @@ describe('change-password requests', () => {
     // A password set after the request clears it; one set before it, or with no date, does not
     disk.logins.find((l) => l.id === 'sp-all')!.passwordChangedAt = start - 60_000
     disk.logins.find((l) => l.id === 'sp-fin')!.passwordChangedAt = start - 7_200_000
-    await h.core.signInKemlock({ server: 'https://k.example', email: 'a@b.c', password: 'p' })
+    await h.core.signInKlavidor({ server: 'https://k.example', email: 'a@b.c', password: 'p' })
     await h.core.syncNow()
     expect(space.requests.map((request) => request.itemId)).toEqual(['sp-fin', 'sp-gone'])
     // A login with no date never clears its request

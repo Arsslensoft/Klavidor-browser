@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 /// When each item this browser deleted from the Trash (delete forever, empty, the purge) was trashed, by id, until a sync has carried
 /// the deletion: the sync dates the item's tombstone then, not at the time it runs, so an item another device restored since (a later
-/// change) outlives the deletion (kemlock-core's docs/trash.md, `mergeScope`'s `deletedAt`). Held in memory: a browser closed before
+/// change) outlives the deletion (klavidor-core's docs/trash.md, `mergeScope`'s `deletedAt`). Held in memory: a browser closed before
 /// the sync falls back on the date of the synced file's own copy of the item, which is in the Trash too.
 class PendingDeletions {
   final Map<String, int> _dates = {};

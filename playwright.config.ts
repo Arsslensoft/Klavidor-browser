@@ -22,7 +22,7 @@ export default defineConfig({
     {
       name: 'chromium',
       use: {
-        // The persistent context with the extension loaded is made by tests/e2e/kemlock.ts, which
+        // The persistent context with the extension loaded is made by tests/e2e/klavidor.ts, which
         // keeps a trace of each test and attaches it when the test fails
         headless: process.env.E2E_HEADLESS === '1',
         launchOptions: { slowMo: Number(process.env.E2E_SLOWMO ?? 0) },

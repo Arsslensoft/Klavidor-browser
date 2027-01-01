@@ -25,8 +25,8 @@ left over. Step 13 is for an iPhone or iPad.
 - A build, in either of two ways:
   - from the repository: `npm ci`, `cd core && dart pub get --enforce-lockfile` (the Dart SDK 3.14.3 compiles
     the core), then `npm run build:safari`; or
-  - from a release: unzip `kemlock-<version>-safari.zip`, or take the release's
-    `kemlock-<version>-safari-xcode.zip`, which is the project of step 1 already made.
+  - from a release: unzip `klavidor-<version>-safari.zip`, or take the release's
+    `klavidor-<version>-safari-xcode.zip`, which is the project of step 1 already made.
 - A sync place you can reach over https that your phone's Klavidor also uses, or a throwaway one: a Klavidor
   Server account (with a phone to approve the device), a WebDAV folder with a sync file the app wrote and its
   passphrase.
@@ -46,7 +46,7 @@ a real one.
    top and in [store/safari.md](store/safari.md)). Expect: `dist/safari-xcode/Klavidor/Klavidor.xcodeproj`, and
    no error. The script prints the version it took from the manifest.
 2. Open it in Xcode. Expect: two targets named Klavidor and Klavidor Extension (and the iOS pair, unless
-   `KEMLOCK_SAFARI_PLATFORMS=macos`). Under Signing & Capabilities, choose your own team for both, or
+   `KLAVIDOR_SAFARI_PLATFORMS=macos`). Under Signing & Capabilities, choose your own team for both, or
    "Sign to Run Locally". Run the app's macOS scheme (Product › Scheme; `xcodebuild -list -project <the .xcodeproj>` names them, and `convert.sh` prints the one it found).
 3. Expect: a window that says Klavidor's extension is not turned on, with a button for Safari's extensions.
    If you don't sign, turn on Safari › Develop › Allow Unsigned Extensions first (it resets when Safari quits).
@@ -244,7 +244,7 @@ Safari copies through the Mac app, not the page: a background timer has no click
 
 ## 12. Updating
 
-1. Install a build with the next version over the first (rebuild with a bigger `KEMLOCK_SAFARI_BUILD` and run
+1. Install a build with the next version over the first (rebuild with a bigger `KLAVIDOR_SAFARI_BUILD` and run
    it from Xcode). Expect: Safari asks nothing, the vault and the sync settings are as they were, the
    right-click menu is made again and the content script stays registered.
 

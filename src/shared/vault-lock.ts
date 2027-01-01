@@ -12,7 +12,7 @@ export const lockedMessage = { kemlock: 'locked' } as const
 export const unlockedMessage = { kemlock: 'unlocked' } as const
 
 /** The quiet port an extension page holds so a worker stop or restart prompts a lock re-check. */
-export const lockWatchPort = 'kemlock-lock-watch'
+export const lockWatchPort = 'klavidor-lock-watch'
 
 const initialReconnectMs = 1000
 const maxReconnectMs = 60_000

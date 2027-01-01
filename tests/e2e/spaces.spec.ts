@@ -5,7 +5,7 @@
 import { createCipheriv, randomBytes } from 'node:crypto'
 import type { SpacesView } from '../../src/shared/spaces-api'
 import { FOLDER, DAV_LOGIN, withLogins } from './dav'
-import { expect, test } from './kemlock'
+import { expect, test } from './klavidor'
 import { openSyncFile } from './otp'
 
 // An invite the app made (Klavidor-core's test/fixtures/sync/sync.json): its space, its file's name, the key of the file and the code
@@ -48,21 +48,21 @@ function teamLogin(): Record<string, unknown> {
 
 test.describe('a WebDAV space', () => {
   test('is joined with its invite, synced as a scope of its own, and left', async ({
-    kemlock,
+    klavidor,
     site,
   }) => {
     site.dav.seed('/kemlock/', { [SPACE.file]: spaceFile({ logins: [teamLogin()] }) })
-    await kemlock.createVault()
+    await klavidor.createVault()
 
     await expect(
-      kemlock.call('joinDavSpace', {
+      klavidor.call('joinDavSpace', {
         invite: SPACE.invite,
         code: 'AAAA-AAAA-AAAA',
         folder: FOLDER,
         ...DAV_LOGIN,
       }),
     ).rejects.toThrow(/space_dav_invite_code/)
-    const joined = await kemlock.call('joinDavSpace', {
+    const joined = await klavidor.call('joinDavSpace', {
       invite: SPACE.invite,
       code: SPACE.code,
       folder: FOLDER,
@@ -71,7 +71,7 @@ test.describe('a WebDAV space', () => {
     expect(joined).toEqual({ id: SPACE.id, name: SPACE.name })
 
     // The spaces' scopes run on their own: the browser syncs nowhere else
-    const view: SpacesView = await kemlock.call('syncSpaces')
+    const view: SpacesView = await klavidor.call('syncSpaces')
     expect(view.webdav).toHaveLength(1)
     expect(view.webdav[0]).toMatchObject({
       id: SPACE.id,
@@ -81,7 +81,7 @@ test.describe('a WebDAV space', () => {
     })
     expect(view.webdav[0]?.problem).toBeUndefined()
 
-    const logins = await kemlock.call('logins')
+    const logins = await klavidor.call('logins')
     expect(logins.map((login) => login.name)).toContain('Team Wiki')
     const wiki = logins.find((login) => login.name === 'Team Wiki')
     expect(wiki?.space).toEqual({
@@ -92,7 +92,7 @@ test.describe('a WebDAV space', () => {
     })
 
     // The popup shows the item with the space's name, and the space with what is in it
-    const popup = await kemlock.popup()
+    const popup = await klavidor.popup()
     await popup.getByRole('tab', { name: /^logins/i }).click()
     const row = popup.locator('li').filter({ hasText: 'Team Wiki' })
     await expect(row).toContainText(SPACE.name)
@@ -104,23 +104,23 @@ test.describe('a WebDAV space', () => {
     // Leaving takes its items off this browser
     await popup.getByRole('button', { name: 'Leave the space' }).click()
     await popup.locator('.confirm .btn.danger').click()
-    await expect.poll(async () => (await kemlock.call('logins')).length).toBe(0)
-    expect((await kemlock.call('spaces')).webdav).toHaveLength(0)
+    await expect.poll(async () => (await klavidor.call('logins')).length).toBe(0)
+    expect((await klavidor.call('spaces')).webdav).toHaveLength(0)
   })
 
   test('takes a login of the vault in, and writes it to the space’s file only', async ({
-    kemlock,
+    klavidor,
     site,
   }) => {
     site.dav.seed('/kemlock/', { [SPACE.file]: spaceFile({}) })
-    await kemlock.createVault()
-    await kemlock.call('joinDavSpace', {
+    await klavidor.createVault()
+    await klavidor.call('joinDavSpace', {
       invite: SPACE.invite,
       code: SPACE.code,
       folder: FOLDER,
       ...DAV_LOGIN,
     })
-    const saved = await kemlock.call('saveLogin', {
+    const saved = await klavidor.call('saveLogin', {
       id: null,
       input: {
         name: 'Orbit',
@@ -129,8 +129,8 @@ test.describe('a WebDAV space', () => {
         websites: ['orbit-cloud.com'],
       },
     })
-    await kemlock.call('moveItem', { itemKind: 'login', id: saved.id, space: SPACE.id })
-    await kemlock.call('syncSpaces')
+    await klavidor.call('moveItem', { itemKind: 'login', id: saved.id, space: SPACE.id })
+    await klavidor.call('syncSpaces')
 
     const written = openSyncFile(site.dav.text(`/kemlock/${SPACE.file}`)!, { key: SPACE.key })
     expect(written.logins?.map((login) => login.name)).toEqual(['Orbit'])

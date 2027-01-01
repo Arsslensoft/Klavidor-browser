@@ -1,10 +1,10 @@
 // Replacing the vault key is offered after an old passkey copy opened the vault, or a Secret Key was added, until it was done.
-import 'package:kemlock_core/features/sync/kemlock/km_api.dart';
-import 'package:kemlock_extension_core/src/account/vault_key_offer.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_api.dart';
+import 'package:klavidor_extension_core/src/account/vault_key_offer.dart';
 import 'package:test/test.dart';
 
-import 'fake_kemlock_server.dart';
-import 'kemlock_pins_test.dart' show Values;
+import 'fake_klavidor_server.dart';
+import 'klavidor_pins_test.dart' show Values;
 
 void main() {
   test('is offered for that account until its key was replaced', () async {
@@ -22,8 +22,8 @@ void main() {
   });
 
   test('the server can replace it safely only with all three of the features it takes', () async {
-    final server = FakeKemlockServer(userId: 'a');
-    Future<bool> safely() => serverReplacesSafely(KmApi(server.client), FakeKemlockServer.url);
+    final server = FakeKlavidorServer(userId: 'a');
+    Future<bool> safely() => serverReplacesSafely(KmApi(server.client), FakeKlavidorServer.url);
     const needed = ['rotation-2', 'secret-key', 'prf-wrap-2'];
     final released = server.features;
 

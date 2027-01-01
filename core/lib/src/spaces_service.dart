@@ -13,72 +13,73 @@
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
-import 'package:kemlock_core/core/ids.dart';
-import 'package:kemlock_core/core/storage/key_value_store.dart' show storagePrefix;
-import 'package:kemlock_core/crypto/account/bundle.dart';
-import 'package:kemlock_core/crypto/account/encoding.dart' show CorruptedException, MalformedException, Owner, b64urlEncode, uuidBytes;
-import 'package:kemlock_core/crypto/account/sig2.dart' show SigSuite;
-import 'package:kemlock_core/crypto/bytes.dart' show b64;
-import 'package:kemlock_core/features/reports/change_password_requests.dart';
-import 'package:kemlock_core/features/reports/space_report_access.dart';
-import 'package:kemlock_core/features/spaces/server_spaces.dart';
-import 'package:kemlock_core/features/spaces/space_actions.dart';
-import 'package:kemlock_core/features/spaces/space_bridge.dart';
-import 'package:kemlock_core/features/spaces/space_bridge_plan.dart';
-import 'package:kemlock_core/features/spaces/space_chain.dart';
-import 'package:kemlock_core/features/spaces/space_chain_client.dart';
-import 'package:kemlock_core/features/spaces/space_contact.dart';
-import 'package:kemlock_core/features/spaces/space_head_store.dart';
-import 'package:kemlock_core/features/spaces/space_keys.dart' show SpaceKeyring;
-import 'package:kemlock_core/features/spaces/space_manifest.dart' show SpaceManifestCrypto, SpaceManifestProblem;
-import 'package:kemlock_core/features/spaces/space_move.dart';
-import 'package:kemlock_core/features/spaces/space_mover.dart';
-import 'package:kemlock_core/features/spaces/space_passkey_access.dart';
-import 'package:kemlock_core/features/spaces/space_records.dart';
-import 'package:kemlock_core/features/spaces/space_replace.dart' show KeyReplacementError, KeyReplacementProblem;
-import 'package:kemlock_core/features/spaces/space_report_store.dart';
-import 'package:kemlock_core/features/spaces/space_restore.dart' show SpaceRestoreError, SpaceRestorePreview;
-import 'package:kemlock_core/features/spaces/space_runs.dart';
-import 'package:kemlock_core/features/spaces/space_scope.dart';
-import 'package:kemlock_core/features/spaces/space_state.dart';
-import 'package:kemlock_core/features/spaces/space_verify.dart' show ChainAnchor;
-import 'package:kemlock_core/features/sync/attachment_sync.dart' show AttachmentSync;
-import 'package:kemlock_core/features/sync/kemlock/km_account.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_api.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_cache.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_failover.dart' show KmHomeAway;
-import 'package:kemlock_core/features/sync/kemlock/km_files.dart' show KmFileStore, KmFiles, kmServerFileId, kmUnnamedFile, kmUnsentFilesOf;
-import 'package:kemlock_core/features/sync/kemlock/km_kinds.dart' show kmDocOf;
-import 'package:kemlock_core/features/sync/kemlock/km_models.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_move.dart' show kmRefusedIds;
-import 'package:kemlock_core/features/sync/kemlock/km_signed_writes.dart' show kmKeepSignedWrites, kmReadKeptSignedWrites;
-import 'package:kemlock_core/features/sync/kemlock/km_space_reports_api.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_sync.dart' show KmAnchors;
-import 'package:kemlock_core/features/sync/removal_guard.dart' show RemovalChoice;
-import 'package:kemlock_core/features/sync/space_bridge_run.dart';
-import 'package:kemlock_core/features/sync/sync.dart';
-import 'package:kemlock_core/features/sync/sync_crypto.dart'
+import 'package:klavidor_core/core/ids.dart';
+import 'package:klavidor_core/core/storage/key_value_store.dart' show storagePrefix;
+import 'package:klavidor_core/crypto/account/bundle.dart';
+import 'package:klavidor_core/crypto/account/encoding.dart' show CorruptedException, MalformedException, Owner, b64urlEncode, uuidBytes;
+import 'package:klavidor_core/crypto/account/sig2.dart' show SigSuite;
+import 'package:klavidor_core/crypto/bytes.dart' show b64;
+import 'package:klavidor_core/features/reports/change_password_requests.dart';
+import 'package:klavidor_core/features/reports/space_report_access.dart';
+import 'package:klavidor_core/features/spaces/server_spaces.dart';
+import 'package:klavidor_core/features/spaces/space_actions.dart';
+import 'package:klavidor_core/features/spaces/space_bridge.dart';
+import 'package:klavidor_core/features/spaces/space_bridge_plan.dart';
+import 'package:klavidor_core/features/spaces/space_chain.dart';
+import 'package:klavidor_core/features/spaces/space_chain_client.dart';
+import 'package:klavidor_core/features/spaces/space_contact.dart';
+import 'package:klavidor_core/features/spaces/space_head_store.dart';
+import 'package:klavidor_core/features/spaces/space_keys.dart' show SpaceKeyring;
+import 'package:klavidor_core/features/spaces/space_manifest.dart' show SpaceManifestCrypto, SpaceManifestProblem;
+import 'package:klavidor_core/features/spaces/space_move.dart';
+import 'package:klavidor_core/features/spaces/space_mover.dart';
+import 'package:klavidor_core/features/spaces/space_passkey_access.dart';
+import 'package:klavidor_core/features/spaces/space_records.dart';
+import 'package:klavidor_core/features/spaces/space_replace.dart' show KeyReplacementError, KeyReplacementProblem;
+import 'package:klavidor_core/features/spaces/space_report_store.dart';
+import 'package:klavidor_core/features/spaces/space_restore.dart' show SpaceRestoreError, SpaceRestorePreview;
+import 'package:klavidor_core/features/spaces/space_runs.dart';
+import 'package:klavidor_core/features/spaces/space_scope.dart';
+import 'package:klavidor_core/features/spaces/space_state.dart';
+import 'package:klavidor_core/features/spaces/space_verify.dart' show ChainAnchor;
+import 'package:klavidor_core/features/sync/attachment_sync.dart' show AttachmentSync;
+import 'package:klavidor_core/features/sync/klavidor/km_account.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_api.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_cache.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_failover.dart' show KmHomeAway;
+import 'package:klavidor_core/features/sync/klavidor/km_files.dart'
+    show KmFileStore, KmFiles, kmServerFileId, kmUnnamedFile, kmUnsentFilesOf;
+import 'package:klavidor_core/features/sync/klavidor/km_kinds.dart' show kmDocOf;
+import 'package:klavidor_core/features/sync/klavidor/km_models.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_move.dart' show kmRefusedIds;
+import 'package:klavidor_core/features/sync/klavidor/km_signed_writes.dart' show kmKeepSignedWrites, kmReadKeptSignedWrites;
+import 'package:klavidor_core/features/sync/klavidor/km_space_reports_api.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_sync.dart' show KmAnchors;
+import 'package:klavidor_core/features/sync/removal_guard.dart' show RemovalChoice;
+import 'package:klavidor_core/features/sync/space_bridge_run.dart';
+import 'package:klavidor_core/features/sync/sync.dart';
+import 'package:klavidor_core/features/sync/sync_crypto.dart'
     show InviteError, SpaceInvite, SyncFileError, SyncFileProblem, decryptSyncFile, isSpaceId, openInvite;
-import 'package:kemlock_core/features/sync/sync_merge.dart';
-import 'package:kemlock_core/features/sync/sync_personal.dart';
-import 'package:kemlock_core/features/sync/webdav.dart';
-import 'package:kemlock_core/models/backup_service.dart';
-import 'package:kemlock_core/models/custom_field.dart' show CustomFieldKind, readFields;
-import 'package:kemlock_core/models/identity.dart';
-import 'package:kemlock_core/models/item_history.dart' show movedIntoSpace;
-import 'package:kemlock_core/models/login.dart';
-import 'package:kemlock_core/models/otp_account.dart';
-import 'package:kemlock_core/models/passkey.dart';
-import 'package:kemlock_core/models/payment_card.dart';
-import 'package:kemlock_core/models/report_settings.dart' show ChainHead;
-import 'package:kemlock_core/models/safe_code.dart';
-import 'package:kemlock_core/models/secure_note.dart';
-import 'package:kemlock_core/models/vault_entry.dart';
-import 'package:kemlock_core/models/vault_file.dart';
-import 'package:kemlock_core/models/vault_key.dart';
-import 'package:kemlock_core/vault/item_links.dart'
+import 'package:klavidor_core/features/sync/sync_merge.dart';
+import 'package:klavidor_core/features/sync/sync_personal.dart';
+import 'package:klavidor_core/features/sync/webdav.dart';
+import 'package:klavidor_core/models/backup_service.dart';
+import 'package:klavidor_core/models/custom_field.dart' show CustomFieldKind, readFields;
+import 'package:klavidor_core/models/identity.dart';
+import 'package:klavidor_core/models/item_history.dart' show movedIntoSpace;
+import 'package:klavidor_core/models/login.dart';
+import 'package:klavidor_core/models/otp_account.dart';
+import 'package:klavidor_core/models/passkey.dart';
+import 'package:klavidor_core/models/payment_card.dart';
+import 'package:klavidor_core/models/report_settings.dart' show ChainHead;
+import 'package:klavidor_core/models/safe_code.dart';
+import 'package:klavidor_core/models/secure_note.dart';
+import 'package:klavidor_core/models/vault_entry.dart';
+import 'package:klavidor_core/models/vault_file.dart';
+import 'package:klavidor_core/models/vault_key.dart';
+import 'package:klavidor_core/vault/item_links.dart'
     show entriesOf, linkIdOf, needsNewIdToMove, relinkedAfterMove, renamesMade, renamesStillNamed, withNewIds;
-import 'package:kemlock_core/vault/vault_store.dart' show VaultSession;
+import 'package:klavidor_core/vault/vault_store.dart' show VaultSession;
 
 import 'entry_names.dart';
 import 'failure.dart';
@@ -115,7 +116,7 @@ const everyoneName = 'Everyone';
 /// What the sync service gives the spaces: the open account's session, the settings and the scope states it keeps.
 abstract interface class SpacesHost {
   /// The Klavidor Server account the vault syncs with, or null.
-  KemlockTarget? get kemlockTarget;
+  KlavidorTarget? get klavidorTarget;
 
   /// The vault's sync settings (the WebDAV spaces are in them).
   SyncSettings get syncSettings;
@@ -287,7 +288,7 @@ class SpacesService {
 
   Future<T> _run<T>(Future<T> Function(KmConnection connection, KmAccount account) action) {
     _vault.requireSession();
-    if (_host.kemlockTarget == null) throw const CoreFailure(CoreFailure.invalid, 'no Klavidor Server account');
+    if (_host.klavidorTarget == null) throw const CoreFailure(CoreFailure.invalid, 'no Klavidor Server account');
     return _wrap(() => _host.withAccount(action));
   }
 
@@ -940,7 +941,7 @@ class SpacesService {
       movable.add(id);
     }
     if (movable.isEmpty) return const {};
-    final account = scope == null ? _host.kemlockTarget?.accountId : null;
+    final account = scope == null ? _host.klavidorTarget?.accountId : null;
     final owner = scope != null ? Owner.space(serverSpaceUuidOrNull(scope) ?? scope) : (account == null ? null : Owner.user(account));
     // A vault with no account has no server to refuse an id
     if (owner == null) return {for (final id in movable) id: newUuid()};
@@ -982,7 +983,7 @@ class SpacesService {
   Map<String, String> get problems => _problems;
 
   /// Whether a space's last run stopped on older data: its server was restored from a backup.
-  bool get anyRestored => _problems.values.contains(SyncProblem.kemlockOlder.name);
+  bool get anyRestored => _problems.values.contains(SyncProblem.klavidorOlder.name);
 
   /// Takes what the server serves now as the base of each space that stopped so, as the app does: only the deletions of its
   /// cache stay, and the next run reads the space again, sends what this browser holds that is newer and deletes again what it
@@ -994,7 +995,7 @@ class SpacesService {
     final stopped = <String>{
       if (stored is List<Object?>) ...stored.whereType<String>(),
       for (final MapEntry(:key, :value) in _problems.entries)
-        if (value == SyncProblem.kemlockOlder.name) key,
+        if (value == SyncProblem.klavidorOlder.name) key,
     };
     for (final id in stopped) {
       final moved = _host.syncSettings.spaces.where((space) => space.id == id).firstOrNull?.onServer;
@@ -1038,7 +1039,7 @@ class SpacesService {
   /// none yet the server is asked all the same, since an empty answer would say that there is no space.
   Future<Map<String, Object?>> list({bool refresh = true}) async {
     final dav = _davRows();
-    if (_host.kemlockTarget == null) return {'available': false, 'server': const <Object?>[], 'webdav': dav};
+    if (_host.klavidorTarget == null) return {'available': false, 'server': const <Object?>[], 'webdav': dav};
     try {
       if (!refresh && _rows != null) {
         return {
@@ -2099,7 +2100,7 @@ class SpacesService {
     final changesOwner =
         (from != null && !_plainDav(from)) ||
         (target != null && !_plainDav(target)) ||
-        (_host.kemlockTarget != null && (from == null || target == null));
+        (_host.klavidorTarget != null && (from == null || target == null));
     final newId = changesOwner && needsNewIdToMove(id) ? newUuid() : id;
     // The server keeps a file under one item's id, and the browser holds no file's bytes to send again under the new owner's: a note
     // with files on the server stays where it is (the app moves such a note, which sends them again)
@@ -2437,7 +2438,7 @@ class SpacesService {
 
   void _requireAccount() {
     _vault.requireSession();
-    if (_host.kemlockTarget == null) throw const CoreFailure(CoreFailure.invalid, 'no Klavidor Server account');
+    if (_host.klavidorTarget == null) throw const CoreFailure(CoreFailure.invalid, 'no Klavidor Server account');
   }
 
   /// Moves the WebDAV space [id] to Klavidor Server (design 7 of the app's server-spaces plan): the space is made there with "Everyone"
@@ -2586,7 +2587,7 @@ class SpacesService {
     lastRunWait = null;
     lastRunOwed = null;
     final settings = _host.syncSettings;
-    final target = reachable ? settings.kemlock : null;
+    final target = reachable ? settings.klavidor : null;
     final davSpaces = [
       for (final space in settings.spaces)
         if (isSpaceId(space.id)) space,
@@ -2993,7 +2994,7 @@ class SpacesService {
     if (problems.isNotEmpty) {
       final older = [
         for (final MapEntry(:key, :value) in _problems.entries)
-          if (value == SyncProblem.kemlockOlder.name) key,
+          if (value == SyncProblem.klavidorOlder.name) key,
       ];
       if (older.isEmpty) {
         _vault.vault.removeEncryptedValue(keySpacesOlder);

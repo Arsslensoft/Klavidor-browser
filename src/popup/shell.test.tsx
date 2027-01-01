@@ -47,10 +47,10 @@ let closed: MockInstance
 
 /** Names the page's surface the way the built HTML does. */
 function surfaceIs(name: 'tab' | 'panel' | undefined): void {
-  document.head.querySelector('meta[name="kemlock-surface"]')?.remove()
+  document.head.querySelector('meta[name="klavidor-surface"]')?.remove()
   if (name === undefined) return
   const meta = document.createElement('meta')
-  meta.name = 'kemlock-surface'
+  meta.name = 'klavidor-surface'
   meta.content = name
   document.head.append(meta)
 }

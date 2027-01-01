@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
-import 'package:kemlock_core/crypto/bytes.dart';
-import 'package:kemlock_extension_core/src/session_seal.dart';
+import 'package:klavidor_core/crypto/bytes.dart';
+import 'package:klavidor_extension_core/src/session_seal.dart';
 import 'package:test/test.dart';
 
 void main() {

@@ -3,25 +3,25 @@
 // alone afterwards. They go into no export, no transfer and no log.
 import 'dart:math' show max;
 
-import 'package:kemlock_core/crypto/account/secret_key.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_host.dart' show KmVaultValues;
-import 'package:kemlock_core/features/sync/kemlock/km_secret_key_store.dart';
+import 'package:klavidor_core/crypto/account/secret_key.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_host.dart' show KmVaultValues;
+import 'package:klavidor_core/features/sync/klavidor/km_secret_key_store.dart';
 
-import 'kemlock_pins.dart';
+import 'klavidor_pins.dart';
 
-const keyKemlockSecretKeys = 'backmycodes_kemlock_secret_keys';
+const keyKlavidorSecretKeys = 'backmycodes_kemlock_secret_keys';
 
 /// The last change of the record under way: each is a read, a change and a write of the whole of it, so they take turns,
 /// whichever store makes them.
 Future<void> _last = Future<void>.value();
 
-class KemlockSecretKeys implements KmSecretKeyStore {
-  KemlockSecretKeys(this.values, this.pins, {this.flush});
+class KlavidorSecretKeys implements KmSecretKeyStore {
+  KlavidorSecretKeys(this.values, this.pins, {this.flush});
 
   final KmVaultValues values;
 
   /// The sign-in protocol's pins, kept beside.
-  final KemlockPins pins;
+  final KlavidorPins pins;
 
   /// Writes what was saved to storage.
   final Future<void> Function()? flush;
@@ -30,7 +30,7 @@ class KemlockSecretKeys implements KmSecretKeyStore {
   String _address(Uri server, String email) => '${server.origin}|${email.trim().toLowerCase()}';
 
   Future<Map<String, Object?>> _section(String name) async {
-    final stored = await values.load(keyKemlockSecretKeys);
+    final stored = await values.load(keyKlavidorSecretKeys);
     final section = stored is Map<String, Object?> ? stored[name] : null;
     return section is Map<String, Object?> ? Map<String, Object?>.of(section) : <String, Object?>{};
   }
@@ -46,8 +46,8 @@ class KemlockSecretKeys implements KmSecretKeyStore {
       } else {
         section[slot] = value;
       }
-      final stored = await values.load(keyKemlockSecretKeys);
-      await values.save(keyKemlockSecretKeys, {if (stored is Map<String, Object?>) ...stored, name: section});
+      final stored = await values.load(keyKlavidorSecretKeys);
+      await values.save(keyKlavidorSecretKeys, {if (stored is Map<String, Object?>) ...stored, name: section});
       await flush?.call();
     });
     _last = next.then<void>((_) {}, onError: (Object _) {});

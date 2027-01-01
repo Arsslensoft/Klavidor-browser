@@ -15,9 +15,9 @@ import { syncSoonAlarm } from './sync'
 import { content, harness, popup, setup, useClock, type Harness } from './test/harness'
 
 const transfer: chrome.runtime.MessageSender = {
-  id: 'kemlockid',
-  url: 'chrome-extension://kemlockid/src/transfer/index.html',
-  origin: 'chrome-extension://kemlockid',
+  id: 'klavidorid',
+  url: 'chrome-extension://klavidorid/src/transfer/index.html',
+  origin: 'chrome-extension://klavidorid',
 }
 
 const file = (text: string) => btoa(text)

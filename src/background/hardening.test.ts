@@ -796,34 +796,34 @@ describe('simulated hostile outside-agent scenario (Plan section 2 & 10)', () =>
 })
 
 const keysTab = {
-  id: 'kemlockid',
-  url: 'chrome-extension://kemlockid/src/keys/index.html',
-  origin: 'chrome-extension://kemlockid',
+  id: 'klavidorid',
+  url: 'chrome-extension://klavidorid/src/keys/index.html',
+  origin: 'chrome-extension://klavidorid',
 }
 const filesTab = {
-  id: 'kemlockid',
-  url: 'chrome-extension://kemlockid/src/files/index.html',
-  origin: 'chrome-extension://kemlockid',
+  id: 'klavidorid',
+  url: 'chrome-extension://klavidorid/src/files/index.html',
+  origin: 'chrome-extension://klavidorid',
 }
 const sendsTab = {
-  id: 'kemlockid',
-  url: 'chrome-extension://kemlockid/src/sends/index.html',
-  origin: 'chrome-extension://kemlockid',
+  id: 'klavidorid',
+  url: 'chrome-extension://klavidorid/src/sends/index.html',
+  origin: 'chrome-extension://klavidorid',
 }
 const transferTab = {
-  id: 'kemlockid',
-  url: 'chrome-extension://kemlockid/src/transfer/index.html',
-  origin: 'chrome-extension://kemlockid',
+  id: 'klavidorid',
+  url: 'chrome-extension://klavidorid/src/transfer/index.html',
+  origin: 'chrome-extension://klavidorid',
 }
 const unlockTab = {
-  id: 'kemlockid',
-  url: 'chrome-extension://kemlockid/src/unlock/index.html',
-  origin: 'chrome-extension://kemlockid',
+  id: 'klavidorid',
+  url: 'chrome-extension://klavidorid/src/unlock/index.html',
+  origin: 'chrome-extension://klavidorid',
 }
 const accountTab = {
-  id: 'kemlockid',
-  url: 'chrome-extension://kemlockid/src/account/index.html',
-  origin: 'chrome-extension://kemlockid',
+  id: 'klavidorid',
+  url: 'chrome-extension://klavidorid/src/account/index.html',
+  origin: 'chrome-extension://klavidorid',
 }
 
 describe('audit hardening regressions (Critical / High / Medium)', () => {
@@ -1660,7 +1660,7 @@ describe('audit hardening regressions (Critical / High / Medium)', () => {
     }
     await h.bg.onMenuClicked(
       {
-        menuItemId: 'kemlock-fill-login',
+        menuItemId: 'klavidor-fill-login',
         pageUrl: orbit,
         frameId: 0,
       } as chrome.contextMenus.OnClickData,
@@ -1673,9 +1673,9 @@ describe('audit hardening regressions (Critical / High / Medium)', () => {
     h.done()
     h = await harness({ unlocked: true, isAutomated: () => false })
     const transferTab = {
-      id: 'kemlockid',
-      url: 'chrome-extension://kemlockid/src/transfer/index.html',
-      origin: 'chrome-extension://kemlockid',
+      id: 'klavidorid',
+      url: 'chrome-extension://klavidorid/src/transfer/index.html',
+      origin: 'chrome-extension://klavidorid',
     }
     expect(await h.send({ kind: 'transferExportInfo', automated: true }, transferTab)).toEqual({
       ok: false,
@@ -1686,9 +1686,9 @@ describe('audit hardening regressions (Critical / High / Medium)', () => {
     h.done()
     h = await harness({ unlocked: true, isAutomated: () => false })
     const previewTab = {
-      id: 'kemlockid',
-      url: 'chrome-extension://kemlockid/src/preview/index.html',
-      origin: 'chrome-extension://kemlockid',
+      id: 'klavidorid',
+      url: 'chrome-extension://klavidorid/src/preview/index.html',
+      origin: 'chrome-extension://klavidorid',
     }
     expect(
       await h.send(
@@ -1715,9 +1715,9 @@ describe('master-password re-prompt (who the vault is shared with, and where it 
       spaceRole: (core.spaceRole = vi.fn(async () => undefined)),
       moveItem: (core.moveItem = vi.fn(async (_kind: string, id: string) => id)),
       signOut: (core.signOut = vi.fn(async () => null)),
-      signInKemlock: (core.signInKemlock = vi.fn(step)),
-      signInKemlockSso: (core.signInKemlockSso = vi.fn(step)),
-      signInKemlockPasskey: (core.signInKemlockPasskey = vi.fn(step)),
+      signInKlavidor: (core.signInKlavidor = vi.fn(step)),
+      signInKlavidorSso: (core.signInKlavidorSso = vi.fn(step)),
+      signInKlavidorPasskey: (core.signInKlavidorPasskey = vi.fn(step)),
       signInWebdav: (core.signInWebdav = vi.fn(step)),
     }
   }
@@ -1733,11 +1733,11 @@ describe('master-password re-prompt (who the vault is shared with, and where it 
     [{ kind: 'moveItem', itemKind: 'login', id: 'l1', space: 's1' }, 'password'],
     [{ kind: 'signOut' }, 'repromptPassword'],
     [
-      { kind: 'signInKemlock', server, email: 'a@example.com', password: 'theirs' },
+      { kind: 'signInKlavidor', server, email: 'a@example.com', password: 'theirs' },
       'repromptPassword',
     ],
-    [{ kind: 'signInKemlockSso', server }, 'repromptPassword'],
-    [{ kind: 'signInKemlockPasskey', server }, 'repromptPassword'],
+    [{ kind: 'signInKlavidorSso', server }, 'repromptPassword'],
+    [{ kind: 'signInKlavidorPasskey', server }, 'repromptPassword'],
     [
       { kind: 'signInWebdav', folder: server, username: 'a', password: 'theirs' },
       'repromptPassword',

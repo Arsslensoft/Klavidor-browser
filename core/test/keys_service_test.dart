@@ -2,11 +2,11 @@
 // out, what the app's formats keep, and other people's public keys as contacts.
 import 'dart:convert';
 
-import 'package:kemlock_core/crypto/bytes.dart';
-import 'package:kemlock_core/models/vault_key.dart';
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/failure.dart';
-import 'package:kemlock_extension_core/src/storage_area.dart';
+import 'package:klavidor_core/crypto/bytes.dart';
+import 'package:klavidor_core/models/vault_key.dart';
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/failure.dart';
+import 'package:klavidor_extension_core/src/storage_area.dart';
 import 'package:test/test.dart';
 
 import 'support.dart';

@@ -20,7 +20,7 @@ const logins = () => h.ok<LoginView[]>({ kind: 'logins' })
 const notes = () => h.ok<NoteView[]>({ kind: 'notes' })
 const saveNote = (title: string) =>
   h.ok<NoteView>({ kind: 'saveNote', id: null, input: { title, text: 'secret words' } })
-const syncSoon = () => h.mock.alarms.has('kemlock-sync-soon')
+const syncSoon = () => h.mock.alarms.has('klavidor-sync-soon')
 
 describe('deleting an item', () => {
   it('moves it to the Trash, where it is listed with its dates and no secret', async () => {
@@ -59,7 +59,7 @@ describe('restoring from the Trash', () => {
   it('puts the item back, tells sync and leaves the Trash without it', async () => {
     const note = await saveNote('Wi-Fi')
     await h.ok({ kind: 'deleteNote', id: note.id })
-    h.mock.alarms.delete('kemlock-sync-soon')
+    h.mock.alarms.delete('klavidor-sync-soon')
     expect(await h.ok<TrashCount>({ kind: 'restoreFromTrash', ids: [note.id] })).toEqual({
       count: 1,
     })
@@ -70,7 +70,7 @@ describe('restoring from the Trash', () => {
 
   it('counts only what was in the Trash, and tells sync only of a change', async () => {
     const note = await saveNote('Wi-Fi')
-    h.mock.alarms.delete('kemlock-sync-soon')
+    h.mock.alarms.delete('klavidor-sync-soon')
     expect(await h.ok<TrashCount>({ kind: 'restoreFromTrash', ids: [note.id, 'nope'] })).toEqual({
       count: 0,
     })
@@ -82,7 +82,7 @@ describe('deleting for good', () => {
   it('takes the item out of the Trash for good and tells sync', async () => {
     const note = await saveNote('Wi-Fi')
     await h.ok({ kind: 'deleteNote', id: note.id })
-    h.mock.alarms.delete('kemlock-sync-soon')
+    h.mock.alarms.delete('klavidor-sync-soon')
     expect(await h.ok<TrashCount>({ kind: 'deleteFromTrash', ids: [note.id] })).toEqual({
       count: 1,
     })
@@ -109,13 +109,13 @@ describe('deleting for good', () => {
     const two = await saveNote('Two')
     await h.ok({ kind: 'deleteNote', id: one.id })
     await h.ok({ kind: 'deleteNote', id: two.id })
-    h.mock.alarms.delete('kemlock-sync-soon')
+    h.mock.alarms.delete('klavidor-sync-soon')
     expect(await h.ok<TrashCount>({ kind: 'emptyTrash' })).toEqual({ count: 2 })
     expect(await trash()).toEqual([])
     expect((await notes()).map((item) => item.id)).toEqual([keep.id])
     expect(syncSoon()).toBe(true)
     // An empty Trash changes nothing, and sync is not told
-    h.mock.alarms.delete('kemlock-sync-soon')
+    h.mock.alarms.delete('klavidor-sync-soon')
     expect(await h.ok<TrashCount>({ kind: 'emptyTrash' })).toEqual({ count: 0 })
     expect(syncSoon()).toBe(false)
   })

@@ -5,21 +5,21 @@ library;
 
 import 'dart:convert';
 
-import 'package:kemlock_core/core/ids.dart';
-import 'package:kemlock_core/crypto/account/encoding.dart' show b64urlEncode;
-import 'package:kemlock_core/crypto/account/keys.dart' show newRootKey;
-import 'package:kemlock_core/crypto/account/kx1.dart';
-import 'package:kemlock_core/crypto/account/sig1.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_account.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_models.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_session.dart';
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/platform.dart' show CoreData;
-import 'package:kemlock_extension_core/src/storage_area.dart';
-import 'package:kemlock_extension_core/src/sync_service.dart';
+import 'package:klavidor_core/core/ids.dart';
+import 'package:klavidor_core/crypto/account/encoding.dart' show b64urlEncode;
+import 'package:klavidor_core/crypto/account/keys.dart' show newRootKey;
+import 'package:klavidor_core/crypto/account/kx1.dart';
+import 'package:klavidor_core/crypto/account/sig1.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_account.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_models.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_session.dart';
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/platform.dart' show CoreData;
+import 'package:klavidor_extension_core/src/storage_area.dart';
+import 'package:klavidor_extension_core/src/sync_service.dart';
 import 'package:test/test.dart';
 
-import 'fake_kemlock_server.dart';
+import 'fake_klavidor_server.dart';
 import 'support.dart';
 
 const password = 'correct horse battery staple';
@@ -37,7 +37,7 @@ void main() {
       kx1PublicKey: kx1.publicKey,
       sig1PublicKey: sig1.publicKey,
     );
-    final home = '${FakeKemlockServer.url}';
+    final home = '${FakeKlavidorServer.url}';
     const copy = 'https://copy.example.com';
     Map<String, Object?> entry(String address, String role, List<int> key) => {
       'serverId': newUuid(),
@@ -45,7 +45,7 @@ void main() {
       'identityKey': b64urlEncode(key),
       'role': role,
     };
-    final server = FakeKemlockServer(userId: account.accountId)
+    final server = FakeKlavidorServer(userId: account.accountId)
       ..checkTokens = false
       ..publicBundle = account.publicBundle.bytes
       ..vaults = [
@@ -64,10 +64,10 @@ void main() {
     await core.vault.platform.deviceKeys.create(tag);
     final values = SealedValues(core.vault.vault, core.vault.session!);
     await values.save(
-      keyKemlockSession,
+      keyKlavidorSession,
       KmSession(
         userId: account.accountId,
-        deviceId: FakeKemlockServer.deviceId,
+        deviceId: FakeKlavidorServer.deviceId,
         tokens: KmTokens(
           access: server.issueTokens('jkt')['accessToken']! as String,
           refresh: 'refresh',
@@ -77,14 +77,14 @@ void main() {
         deviceKey: {'protection': 'browser', 'tag': tag},
       ).toJson(),
     );
-    await values.save(keyKemlockAccount, account.toJson());
+    await values.save(keyKlavidorAccount, account.toJson());
     await core.sync.saveSyncSettings(
       core.sync.syncSettings.copyWith(
-        kemlock: KemlockTarget(
+        klavidor: KlavidorTarget(
           accountId: account.accountId,
           email: 'sam@example.co',
-          servers: [KemlockServer(url: home, role: KemlockServer.home)],
-          deviceId: FakeKemlockServer.deviceId,
+          servers: [KlavidorServer(url: home, role: KlavidorServer.home)],
+          deviceId: FakeKlavidorServer.deviceId,
           matching: true,
         ),
       ),
@@ -94,7 +94,7 @@ void main() {
     await pumpEventQueue();
 
     // An address this browser doesn't know waits for the person, whoever names it
-    expect([for (final server in core.sync.kemlockTarget!.servers) server.url], [home]);
+    expect([for (final server in core.sync.klavidorTarget!.servers) server.url], [home]);
     final asked = ((await core.call('syncNow'))! as Map<String, Object?>)['homeChange']! as Map<String, Object?>;
     expect(asked['added'], [copy]);
     await core.call('answerHomeChange', [asked['key']! as String, true]);
@@ -102,7 +102,7 @@ void main() {
 
     final again = await CoreService.start(platform, data);
     await again.call('unlock', [password]);
-    final target = again.sync.kemlockTarget!;
+    final target = again.sync.klavidorTarget!;
     expect(
       [for (final server in target.servers) '${server.role} ${server.url}'],
       ['home $home', 'replica $copy'],

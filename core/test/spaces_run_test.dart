@@ -2,22 +2,22 @@
 // alone until a restored space was compared, and what it takes off when the server stops naming a space.
 import 'dart:typed_data';
 
-import 'package:kemlock_core/crypto/account/sig1.dart' show Sig1;
-import 'package:kemlock_core/features/spaces/space_head_store.dart';
-import 'package:kemlock_core/features/spaces/space_restore.dart' show ChainRestore;
-import 'package:kemlock_core/features/sync/kemlock/km_account.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_api.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_cache.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_files.dart' show KmFileStore;
-import 'package:kemlock_core/features/sync/kemlock/km_models.dart';
-import 'package:kemlock_core/features/sync/sync.dart';
-import 'package:kemlock_core/features/sync/sync_merge.dart';
-import 'package:kemlock_core/models/secure_note.dart';
-import 'package:kemlock_core/vault/vault_store.dart' show VaultSession;
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/platform.dart' show CoreData;
-import 'package:kemlock_extension_core/src/spaces_service.dart';
-import 'package:kemlock_extension_core/src/storage_area.dart';
+import 'package:klavidor_core/crypto/account/sig1.dart' show Sig1;
+import 'package:klavidor_core/features/spaces/space_head_store.dart';
+import 'package:klavidor_core/features/spaces/space_restore.dart' show ChainRestore;
+import 'package:klavidor_core/features/sync/klavidor/km_account.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_api.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_cache.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_files.dart' show KmFileStore;
+import 'package:klavidor_core/features/sync/klavidor/km_models.dart';
+import 'package:klavidor_core/features/sync/sync.dart';
+import 'package:klavidor_core/features/sync/sync_merge.dart';
+import 'package:klavidor_core/models/secure_note.dart';
+import 'package:klavidor_core/vault/vault_store.dart' show VaultSession;
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/platform.dart' show CoreData;
+import 'package:klavidor_extension_core/src/spaces_service.dart';
+import 'package:klavidor_extension_core/src/storage_area.dart';
 import 'package:test/test.dart';
 
 import 'support.dart';
@@ -84,10 +84,10 @@ class _Host implements SpacesHost {
 
   @override
   SyncSettings syncSettings = SyncSettings().copyWith(
-    kemlock: const KemlockTarget(
+    klavidor: const KlavidorTarget(
       accountId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
       email: 'sam@example.co',
-      servers: [KemlockServer(url: 'https://kem.example.co', role: KemlockServer.home)],
+      servers: [KlavidorServer(url: 'https://kem.example.co', role: KlavidorServer.home)],
       deviceId: 'device',
     ),
   );

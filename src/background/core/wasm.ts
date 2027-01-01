@@ -3,7 +3,7 @@
 // The module and its loader sit in core/ of the extension's own files; the data it doesn't hold (design decision 1: the Public
 // Suffix List, the word list, the 2FA directory, the report lists and the strength data) is read here and handed to it, with the callbacks it needs from the browser
 // (the sign-in flow of SSO, the page that asks a passkey) and the key that seals the open vault's keys for `storage.session`.
-import { adaptCore, KemlockError, open, type CoreBridge } from './bridge'
+import { adaptCore, KlavidorError, open, type CoreBridge } from './bridge'
 import { compile, compileStreaming, type CompiledApp } from './loader'
 import { newSessionSealKey, sessionSealKeyName } from './session-key'
 import type { CoreApi } from '../../shared/api'
@@ -117,8 +117,8 @@ export async function loadCore(hooks: CoreHooks = {}): Promise<CoreApi> {
   ])
   const instance = await app.instantiate({})
   instance.invokeMain()
-  const bridge = (globalThis as { kemlockCore?: CoreBridge }).kemlockCore
-  if (bridge === undefined) throw new KemlockError('failed', 'the core did not register itself')
+  const bridge = (globalThis as { klavidorCore?: CoreBridge }).klavidorCore
+  if (bridge === undefined) throw new KlavidorError('failed', 'the core did not register itself')
   open(
     await bridge.init({
       ...identityHooks(),

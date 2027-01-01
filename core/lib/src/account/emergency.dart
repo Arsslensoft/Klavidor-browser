@@ -1,15 +1,15 @@
-// Emergency access (crates/kemlock-api-kem/src/routes/emergency.rs, docs/crypto.md "The sealed box"): a contact the account names, the
+// Emergency access (crates/klavidor-api-kem/src/routes/emergency.rs, docs/crypto.md "The sealed box"): a contact the account names, the
 // wait before they can ask, and the root key sealed to their kx1 key. The grantor compares the contact's fingerprint and seals; the
 // server hands the box to the contact only once the request is approved, by the grantor or by the timer. The contact views the vault
 // on the web vault, so their side here opens the key, checks that it is a root key, and lets it go.
 import 'dart:typed_data';
 
-import 'package:kemlock_core/crypto/account/bundle.dart';
-import 'package:kemlock_core/crypto/account/encoding.dart';
-import 'package:kemlock_core/crypto/account/keys.dart';
-import 'package:kemlock_core/crypto/account/sealed_box.dart';
-import 'package:kemlock_core/crypto/bytes.dart' show constantTimeEquals;
-import 'package:kemlock_core/features/sync/kemlock/km_api.dart' show kmKnownEmail, kmPathSegment;
+import 'package:klavidor_core/crypto/account/bundle.dart';
+import 'package:klavidor_core/crypto/account/encoding.dart';
+import 'package:klavidor_core/crypto/account/keys.dart';
+import 'package:klavidor_core/crypto/account/sealed_box.dart';
+import 'package:klavidor_core/crypto/bytes.dart' show constantTimeEquals;
+import 'package:klavidor_core/features/sync/klavidor/km_api.dart' show kmKnownEmail, kmPathSegment;
 
 import '../failure.dart';
 import 'account_context.dart';

@@ -22,11 +22,11 @@ import { BackgroundError } from './errors'
 import type { ExtensionPage, PageSender } from './senders'
 
 /** The alarm that reads the open requests every minute; the sync scheduler sets it with its own while the vault is open (sync.ts). */
-export const approvalsAlarm = 'kemlock-approvals'
+export const approvalsAlarm = 'klavidor-approvals'
 const seenKey = 'kemlock_approvals_seen'
-const notificationPrefix = 'kemlock-approval:'
+const notificationPrefix = 'klavidor-approval:'
 const recoverySeenKey = 'kemlock_recovery_seen'
-const recoveryPrefix = 'kemlock-recovery:'
+const recoveryPrefix = 'klavidor-recovery:'
 
 /** The pages that may use the account's calls: the popup, setup (making an account, the move) and the account page. */
 const allowed: readonly ExtensionPage[] = ['popup', 'setup', 'account']
@@ -282,7 +282,7 @@ export class AccountManager {
     await chrome.notifications
       ?.create(`${notificationPrefix}${approval.id}`, {
         type: 'basic',
-        iconUrl: chrome.runtime.getURL('icons/kemlock-128.png'),
+        iconUrl: chrome.runtime.getURL('icons/klavidor-128.png'),
         title: message('account_notice_title'),
         // Never the name the asking device gave itself: only the kind of app
         message: message('account_notice_body', kindOf(approval.deviceKind)),
@@ -335,7 +335,7 @@ export class AccountManager {
         try {
           await chrome.notifications?.create(`${recoveryPrefix}${id}`, {
             type: 'basic',
-            iconUrl: chrome.runtime.getURL('icons/kemlock-128.png'),
+            iconUrl: chrome.runtime.getURL('icons/klavidor-128.png'),
             title: message('account_recovery_notice_title'),
             message: message('account_recovery_notice_body', grant.granteeEmail),
             priority: 2,

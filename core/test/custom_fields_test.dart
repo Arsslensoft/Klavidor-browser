@@ -4,16 +4,16 @@ import 'dart:async';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_account.dart' show KmAccount;
-import 'package:kemlock_core/features/sync/kemlock/km_api.dart' show KmConnection;
-import 'package:kemlock_core/features/sync/kemlock/km_custom_fields.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_host.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_models.dart';
-import 'package:kemlock_core/models/custom_field.dart';
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/custom_fields.dart';
-import 'package:kemlock_extension_core/src/storage_area.dart';
-import 'package:kemlock_extension_core/src/sync_service.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_account.dart' show KmAccount;
+import 'package:klavidor_core/features/sync/klavidor/km_api.dart' show KmConnection;
+import 'package:klavidor_core/features/sync/klavidor/km_custom_fields.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_host.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_models.dart';
+import 'package:klavidor_core/models/custom_field.dart';
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/custom_fields.dart';
+import 'package:klavidor_extension_core/src/storage_area.dart';
+import 'package:klavidor_extension_core/src/sync_service.dart';
 import 'package:test/test.dart';
 
 import 'support.dart';
@@ -39,12 +39,12 @@ class _Sync extends SyncService {
   Completer<KmCustomFields> reply = Completer();
 
   @override
-  ({KmHost host, KemlockTarget target})? get kemlockPlace => (
+  ({KmHost host, KlavidorTarget target})? get klavidorPlace => (
     host: KmHost(values: _NoValues(), clientFor: (_) => MockClient((_) async => http.Response('', 404)), proofsFor: (_) async => null),
-    target: const KemlockTarget(
+    target: const KlavidorTarget(
       accountId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
       email: 'sam@example.co',
-      servers: [KemlockServer(url: 'https://kem.example.co', role: KemlockServer.home)],
+      servers: [KlavidorServer(url: 'https://kem.example.co', role: KlavidorServer.home)],
       deviceId: 'device',
     ),
   );

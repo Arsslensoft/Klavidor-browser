@@ -259,7 +259,7 @@ button.extras-linked-main {
   white-space: pre-line;
 }
 
-/* The history of an item (kemlock-core docs/item-history.md): its versions, each opening to what differs from the item now */
+/* The history of an item (klavidor-core docs/item-history.md): its versions, each opening to what differs from the item now */
 .history-version + .history-version {
   border-top: 1px solid var(--line);
 }

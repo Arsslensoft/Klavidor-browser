@@ -6,10 +6,10 @@ import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
-import 'package:kemlock_core/crypto/ml_dsa_provider.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_device_proof.dart';
-import 'package:kemlock_extension_core/src/js/device_keys.dart';
-import 'package:kemlock_extension_core/src/js/globals.dart';
+import 'package:klavidor_core/crypto/ml_dsa_provider.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_device_proof.dart';
+import 'package:klavidor_extension_core/src/js/device_keys.dart';
+import 'package:klavidor_extension_core/src/js/globals.dart';
 import 'package:test/test.dart';
 import 'package:web/web.dart' as web;
 

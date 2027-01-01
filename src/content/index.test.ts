@@ -83,8 +83,8 @@ beforeEach(() => {
   delete (globalThis as Record<symbol, unknown>)[Symbol.for('kemlock.content.report')]
   vi.stubGlobal('chrome', {
     runtime: {
-      id: 'kemlockid',
-      getURL: (path: string) => `chrome-extension://kemlockid/${path}`,
+      id: 'klavidorid',
+      getURL: (path: string) => `chrome-extension://klavidorid/${path}`,
       sendMessage: vi.fn(),
       onMessage: { addListener: vi.fn() },
     },
@@ -112,7 +112,7 @@ describe('the content script injected twice', () => {
     ;(chrome.runtime as { id?: string }).id = undefined
     document.dispatchEvent(new Event('focusin'))
     expect(made.controllers).toBe(1)
-    ;(chrome.runtime as { id?: string }).id = 'kemlockid'
+    ;(chrome.runtime as { id?: string }).id = 'klavidorid'
     await inject()
     expect(made.controllers).toBe(2)
   })

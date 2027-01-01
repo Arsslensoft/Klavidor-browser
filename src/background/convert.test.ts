@@ -10,9 +10,9 @@ const labels = {}
 const codes = 'aaaa-1111\nbbbb-2222'
 
 const unlockTab = {
-  id: 'kemlockid',
-  url: 'chrome-extension://kemlockid/src/unlock/index.html',
-  origin: 'chrome-extension://kemlockid',
+  id: 'klavidorid',
+  url: 'chrome-extension://klavidorid/src/unlock/index.html',
+  origin: 'chrome-extension://klavidorid',
 }
 
 let h: Harness

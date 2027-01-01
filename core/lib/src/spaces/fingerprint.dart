@@ -6,14 +6,14 @@
 // the QR's text, and compares what a scan gave with the bundle the server
 // served, in constant time.
 //
-// Pure Dart, no Flutter, so the move into `packages/kemlock_core` takes it as it is.
+// Pure Dart, no Flutter, so the move into `packages/klavidor_core` takes it as it is.
 
 library;
 
 import 'dart:typed_data';
 
-import 'package:kemlock_core/crypto/account/bundle.dart';
-import 'package:kemlock_core/crypto/account/encoding.dart';
+import 'package:klavidor_core/crypto/account/bundle.dart';
+import 'package:klavidor_core/crypto/account/encoding.dart';
 
 /// How many groups sit in a row of the confirm sheet: 12 groups of 5 digits are read out in three rows of
 /// four, which takes less care than one line of 60 digits.

@@ -1,5 +1,5 @@
 // What a replacement of the vault key asks of Klavidor Server, over the sync fake, and a browser that syncs with it. The
-// routes and the install are kemlock_core's own fake's (test/features/sync/kemlock/km_rotation_test.dart), which a package
+// routes and the install are klavidor_core's own fake's (test/features/sync/klavidor/km_rotation_test.dart), which a package
 // can't import from another's tests, as far as the service's tests need them.
 import 'dart:async';
 import 'dart:convert';
@@ -7,31 +7,31 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
-import 'package:kemlock_core/core/ids.dart';
-import 'package:kemlock_core/crypto/account/argon2id.dart';
-import 'package:kemlock_core/crypto/account/encoding.dart';
-import 'package:kemlock_core/crypto/account/keys.dart' show newRootKey;
-import 'package:kemlock_core/crypto/account/kx1.dart';
-import 'package:kemlock_core/crypto/account/manifest.dart';
-import 'package:kemlock_core/crypto/account/password_wrap.dart' show derive2skdAuthSecretV3;
-import 'package:kemlock_core/crypto/account/rotation.dart' show rotationOpenSecretKey;
-import 'package:kemlock_core/crypto/account/secret_key.dart';
-import 'package:kemlock_core/crypto/account/sig1.dart';
-import 'package:kemlock_core/crypto/bytes.dart';
-import 'package:kemlock_core/crypto/opaque/opaque_client.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_account.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_api.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_models.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_rotation.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_session.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_signin.dart' show KmOpaque;
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/platform.dart';
-import 'package:kemlock_extension_core/src/storage_area.dart';
-import 'package:kemlock_extension_core/src/sync_service.dart';
+import 'package:klavidor_core/core/ids.dart';
+import 'package:klavidor_core/crypto/account/argon2id.dart';
+import 'package:klavidor_core/crypto/account/encoding.dart';
+import 'package:klavidor_core/crypto/account/keys.dart' show newRootKey;
+import 'package:klavidor_core/crypto/account/kx1.dart';
+import 'package:klavidor_core/crypto/account/manifest.dart';
+import 'package:klavidor_core/crypto/account/password_wrap.dart' show derive2skdAuthSecretV3;
+import 'package:klavidor_core/crypto/account/rotation.dart' show rotationOpenSecretKey;
+import 'package:klavidor_core/crypto/account/secret_key.dart';
+import 'package:klavidor_core/crypto/account/sig1.dart';
+import 'package:klavidor_core/crypto/bytes.dart';
+import 'package:klavidor_core/crypto/opaque/opaque_client.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_account.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_api.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_models.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_rotation.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_session.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_signin.dart' show KmOpaque;
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/platform.dart';
+import 'package:klavidor_extension_core/src/storage_area.dart';
+import 'package:klavidor_extension_core/src/sync_service.dart';
 import 'package:test/test.dart';
 
-import 'fake_kemlock_server.dart';
+import 'fake_klavidor_server.dart';
 import 'support.dart';
 
 /// The password of the local vault.
@@ -46,7 +46,7 @@ const rotationCode = '123456';
 /// The page that runs a replacement.
 const rotationPage = 'page';
 
-/// OPAQUE as bytes with no group arithmetic, as kemlock_core's tests make it: the server's record is a hash of the secret,
+/// OPAQUE as bytes with no group arithmetic, as klavidor_core's tests make it: the server's record is a hash of the secret,
 /// so a wrong one fails at the client's check of the server's proof.
 class RotationOpaque implements KmOpaque {
   static Uint8List _hash(String label, List<int> data) => Uint8List.fromList(sha256.convert([...utf8.encode(label), ...data]).bytes);
@@ -90,7 +90,7 @@ enum InstallFault {
   lostAnswer,
 }
 
-class RotationServer extends FakeKemlockServer {
+class RotationServer extends FakeKlavidorServer {
   RotationServer({required String userId, required this.hasPassword}) : super(userId: userId) {
     checkTokens = false;
     features = [...features, 'rotation-2', 'secret-key'];
@@ -299,10 +299,10 @@ class RotationWorld {
     final tag = deviceKeyTags(core.vault.registry.active).first;
     await core.vault.platform.deviceKeys.create(tag);
     await world._values.save(
-      keyKemlockSession,
+      keyKlavidorSession,
       KmSession(
         userId: account.accountId,
-        deviceId: FakeKemlockServer.deviceId,
+        deviceId: FakeKlavidorServer.deviceId,
         tokens: KmTokens(
           access: server.issueTokens('jkt')['accessToken']! as String,
           refresh: 'refresh',
@@ -312,14 +312,14 @@ class RotationWorld {
         deviceKey: {'protection': 'browser', 'tag': tag},
       ).toJson(),
     );
-    await world._values.save(keyKemlockAccount, account.toJson());
+    await world._values.save(keyKlavidorAccount, account.toJson());
     await core.sync.saveSyncSettings(
       core.sync.syncSettings.copyWith(
-        kemlock: KemlockTarget(
+        klavidor: KlavidorTarget(
           accountId: account.accountId,
           email: 'sam@example.co',
-          servers: [KemlockServer(url: '${FakeKemlockServer.url}', role: KemlockServer.home)],
-          deviceId: FakeKemlockServer.deviceId,
+          servers: [KlavidorServer(url: '${FakeKlavidorServer.url}', role: KlavidorServer.home)],
+          deviceId: FakeKlavidorServer.deviceId,
         ),
       ),
     );
@@ -404,12 +404,12 @@ class RotationWorld {
   Future<bool> pending() async => await KmRotation.pending(_values) != null;
 
   /// The account keys the vault holds.
-  Future<KmAccount> held() async => KmAccount.fromJson((await _values.load(keyKemlockAccount))! as Map<String, Object?>);
+  Future<KmAccount> held() async => KmAccount.fromJson((await _values.load(keyKlavidorAccount))! as Map<String, Object?>);
 
   /// Stores [next] as a sign-in of this browser would.
-  Future<void> signedInAgain(KmAccount next) => _values.save(keyKemlockAccount, next.toJson());
+  Future<void> signedInAgain(KmAccount next) => _values.save(keyKlavidorAccount, next.toJson());
 
-  Future<KmSecretKeyV2?> heldSecretKey() => core.sync.secretKeys().loadSecretKeyV2(FakeKemlockServer.url, account.accountId);
+  Future<KmSecretKeyV2?> heldSecretKey() => core.sync.secretKeys().loadSecretKeyV2(FakeKlavidorServer.url, account.accountId);
 
   /// The vault locks, opens and syncs, takes a change, and every item on the server and its signed list are of the keys
   /// this browser holds, at [keyVersion].

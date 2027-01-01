@@ -114,7 +114,7 @@ export function sendsHandlers(deps: SendsDeps): SendsHandlers {
   }
 
   /** Sends are Klavidor Server's: where the vault syncs with another place (or none), there is nothing to send to. */
-  const needsKemlockSync = async (): Promise<SendResult<never> | undefined> => {
+  const needsKlavidorSync = async (): Promise<SendResult<never> | undefined> => {
     const status = await core.syncStatus()
     if (status === null || status.place !== 'kemlock')
       return { ok: false, problem: 'noSync', place: status === null ? null : status.place }
@@ -208,7 +208,7 @@ export function sendsHandlers(deps: SendsDeps): SendsHandlers {
     },
     sendFromNote: async ({ id, password }, sender): Promise<SendResult<{ token: string }>> => {
       await begin(sender, popupOnly)
-      const refused = await needsKemlockSync()
+      const refused = await needsKlavidorSync()
       if (refused !== undefined) return refused
       await deps.requireReprompt({ refs: [{ kind: 'note', id }], password })
       const note = await core.revealNote(id)
@@ -216,7 +216,7 @@ export function sendsHandlers(deps: SendsDeps): SendsHandlers {
     },
     sendFromLogin: async ({ id, password }, sender): Promise<SendResult<{ token: string }>> => {
       await begin(sender, popupOnly)
-      const refused = await needsKemlockSync()
+      const refused = await needsKlavidorSync()
       if (refused !== undefined) return refused
       // A password a space hides is never sent, as it is never shown or copied
       await refuseHidden(core, id)

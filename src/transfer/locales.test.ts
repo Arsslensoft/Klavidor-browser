@@ -35,7 +35,7 @@ const formats = [
   'genericCsv',
   'keepass',
   'qr',
-  'kemlockQr',
+  'klavidorQr',
 ]
 const samples = [
   'code',
@@ -73,10 +73,10 @@ const choices = [
   'bitwarden',
   'cxf',
   'qrGoogle',
-  'qrKemlock',
-  'qrKemlockPlain',
+  'qrKlavidor',
+  'qrKlavidorPlain',
 ]
-const plain = ['plain', 'csv', 'links', 'bitwarden', 'cxf', 'qrGoogle', 'qrKemlockPlain']
+const plain = ['plain', 'csv', 'links', 'bitwarden', 'cxf', 'qrGoogle', 'qrKlavidorPlain']
 // What the core's CxfLeftOutReason and the Google writer's MigrationLeftOutReason name
 const cxfReasons = ['notSshKey', 'protectedKey', 'notTotp', 'onCard', 'algorithm']
 // What Credential Exchange has no kind for: a count only, never one item by name

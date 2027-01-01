@@ -20,11 +20,11 @@ import type {
 } from '../../shared/account'
 import type { SecretKeySheet, SignInStep } from '../../shared/api'
 
-/** What the core's own failures look like to the pages: a `KemlockError` whose message is one code word. */
+/** What the core's own failures look like to the pages: a `KlavidorError` whose message is one code word. */
 export class FakeAccountError extends Error {
   constructor(word: string) {
     super(word)
-    this.name = 'KemlockError'
+    this.name = 'KlavidorError'
   }
 }
 

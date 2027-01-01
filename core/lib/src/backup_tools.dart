@@ -1,12 +1,12 @@
 // The backup-code tools (docs/plans/add-vault-tools.md), as the app has them (`features/backup`): add a service's codes by pasting
 // them, edit its name and note, add codes, mark one used or unused, remove one, delete the service, the low warning, and which
 // accounts have no backup codes saved. A service's codes are the sealed `backupServices` list of the vault, in the app's format.
-import 'package:kemlock_core/core/ids.dart';
-import 'package:kemlock_core/features/accounts/service_names.dart' show sameService;
-import 'package:kemlock_core/features/backup/backup_codes.dart';
-import 'package:kemlock_core/features/backup/coverage.dart' as cover;
-import 'package:kemlock_core/models/backup_service.dart';
-import 'package:kemlock_core/models/json.dart';
+import 'package:klavidor_core/core/ids.dart';
+import 'package:klavidor_core/features/accounts/service_names.dart' show sameService;
+import 'package:klavidor_core/features/backup/backup_codes.dart';
+import 'package:klavidor_core/features/backup/coverage.dart' as cover;
+import 'package:klavidor_core/models/backup_service.dart';
+import 'package:klavidor_core/models/json.dart';
 
 import 'failure.dart';
 import 'tools_service.dart' show listsWith;

@@ -5,14 +5,14 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:kemlock_core/crypto/bytes.dart';
-import 'package:kemlock_core/crypto/keys/git_signature.dart';
-import 'package:kemlock_core/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock_core/crypto/keys/pgp.dart' as pgp;
-import 'package:kemlock_core/crypto/keys/pkcs8.dart' show readPkcs8;
-import 'package:kemlock_core/crypto/keys/sshsig.dart';
-import 'package:kemlock_core/models/contact.dart';
-import 'package:kemlock_core/models/vault_key.dart';
+import 'package:klavidor_core/crypto/bytes.dart';
+import 'package:klavidor_core/crypto/keys/git_signature.dart';
+import 'package:klavidor_core/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor_core/crypto/keys/pgp.dart' as pgp;
+import 'package:klavidor_core/crypto/keys/pkcs8.dart' show readPkcs8;
+import 'package:klavidor_core/crypto/keys/sshsig.dart';
+import 'package:klavidor_core/models/contact.dart';
+import 'package:klavidor_core/models/vault_key.dart';
 
 import 'failure.dart';
 import 'keys_args.dart';

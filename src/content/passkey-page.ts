@@ -254,7 +254,7 @@ function begin(
     }
   }
   const message: BeginMessage = {
-    kemlockPasskey: 1,
+    klavidorPasskey: 1,
     op: 'begin',
     id: randomId(win),
     type,
@@ -292,7 +292,7 @@ function active(win: Win): Promise<boolean> {
       channel.port1.close()
       resolve(data.active === true)
     }
-    const message: StatusMessage = { kemlockPasskey: 1, op: 'status' }
+    const message: StatusMessage = { klavidorPasskey: 1, op: 'status' }
     win.postMessage(message, '*', [channel.port2])
   })
 }

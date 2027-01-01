@@ -2,15 +2,15 @@
 // item, a save changes only what the browser edits and stamps the item changed, and what was saved is what the app reads back.
 import 'dart:convert';
 
-import 'package:kemlock_core/features/sync/sync_merge.dart' show Lists;
-import 'package:kemlock_core/models/identity.dart';
-import 'package:kemlock_core/models/item_history.dart' show withoutHistory;
-import 'package:kemlock_core/models/payment_card.dart';
-import 'package:kemlock_core/models/secure_note.dart';
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/failure.dart';
-import 'package:kemlock_extension_core/src/platform.dart';
-import 'package:kemlock_extension_core/src/storage_area.dart';
+import 'package:klavidor_core/features/sync/sync_merge.dart' show Lists;
+import 'package:klavidor_core/models/identity.dart';
+import 'package:klavidor_core/models/item_history.dart' show withoutHistory;
+import 'package:klavidor_core/models/payment_card.dart';
+import 'package:klavidor_core/models/secure_note.dart';
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/failure.dart';
+import 'package:klavidor_extension_core/src/platform.dart';
+import 'package:klavidor_extension_core/src/storage_area.dart';
 import 'package:test/test.dart';
 
 import 'support.dart';

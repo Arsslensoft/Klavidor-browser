@@ -6,11 +6,11 @@ import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
-import 'package:kemlock_core/crypto/bytes.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_auth_api.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_passkey.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_signin.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_sso.dart';
+import 'package:klavidor_core/crypto/bytes.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_auth_api.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_passkey.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_signin.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_sso.dart';
 import 'package:web/web.dart' as web;
 
 import '../failure.dart';

@@ -16,15 +16,15 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
-import 'package:kemlock_core/crypto/account/encoding.dart' show CorruptedException, MalformedException, b64urlEncode, wipe;
-import 'package:kemlock_core/crypto/bytes.dart' show randomBytes;
-import 'package:kemlock_core/features/sends/send_link.dart';
-import 'package:kemlock_core/features/sends/sends_recipient.dart';
-import 'package:kemlock_core/features/sends/sends_rules.dart';
-import 'package:kemlock_core/features/sends/sends_service.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_api.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_failover.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_sends_api.dart';
+import 'package:klavidor_core/crypto/account/encoding.dart' show CorruptedException, MalformedException, b64urlEncode, wipe;
+import 'package:klavidor_core/crypto/bytes.dart' show randomBytes;
+import 'package:klavidor_core/features/sends/send_link.dart';
+import 'package:klavidor_core/features/sends/sends_recipient.dart';
+import 'package:klavidor_core/features/sends/sends_rules.dart';
+import 'package:klavidor_core/features/sends/sends_service.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_api.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_failover.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_sends_api.dart';
 
 import 'failure.dart';
 import 'qr.dart';
@@ -232,7 +232,7 @@ class SendsApi {
 
   /// The service for the Klavidor Server the vault syncs with; throws [_NoSync] when it syncs with another place or none.
   SendsService _service() {
-    final place = _sync.kemlockPlace;
+    final place = _sync.klavidorPlace;
     if (place == null) throw _NoSync(_sync.syncPlace);
     return SendsService(host: place.host, target: place.target, clock: _vault.platform.clock);
   }
@@ -258,7 +258,7 @@ class SendsApi {
   }
 
   Future<Object?> _list() async {
-    final place = _sync.kemlockPlace;
+    final place = _sync.klavidorPlace;
     if (place == null) return {'available': false, 'place': _sync.syncPlace};
     final account = place.target.accountId;
     final List<OwnedSend> owned;
@@ -468,7 +468,7 @@ class SendsApi {
   Future<Object?> _delete(String id) async {
     await _service().deleteById(id);
     // An offline list must not bring a deleted Send back
-    final account = _sync.kemlockPlace?.target.accountId;
+    final account = _sync.klavidorPlace?.target.accountId;
     if (account != null) {
       try {
         await _cache.forget(account, id);

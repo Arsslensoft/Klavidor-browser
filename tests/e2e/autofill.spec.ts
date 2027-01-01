@@ -2,7 +2,7 @@
 // Menus are opened with the down arrow in a field (spec: "or pressing the down arrow"), because
 // Klavidor's button is drawn in a closed shadow root that no selector reaches; `hasButton` finds it
 // by what is drawn over the field. Items are clicked only after the click gate's half second.
-import { expect, GATE_MS, menuItem, ORBIT, test, type Kemlock } from './kemlock'
+import { expect, GATE_MS, menuItem, ORBIT, test, type Klavidor } from './klavidor'
 import { hosts } from './hosts'
 import { totpNear } from './otp'
 import { control, toggle } from './ui'
@@ -34,12 +34,12 @@ async function movedClick(menu: Frame, target: Locator): Promise<void> {
 
 /** Opens the field's menu, waits out the click gate, and picks the item. */
 async function pick(
-  kemlock: Kemlock,
+  klavidor: Klavidor,
   page: Page,
   field: ReturnType<Page['locator']>,
   item: string | RegExp = ORBIT.name,
 ) {
-  const menu = await kemlock.openMenu(page, field)
+  const menu = await klavidor.openMenu(page, field)
   await gatedClick(menu, menuItem(menu, item))
   return menu
 }
@@ -47,48 +47,48 @@ async function pick(
 const UNKNOWN_SITE = /doesn.t know this site/i
 
 test.describe('autofill, with access to all sites', () => {
-  test.beforeEach(async ({ kemlock }) => {
-    await kemlock.createVault()
-    await kemlock.seedOrbit()
+  test.beforeEach(async ({ klavidor }) => {
+    await klavidor.createVault()
+    await klavidor.seedOrbit()
   })
 
   test.describe('buttons and menus', () => {
     test('recognised fields get a button, other fields do not, and the switch turns them off', async ({
-      kemlock,
+      klavidor,
     }) => {
-      const page = await kemlock.visit(hosts.orbit, '/signin')
-      await expect.poll(() => kemlock.hasButton(page, email(page))).toBe(true)
-      expect(await kemlock.hasButton(page, password(page))).toBe(true)
+      const page = await klavidor.visit(hosts.orbit, '/signin')
+      await expect.poll(() => klavidor.hasButton(page, email(page))).toBe(true)
+      expect(await klavidor.hasButton(page, password(page))).toBe(true)
 
-      const code = await kemlock.visit(hosts.orbit, '/code')
-      await expect.poll(() => kemlock.hasButton(code, code.locator('#otp'))).toBe(true)
+      const code = await klavidor.visit(hosts.orbit, '/code')
+      await expect.poll(() => klavidor.hasButton(code, code.locator('#otp'))).toBe(true)
       // A recovery code is another kind of code: no button, and never a one-time code
-      expect(await kemlock.hasButton(code, code.locator('#recovery'))).toBe(false)
+      expect(await klavidor.hasButton(code, code.locator('#recovery'))).toBe(false)
 
-      await kemlock.call('saveSettings', { settings: { buttonsOnPages: false } })
+      await klavidor.call('saveSettings', { settings: { buttonsOnPages: false } })
       await page.reload()
       await page.waitForTimeout(1500)
-      expect(await kemlock.hasButton(page, email(page))).toBe(false)
-      expect(await kemlock.hasButton(page, password(page))).toBe(false)
+      expect(await klavidor.hasButton(page, email(page))).toBe(false)
+      expect(await klavidor.hasButton(page, password(page))).toBe(false)
     })
 
     test('the menu opens and fills on a page that isolates itself (Cross-Origin-Embedder-Policy)', async ({
-      kemlock,
+      klavidor,
     }) => {
-      const page = await kemlock.visit(hosts.orbit, '/signin-isolated')
+      const page = await klavidor.visit(hosts.orbit, '/signin-isolated')
       expect(await page.evaluate(() => crossOriginIsolated)).toBe(true)
-      await pick(kemlock, page, email(page))
+      await pick(klavidor, page, email(page))
       await expect(email(page)).toHaveValue(ORBIT.username)
       await expect(password(page)).toHaveValue(ORBIT.password)
     })
 
     test("the menu lists the site's login, is read by neither the page nor its script, and nothing fills by itself", async ({
-      kemlock,
+      klavidor,
       site,
     }) => {
-      const page = await kemlock.visit(hosts.orbit, '/signin')
+      const page = await klavidor.visit(hosts.orbit, '/signin')
       await expect(email(page)).toHaveValue('')
-      const menu = await kemlock.openMenu(page, email(page))
+      const menu = await klavidor.openMenu(page, email(page))
       await expect(menuItem(menu, ORBIT.name)).toBeVisible()
       await expect(menu.getByText(ORBIT.username).first()).toBeVisible()
 
@@ -111,17 +111,17 @@ test.describe('autofill, with access to all sites', () => {
       expect(site.posts).toEqual([])
     })
 
-    test('picking the login fills the form on its own site', async ({ kemlock, site }) => {
-      const page = await kemlock.visit(hosts.orbit, '/signin')
-      await pick(kemlock, page, email(page))
+    test('picking the login fills the form on its own site', async ({ klavidor, site }) => {
+      const page = await klavidor.visit(hosts.orbit, '/signin')
+      await pick(klavidor, page, email(page))
       await expect(email(page)).toHaveValue(ORBIT.username)
       await expect(password(page)).toHaveValue(ORBIT.password)
       // Filling is not sending
       expect(site.posts).toEqual([])
     })
 
-    test('several logins for one site are each listed, by username', async ({ kemlock }) => {
-      await kemlock.call('saveLogin', {
+    test('several logins for one site are each listed, by username', async ({ klavidor }) => {
+      await klavidor.call('saveLogin', {
         id: null,
         input: {
           name: 'Orbit Cloud',
@@ -130,63 +130,63 @@ test.describe('autofill, with access to all sites', () => {
           websites: ['orbit-cloud.com'],
         },
       })
-      const page = await kemlock.visit(hosts.orbit, '/signin')
-      const menu = await kemlock.openMenu(page, email(page))
+      const page = await klavidor.visit(hosts.orbit, '/signin')
+      const menu = await klavidor.openMenu(page, email(page))
       await expect(menu.getByText(ORBIT.username).first()).toBeVisible()
       await expect(menu.getByText('work@example.com').first()).toBeVisible()
     })
 
     test("fields inside a web component's open shadow roots get a button and fill (Authentik's sign-in)", async ({
-      kemlock,
+      klavidor,
     }) => {
-      const page = await kemlock.visit(hosts.orbit, '/shadow')
-      await expect.poll(() => kemlock.hasButton(page, email(page))).toBe(true)
-      expect(await kemlock.hasButton(page, password(page))).toBe(true)
-      await pick(kemlock, page, email(page))
+      const page = await klavidor.visit(hosts.orbit, '/shadow')
+      await expect.poll(() => klavidor.hasButton(page, email(page))).toBe(true)
+      expect(await klavidor.hasButton(page, password(page))).toBe(true)
+      await pick(klavidor, page, email(page))
       await expect(email(page)).toHaveValue(ORBIT.username)
       await expect(password(page)).toHaveValue(ORBIT.password)
     })
 
-    test('only visible fields are filled', async ({ kemlock }) => {
-      const page = await kemlock.visit(hosts.orbit, '/hidden')
-      await pick(kemlock, page, email(page))
+    test('only visible fields are filled', async ({ klavidor }) => {
+      const page = await klavidor.visit(hosts.orbit, '/hidden')
+      await pick(klavidor, page, email(page))
       await expect(email(page)).toHaveValue(ORBIT.username)
       await expect(password(page)).toHaveValue(ORBIT.password)
       await expect(page.locator('#ghost')).toHaveValue('')
     })
 
     test('a field a script controls keeps the value (the value setter and the events)', async ({
-      kemlock,
+      klavidor,
     }) => {
-      const page = await kemlock.visit(hosts.orbit, '/controlled')
-      await pick(kemlock, page, email(page))
+      const page = await klavidor.visit(hosts.orbit, '/controlled')
+      await pick(klavidor, page, email(page))
       await expect(page.locator('#state')).toHaveText(`${ORBIT.username}|${ORBIT.password}`)
       await expect(email(page)).toHaveValue(ORBIT.username)
     })
   })
 
   test.describe('which site an item fills on', () => {
-    test("another subdomain of the login's site is offered the login", async ({ kemlock }) => {
-      const page = await kemlock.visit(hosts.orbitApp, '/signin')
-      const menu = await kemlock.openMenu(page, email(page))
+    test("another subdomain of the login's site is offered the login", async ({ klavidor }) => {
+      const page = await klavidor.visit(hosts.orbitApp, '/signin')
+      const menu = await klavidor.openMenu(page, email(page))
       await expect(menuItem(menu, ORBIT.name)).toBeVisible()
       await expect(menu.getByText(UNKNOWN_SITE)).toHaveCount(0)
     })
 
     for (const host of [hosts.suffixTrick, hosts.endTrick]) {
       test(`${host} is not the login's site: the picker, and nothing fills`, async ({
-        kemlock,
+        klavidor,
       }) => {
-        const page = await kemlock.visit(host, '/signin')
-        const menu = await kemlock.openMenu(page, email(page))
+        const page = await klavidor.visit(host, '/signin')
+        const menu = await klavidor.openMenu(page, email(page))
         await expect(menu.getByText(UNKNOWN_SITE).first()).toBeVisible()
         await expect(email(page)).toHaveValue('')
         await expect(password(page)).toHaveValue('')
       })
     }
 
-    test('a shared suffix matches only exactly', async ({ kemlock }) => {
-      await kemlock.call('saveLogin', {
+    test('a shared suffix matches only exactly', async ({ klavidor }) => {
+      await klavidor.call('saveLogin', {
         id: null,
         input: {
           name: 'Sam pages',
@@ -195,33 +195,33 @@ test.describe('autofill, with access to all sites', () => {
           websites: ['sam.github.io'],
         },
       })
-      const sam = await kemlock.visit(hosts.samGithub, '/signin')
-      const samMenu = await kemlock.openMenu(sam, email(sam))
+      const sam = await klavidor.visit(hosts.samGithub, '/signin')
+      const samMenu = await klavidor.openMenu(sam, email(sam))
       await expect(menuItem(samMenu, 'Sam pages')).toBeVisible()
       await expect(samMenu.getByText(UNKNOWN_SITE)).toHaveCount(0)
 
-      const alex = await kemlock.visit(hosts.alexGithub, '/signin')
-      const alexMenu = await kemlock.openMenu(alex, email(alex))
+      const alex = await klavidor.visit(hosts.alexGithub, '/signin')
+      const alexMenu = await klavidor.openMenu(alex, email(alex))
       await expect(alexMenu.getByText(UNKNOWN_SITE).first()).toBeVisible()
     })
 
-    test('a field is judged by its own frame, not by the page around it', async ({ kemlock }) => {
-      const page = await kemlock.visit(hosts.orbit, '/frame')
+    test('a field is judged by its own frame, not by the page around it', async ({ klavidor }) => {
+      const page = await klavidor.visit(hosts.orbit, '/frame')
       await expect.poll(() => page.frames().some((f) => f.url().includes(hosts.evil))).toBe(true)
       const child = page.frames().find((f) => f.url().includes(hosts.evil))!
       await expect(email(child)).toBeVisible()
       await email(child).focus()
       await page.keyboard.press('ArrowDown')
-      const menu = await kemlock.menu(page)
+      const menu = await klavidor.menu(page)
       await expect(menu.getByText(UNKNOWN_SITE).first()).toBeVisible()
       await expect(email(child)).toHaveValue('')
     })
 
     test('an unknown site offers a picker, and "Always suggest here" remembers the pick in this browser', async ({
-      kemlock,
+      klavidor,
     }) => {
-      const page = await kemlock.visit(hosts.orbitAuth, '/signin')
-      let menu = await kemlock.openMenu(page, email(page))
+      const page = await klavidor.visit(hosts.orbitAuth, '/signin')
+      let menu = await klavidor.openMenu(page, email(page))
       await expect(menu.getByText(UNKNOWN_SITE).first()).toBeVisible()
       await gatedClick(menu, menuItem(menu, ORBIT.name))
       // The address it would fill (the site's registrable domain) is shown before anything is filled
@@ -233,7 +233,7 @@ test.describe('autofill, with access to all sites', () => {
 
       // From then on it is offered by name there
       await page.reload()
-      menu = await kemlock.openMenu(page, email(page))
+      menu = await klavidor.openMenu(page, email(page))
       await expect(menuItem(menu, ORBIT.name)).toBeVisible()
       await expect(menu.getByText(UNKNOWN_SITE)).toHaveCount(0)
     })
@@ -244,9 +244,9 @@ test.describe('autofill, with access to all sites', () => {
       ['a digit for a letter', hosts.lookAlike],
       ['a Cyrillic letter', hosts.homograph],
     ] as const) {
-      test(`${what} gets the guard, and "Don't fill" is the main action`, async ({ kemlock }) => {
-        const page = await kemlock.visit(host, '/signin')
-        const menu = await kemlock.openMenu(page, email(page))
+      test(`${what} gets the guard, and "Don't fill" is the main action`, async ({ klavidor }) => {
+        const page = await klavidor.visit(host, '/signin')
+        const menu = await klavidor.openMenu(page, email(page))
         await expect(menu.getByText(/this isn.t orbit-cloud\.com/i).first()).toBeVisible()
         const dont = control(menu, /don.t fill/i)
         await expect(dont).toBeVisible()
@@ -258,10 +258,10 @@ test.describe('autofill, with access to all sites', () => {
     }
 
     test('filling on a look-alike needs the login picked and the address confirmed', async ({
-      kemlock,
+      klavidor,
     }) => {
-      const page = await kemlock.visit(hosts.lookAlike, '/signin')
-      const menu = await kemlock.openMenu(page, email(page))
+      const page = await klavidor.visit(hosts.lookAlike, '/signin')
+      const menu = await klavidor.openMenu(page, email(page))
       // The guard first: "Pick a login anyway", then the login, then the address it fills
       await control(menu, /pick a login anyway/i).click()
       await menuItem(menu, ORBIT.name).click()
@@ -272,9 +272,9 @@ test.describe('autofill, with access to all sites', () => {
     })
 
     test('a different site with a similar name gets the picker, not the guard', async ({
-      kemlock,
+      klavidor,
     }) => {
-      await kemlock.call('saveLogin', {
+      await klavidor.call('saveLogin', {
         id: null,
         input: {
           name: 'GitHub',
@@ -283,17 +283,19 @@ test.describe('autofill, with access to all sites', () => {
           websites: ['github.com'],
         },
       })
-      const page = await kemlock.visit(hosts.gitlab, '/signin')
-      const menu = await kemlock.openMenu(page, email(page))
+      const page = await klavidor.visit(hosts.gitlab, '/signin')
+      const menu = await klavidor.openMenu(page, email(page))
       await expect(menu.getByText(UNKNOWN_SITE).first()).toBeVisible()
       await expect(menu.getByText(/this isn.t/i)).toHaveCount(0)
     })
   })
 
   test.describe('the click gate', () => {
-    test('a click a tenth of a second after the menu opened fills nothing', async ({ kemlock }) => {
-      const page = await kemlock.visit(hosts.orbit, '/signin')
-      const menu = await kemlock.openMenu(page, email(page))
+    test('a click a tenth of a second after the menu opened fills nothing', async ({
+      klavidor,
+    }) => {
+      const page = await klavidor.visit(hosts.orbit, '/signin')
+      const menu = await klavidor.openMenu(page, email(page))
       const box = (await menuItem(menu, ORBIT.name).boundingBox())!
       await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
       await page.waitForTimeout(300)
@@ -305,10 +307,10 @@ test.describe('autofill, with access to all sites', () => {
     })
 
     test('a list that opened by itself takes the click of a pointer that just came in, though it grows then', async ({
-      kemlock,
+      klavidor,
     }) => {
       for (const username of ['work@example.com', 'home@example.com', 'club@example.com'])
-        await kemlock.call('saveLogin', {
+        await klavidor.call('saveLogin', {
           id: null,
           input: {
             name: 'Orbit Cloud',
@@ -317,17 +319,17 @@ test.describe('autofill, with access to all sites', () => {
             websites: ['orbit-cloud.com'],
           },
         })
-      const page = await kemlock.visit(hosts.orbit, '/signin')
+      const page = await klavidor.visit(hosts.orbit, '/signin')
       await page.waitForTimeout(GATE_MS)
       await email(page).click()
-      const menu = await kemlock.menu(page, 15_000)
+      const menu = await klavidor.menu(page, 15_000)
       await movedClick(menu, menu.getByText(ORBIT.username).first())
       await expect(email(page)).toHaveValue(ORBIT.username)
     })
 
-    test('a menu the page faded to opacity 0 takes no click', async ({ kemlock }) => {
-      const page = await kemlock.visit(hosts.orbit, '/signin')
-      const menu = await kemlock.openMenu(page, email(page))
+    test('a menu the page faded to opacity 0 takes no click', async ({ klavidor }) => {
+      const page = await klavidor.visit(hosts.orbit, '/signin')
+      const menu = await klavidor.openMenu(page, email(page))
       await page.waitForTimeout(GATE_MS)
       const box = (await menuItem(menu, ORBIT.name).boundingBox())!
       await page.evaluate(() => {
@@ -342,18 +344,18 @@ test.describe('autofill, with access to all sites', () => {
   })
 
   test.describe('codes', () => {
-    test('a code fills, and a recovery field never gets one', async ({ kemlock }) => {
-      const page = await kemlock.visit(hosts.orbit, '/code')
-      await pick(kemlock, page, page.locator('#otp'))
+    test('a code fills, and a recovery field never gets one', async ({ klavidor }) => {
+      const page = await klavidor.visit(hosts.orbit, '/code')
+      await pick(klavidor, page, page.locator('#otp'))
       // The fill goes through the background: it lands a moment after the click
       await expect(page.locator('#otp')).toHaveValue(/^\d{6}$/)
       expect(totpNear(ORBIT.secret)).toContain(await page.locator('#otp').inputValue())
       await expect(page.locator('#recovery')).toHaveValue('')
     })
 
-    test('a row of six boxes is one code, one digit in each', async ({ kemlock }) => {
-      const page = await kemlock.visit(hosts.orbit, '/boxes')
-      await pick(kemlock, page, page.getByLabel('Digit 1'))
+    test('a row of six boxes is one code, one digit in each', async ({ klavidor }) => {
+      const page = await klavidor.visit(hosts.orbit, '/boxes')
+      await pick(klavidor, page, page.getByLabel('Digit 1'))
       // The fill goes through the background: wait for the last box before reading them all
       for (const n of [1, 2, 3, 4, 5, 6])
         await expect(page.getByLabel(`Digit ${n}`)).toHaveValue(/^\d$/)
@@ -365,17 +367,17 @@ test.describe('autofill, with access to all sites', () => {
     })
 
     test("after the password, the next page's code field offers the code by itself, and waits for a pick", async ({
-      kemlock,
+      klavidor,
     }) => {
-      await kemlock.call('saveSettings', { settings: { codeAfterPassword: true } })
-      const page = await kemlock.visit(hosts.orbit, '/signin-2step')
-      await pick(kemlock, page, email(page))
+      await klavidor.call('saveSettings', { settings: { codeAfterPassword: true } })
+      const page = await klavidor.visit(hosts.orbit, '/signin-2step')
+      await pick(klavidor, page, email(page))
       await expect(password(page)).toHaveValue(ORBIT.password)
       await control(page, /^sign in$/i).click()
       await page.waitForURL(/\/code$/)
 
       // The menu opens on the code field with no click or key, and the field stays empty
-      const menu = await kemlock.menu(page, 15_000)
+      const menu = await klavidor.menu(page, 15_000)
       await expect(menuItem(menu, ORBIT.name)).toBeVisible()
       await expect(page.locator('#otp')).toHaveValue('')
       await movedClick(menu, menuItem(menu, ORBIT.name))
@@ -387,10 +389,10 @@ test.describe('autofill, with access to all sites', () => {
 
   test.describe('new passwords and saving', () => {
     test('a sign-up form gets the same strong password in both fields, and it is kept under Recently generated', async ({
-      kemlock,
+      klavidor,
     }) => {
-      const page = await kemlock.visit(hosts.harbor, '/signup')
-      await pick(kemlock, page, page.locator('#new-password'), /strong password/i)
+      const page = await klavidor.visit(hosts.harbor, '/signup')
+      await pick(klavidor, page, page.locator('#new-password'), /strong password/i)
       // The fill goes through the background: it lands a moment after the click
       await expect(page.locator('#new-password')).toHaveValue(/^.{14,}$/)
       const first = await page.locator('#new-password').inputValue()
@@ -401,13 +403,13 @@ test.describe('autofill, with access to all sites', () => {
       expect(first).toMatch(/[A-Z]/)
       expect(first).toMatch(/\d/)
       await expect
-        .poll(async () => (await kemlock.call('recentPasswords')).map((p) => p.value))
+        .poll(async () => (await klavidor.call('recentPasswords')).map((p) => p.value))
         .toContain(first)
     })
 
-    test('a new-password field with maxlength 16 gets 16 characters', async ({ kemlock }) => {
-      const page = await kemlock.visit(hosts.harbor, '/signup-maxlength')
-      await pick(kemlock, page, page.locator('#new-password'), /strong password/i)
+    test('a new-password field with maxlength 16 gets 16 characters', async ({ klavidor }) => {
+      const page = await klavidor.visit(hosts.harbor, '/signup-maxlength')
+      await pick(klavidor, page, page.locator('#new-password'), /strong password/i)
       // The click returns before the fill reaches the page
       await expect(page.locator('#new-password')).toHaveValue(/^.{16}$/)
       const value = await page.locator('#new-password').inputValue()
@@ -416,16 +418,16 @@ test.describe('autofill, with access to all sites', () => {
     })
 
     test("a sign-up offers to save, and Save adds the login with the form's host", async ({
-      kemlock,
+      klavidor,
     }) => {
-      const page = await kemlock.visit(hosts.harbor, '/signup')
+      const page = await klavidor.visit(hosts.harbor, '/signup')
       await email(page).fill('alex@harbornotes.app')
       await page.locator('#new-password').fill('Harbor-pass-12345!')
       await page.locator('#confirm-password').fill('Harbor-pass-12345!')
       await control(page, /create account/i).click()
       await page.waitForURL(/\/welcome$/)
 
-      const prompt = await kemlock.frameWithText(page, /save to klavidor\?/i)
+      const prompt = await klavidor.frameWithText(page, /save to klavidor\?/i)
       await expect(prompt.getByText(/harbornotes\.app/i).first()).toBeVisible()
       await expect(prompt.getByText(/alex@harbornotes\.app/i).first()).toBeVisible()
       await gatedClick(prompt, control(prompt, /^save$/i))
@@ -433,41 +435,41 @@ test.describe('autofill, with access to all sites', () => {
       await expect
         .poll(
           async () =>
-            (await kemlock.call('logins')).find((l) => l.username === 'alex@harbornotes.app')
+            (await klavidor.call('logins')).find((l) => l.username === 'alex@harbornotes.app')
               ?.websites,
         )
         .toContain('harbornotes.app')
-      const saved = (await kemlock.call('logins')).find(
+      const saved = (await klavidor.call('logins')).find(
         (l) => l.username === 'alex@harbornotes.app',
       )!
-      expect(await kemlock.call('showPassword', { id: saved.id })).toBe('Harbor-pass-12345!')
+      expect(await klavidor.call('showPassword', { id: saved.id })).toBe('Harbor-pass-12345!')
     })
 
-    test('signing in with the password the vault holds shows no prompt', async ({ kemlock }) => {
-      const page = await kemlock.visit(hosts.orbit, '/signin')
-      await pick(kemlock, page, email(page))
+    test('signing in with the password the vault holds shows no prompt', async ({ klavidor }) => {
+      const page = await klavidor.visit(hosts.orbit, '/signin')
+      await pick(klavidor, page, email(page))
       await control(page, /^sign in$/i).click()
       await page.waitForURL(/\/welcome$/)
       await page.waitForTimeout(2500)
-      expect(await kemlock.anyFrameSays(page, /save to klavidor|update in klavidor/i)).toBe(false)
+      expect(await klavidor.anyFrameSays(page, /save to klavidor|update in klavidor/i)).toBe(false)
     })
 
-    test('with "Offer to save new logins" off, a sign-up shows no prompt', async ({ kemlock }) => {
-      await kemlock.call('saveSettings', { settings: { offerToSave: false } })
-      const page = await kemlock.visit(hosts.harbor, '/signup')
+    test('with "Offer to save new logins" off, a sign-up shows no prompt', async ({ klavidor }) => {
+      await klavidor.call('saveSettings', { settings: { offerToSave: false } })
+      const page = await klavidor.visit(hosts.harbor, '/signup')
       await email(page).fill('alex@harbornotes.app')
       await page.locator('#new-password').fill('Harbor-pass-12345!')
       await page.locator('#confirm-password').fill('Harbor-pass-12345!')
       await control(page, /create account/i).click()
       await page.waitForURL(/\/welcome$/)
       await page.waitForTimeout(2500)
-      expect(await kemlock.anyFrameSays(page, /save to klavidor|update in klavidor/i)).toBe(false)
+      expect(await klavidor.anyFrameSays(page, /save to klavidor|update in klavidor/i)).toBe(false)
     })
 
     test('a changed password offers Update, which keeps the old one first among the previous passwords', async ({
-      kemlock,
+      klavidor,
     }) => {
-      const login = await kemlock.call('saveLogin', {
+      const login = await klavidor.call('saveLogin', {
         id: null,
         input: {
           name: 'Harbor Notes',
@@ -476,7 +478,7 @@ test.describe('autofill, with access to all sites', () => {
           websites: ['harbornotes.app'],
         },
       })
-      const page = await kemlock.visit(hosts.harbor, '/change-password')
+      const page = await klavidor.visit(hosts.harbor, '/change-password')
       await email(page).fill('alex@harbornotes.app')
       await page.locator('#current-password').fill('Harbor-pass-12345!')
       await page.locator('#new-password').fill('Harbor-new-67890?')
@@ -484,12 +486,12 @@ test.describe('autofill, with access to all sites', () => {
       await control(page, /change password/i).click()
       await page.waitForURL(/\/welcome$/)
 
-      const prompt = await kemlock.frameWithText(page, /update in klavidor\?/i)
+      const prompt = await klavidor.frameWithText(page, /update in klavidor\?/i)
       await gatedClick(prompt, control(prompt, /^update$/i))
       await expect
-        .poll(async () => kemlock.call('showPassword', { id: login.id }))
+        .poll(async () => klavidor.call('showPassword', { id: login.id }))
         .toBe('Harbor-new-67890?')
-      const updated = (await kemlock.call('logins')).find((l) => l.id === login.id)!
+      const updated = (await klavidor.call('logins')).find((l) => l.id === login.id)!
       expect(updated.previousPasswords).toBe(1)
     })
   })
@@ -498,26 +500,26 @@ test.describe('autofill, with access to all sites', () => {
 test.describe('autofill, without access to all sites', () => {
   test.use({ allSites: false })
 
-  test.beforeEach(async ({ kemlock }) => {
-    await kemlock.createVault()
-    await kemlock.seedOrbit()
+  test.beforeEach(async ({ klavidor }) => {
+    await klavidor.createVault()
+    await klavidor.seedOrbit()
   })
 
   test("pages show no button, and the toolbar popup's Fill login still fills the tab in front", async ({
-    kemlock,
+    klavidor,
   }) => {
-    const page = await kemlock.visit(hosts.orbit, '/signin')
+    const page = await klavidor.visit(hosts.orbit, '/signin')
     await page.waitForTimeout(1500)
-    expect(await kemlock.hasButton(page, email(page))).toBe(false)
+    expect(await klavidor.hasButton(page, email(page))).toBe(false)
     await email(page).focus()
     await page.keyboard.press('ArrowDown')
     await page.waitForTimeout(1000)
-    expect(kemlock.menuOpen(page)).toBe(false)
+    expect(klavidor.menuOpen(page)).toBe(false)
 
     // The toolbar's own popup holds activeTab for the tab in front; a popup in a tab does not,
     // so this needs a browser that shows `action.openPopup()` as a page
     await page.bringToFront()
-    const popup = await kemlock.toolbarPopup()
+    const popup = await klavidor.toolbarPopup()
     test.skip(popup === null, 'this browser does not show the toolbar popup as a page')
     await control(popup!, /fill login/i).click()
     await expect(email(page)).toHaveValue(ORBIT.username)
@@ -530,38 +532,38 @@ test.describe('autofill, without access to all sites', () => {
 test.describe('the fill the popup asks for, without access to all sites, on a page that was replaced', () => {
   test.use({ allSites: false, siteAccess: [`https://${hosts.orbit}/*`] })
 
-  test.beforeEach(async ({ kemlock }) => {
-    await kemlock.createVault()
+  test.beforeEach(async ({ klavidor }) => {
+    await klavidor.createVault()
   })
 
-  test('fills again after the page reloaded', async ({ kemlock }) => {
-    const { loginId } = await kemlock.seedOrbit()
-    const page = await kemlock.visit(hosts.orbit, '/signin')
-    const tabId = await kemlock.tabId(page)
-    await kemlock.call('fill', { tabId, loginId })
+  test('fills again after the page reloaded', async ({ klavidor }) => {
+    const { loginId } = await klavidor.seedOrbit()
+    const page = await klavidor.visit(hosts.orbit, '/signin')
+    const tabId = await klavidor.tabId(page)
+    await klavidor.call('fill', { tabId, loginId })
     await expect(email(page)).toHaveValue(ORBIT.username)
     await expect(password(page)).toHaveValue(ORBIT.password)
 
     // The script is gone with the document, and the background was told of no new address
     await page.reload()
     await expect(email(page)).toHaveValue('')
-    await kemlock.call('fill', { tabId, loginId })
+    await klavidor.call('fill', { tabId, loginId })
     await expect(email(page)).toHaveValue(ORBIT.username)
     await expect(password(page)).toHaveValue(ORBIT.password)
   })
 
   // Not a regression test of the reload bug: with access to the site, the browser tells the worker the new address on a real
   // navigation, so this passes without the ping too. It checks that the fill still works across a navigation inside the site.
-  test('fills after a navigation to another page of the site', async ({ kemlock }) => {
-    const { loginId } = await kemlock.seedOrbit()
-    const page = await kemlock.visit(hosts.orbit, '/signin')
-    const tabId = await kemlock.tabId(page)
-    await kemlock.call('fill', { tabId, loginId })
+  test('fills after a navigation to another page of the site', async ({ klavidor }) => {
+    const { loginId } = await klavidor.seedOrbit()
+    const page = await klavidor.visit(hosts.orbit, '/signin')
+    const tabId = await klavidor.tabId(page)
+    await klavidor.call('fill', { tabId, loginId })
     await expect(password(page)).toHaveValue(ORBIT.password)
 
-    await page.goto(kemlock.site.url(hosts.orbit, '/signin-2step'))
+    await page.goto(klavidor.site.url(hosts.orbit, '/signin-2step'))
     await expect(email(page)).toHaveValue('')
-    await kemlock.call('fill', { tabId, loginId })
+    await klavidor.call('fill', { tabId, loginId })
     await expect(email(page)).toHaveValue(ORBIT.username)
     await expect(password(page)).toHaveValue(ORBIT.password)
   })

@@ -3,13 +3,13 @@ import { BackgroundError } from './errors'
 import { route, type Handlers } from './router'
 import type { Identity } from './senders'
 
-const self: Identity = { id: 'kemlockid', origins: ['chrome-extension://kemlockid'] }
+const self: Identity = { id: 'klavidorid', origins: ['chrome-extension://klavidorid'] }
 
 const tab = (id: number) => ({ id }) as chrome.tabs.Tab
 
 /** A content script in frame 3 of tab 7, on evil.example. */
 const evilFrame: chrome.runtime.MessageSender = {
-  id: 'kemlockid',
+  id: 'klavidorid',
   url: 'https://evil.example/login',
   origin: 'https://evil.example',
   tab: tab(7),
@@ -18,9 +18,9 @@ const evilFrame: chrome.runtime.MessageSender = {
 }
 
 const page = (path: string, extra: Partial<chrome.runtime.MessageSender> = {}) => ({
-  id: 'kemlockid',
-  url: `chrome-extension://kemlockid${path}`,
-  origin: 'chrome-extension://kemlockid',
+  id: 'klavidorid',
+  url: `chrome-extension://klavidorid${path}`,
+  origin: 'chrome-extension://klavidorid',
   ...extra,
 })
 
@@ -167,12 +167,12 @@ describe("a message from a page that isn't the extension's", () => {
     const h = handlers()
     const senders: chrome.runtime.MessageSender[] = [
       {
-        id: 'kemlockid',
+        id: 'klavidorid',
         url: 'chrome-extension://otherid/popup.html',
         origin: 'chrome-extension://otherid',
       },
-      { id: 'kemlockid', url: 'https://evil.example/', origin: 'https://evil.example' },
-      { id: 'kemlockid', origin: 'https://evil.example', tab: tab(7), frameId: 0 },
+      { id: 'klavidorid', url: 'https://evil.example/', origin: 'https://evil.example' },
+      { id: 'klavidorid', origin: 'https://evil.example', tab: tab(7), frameId: 0 },
     ]
     for (const sender of senders) {
       expect(await route({ kind: 'openMenu', fieldId: 'f1' }, sender, self, h)).toEqual({
@@ -279,14 +279,14 @@ describe('answers', () => {
       error: 'locked',
     })
     h.page.unlock = () => {
-      throw Object.assign(new Error('duplicate'), { name: 'KemlockError' })
+      throw Object.assign(new Error('duplicate'), { name: 'KlavidorError' })
     }
     expect(await route({ kind: 'unlock', password: 'pw' }, popup, self, h)).toEqual({
       ok: false,
       error: 'duplicate',
     })
     h.page.unlock = () => {
-      throw Object.assign(new Error('secret=JBSWY3DP at line 3'), { name: 'KemlockError' })
+      throw Object.assign(new Error('secret=JBSWY3DP at line 3'), { name: 'KlavidorError' })
     }
     expect(await route({ kind: 'unlock', password: 'pw' }, popup, self, h)).toEqual({
       ok: false,
@@ -302,7 +302,7 @@ describe('the log', () => {
     const popup = page('/src/popup/index.html')
     h.page.unlock = () => {
       throw Object.assign(new Error('failed'), {
-        name: 'KemlockError',
+        name: 'KlavidorError',
         detail: 'secret=JBSWY3DP typed',
       })
     }
@@ -312,7 +312,7 @@ describe('the log', () => {
     }
     await route({ kind: 'unlock', password: 'hunter2' }, popup, self, h)
     h.page.unlock = () => {
-      throw Object.assign(new Error('failed'), { name: 'KemlockError', detail: 'JSObject' })
+      throw Object.assign(new Error('failed'), { name: 'KlavidorError', detail: 'JSObject' })
     }
     await route({ kind: 'unlock', password: 'hunter2' }, popup, self, h)
     const text = JSON.stringify(log.mock.calls)

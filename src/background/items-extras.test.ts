@@ -16,19 +16,19 @@ import type { ContactView } from '../shared/keys-api'
 import { content, harness, menuFrame, popup, setup, useClock, type Harness } from './test/harness'
 
 const filesTab = {
-  id: 'kemlockid',
-  url: 'chrome-extension://kemlockid/src/files/index.html',
-  origin: 'chrome-extension://kemlockid',
+  id: 'klavidorid',
+  url: 'chrome-extension://klavidorid/src/files/index.html',
+  origin: 'chrome-extension://klavidorid',
 }
 const keysTab = {
-  id: 'kemlockid',
-  url: 'chrome-extension://kemlockid/src/keys/index.html',
-  origin: 'chrome-extension://kemlockid',
+  id: 'klavidorid',
+  url: 'chrome-extension://klavidorid/src/keys/index.html',
+  origin: 'chrome-extension://klavidorid',
 }
 const sendsTab = {
-  id: 'kemlockid',
-  url: 'chrome-extension://kemlockid/src/sends/index.html',
-  origin: 'chrome-extension://kemlockid',
+  id: 'klavidorid',
+  url: 'chrome-extension://klavidorid/src/sends/index.html',
+  origin: 'chrome-extension://klavidorid',
 }
 
 let h: Harness

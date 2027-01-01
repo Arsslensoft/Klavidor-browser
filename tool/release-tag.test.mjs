@@ -29,7 +29,7 @@ describe.skipIf(process.platform === 'win32')('check-release-tag.sh', () => {
     spawnSync('bash', [script, tag], { cwd: repo, env: { ...process.env, GITHUB_SHA: sha } }).status
 
   beforeEach(() => {
-    repo = mkdtempSync(join(tmpdir(), 'kemlock-release-tag-'))
+    repo = mkdtempSync(join(tmpdir(), 'klavidor-release-tag-'))
     git('init', '-q')
   })
   afterEach(() => rmSync(repo, { recursive: true, force: true }))

@@ -1131,7 +1131,7 @@ export class Controller {
     const frames = iframesOf(this.doc)
     this.challenged = { token, frames }
     frames.forEach((frame, at) =>
-      frame.contentWindow?.postMessage({ kemlockFrame: token, at }, origin),
+      frame.contentWindow?.postMessage({ klavidorFrame: token, at }, origin),
     )
     return frames.length > 0
   }
@@ -1153,14 +1153,14 @@ export class Controller {
       event.source !== win.top
     )
       return
-    const data = event.data as { kemlockFrame?: unknown; at?: unknown } | null
-    if (typeof data?.kemlockFrame !== 'string' || typeof data.at !== 'number') return
+    const data = event.data as { klavidorFrame?: unknown; at?: unknown } | null
+    if (typeof data?.klavidorFrame !== 'string' || typeof data.at !== 'number') return
     // The first one counts: the page reads the token from the same message, and could say another after it
-    if (this.challenges.has(data.kemlockFrame)) return
+    if (this.challenges.has(data.klavidorFrame)) return
     if (this.challenges.size >= mostChallenges)
       this.challenges.delete(this.challenges.keys().next().value!)
-    this.challenges.set(data.kemlockFrame, data.at)
-    this.challengeWaits.get(data.kemlockFrame)?.()
+    this.challenges.set(data.klavidorFrame, data.at)
+    this.challengeWaits.get(data.klavidorFrame)?.()
   }
 
   /** Where the top frame's challenge of [token] said this frame is, waiting a moment for it; null when none came. */

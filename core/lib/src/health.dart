@@ -1,7 +1,7 @@
 // What the security report found about each login, for the rows and pages of the popup: the engine is Klavidor-core's
 // (`features/reports/report_engine.dart`, docs/security-reports.md), which this only reads. The report is worked out from the open
 // vault's logins, and never stored; the dismissals it honours are the items' own (`healthIgnore`) and this device's.
-import 'package:kemlock_core/features/reports/report_types.dart';
+import 'package:klavidor_core/features/reports/report_types.dart';
 
 /// The findings each login is in, by login id, as the kinds of `FindingKind`.
 class LoginHealth {

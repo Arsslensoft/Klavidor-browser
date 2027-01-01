@@ -26,7 +26,7 @@ import type { FakeDisk } from './fake'
 class TransferError extends Error {
   constructor(word: string) {
     super(word)
-    this.name = 'KemlockError'
+    this.name = 'KlavidorError'
   }
 }
 
@@ -512,7 +512,7 @@ export class FakeTransfer {
       case 'cxf': {
         if ((request.kinds ?? []).length === 0) throw new TransferError('invalid')
         return file(
-          `kemlock-credentials-${this.stamp()}.json`,
+          `klavidor-credentials-${this.stamp()}.json`,
           'application/json',
           JSON.stringify({ version: { major: 1, minor: 0 }, exporterDisplayName: 'Kemlock', accounts: [] }),
         )

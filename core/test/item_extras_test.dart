@@ -2,14 +2,14 @@
 // websites with a rule each, and the count of an item's links. An entry nobody edited is written back exactly as it was read.
 import 'dart:convert';
 
-import 'package:kemlock_core/features/sync/sync_merge.dart' show Lists;
-import 'package:kemlock_core/models/custom_field.dart';
-import 'package:kemlock_core/models/item_link.dart';
-import 'package:kemlock_core/models/login.dart';
-import 'package:kemlock_core/models/otp_account.dart';
-import 'package:kemlock_core/models/website_rule.dart';
-import 'package:kemlock_extension_core/src/failure.dart';
-import 'package:kemlock_extension_core/src/item_extras.dart';
+import 'package:klavidor_core/features/sync/sync_merge.dart' show Lists;
+import 'package:klavidor_core/models/custom_field.dart';
+import 'package:klavidor_core/models/item_link.dart';
+import 'package:klavidor_core/models/login.dart';
+import 'package:klavidor_core/models/otp_account.dart';
+import 'package:klavidor_core/models/website_rule.dart';
+import 'package:klavidor_extension_core/src/failure.dart';
+import 'package:klavidor_extension_core/src/item_extras.dart';
 import 'package:test/test.dart';
 
 Matcher invalid() => throwsA(isA<CoreFailure>().having((e) => e.code, 'code', CoreFailure.invalid));

@@ -5,18 +5,18 @@ import { route } from './router'
 import type { ExtensionPage, Identity, PageSender } from './senders'
 import { refuseHidden, spacePageHandlers, type SpaceSteps } from './spaces'
 
-const self: Identity = { id: 'kemlockid', origins: ['chrome-extension://kemlockid'] }
+const self: Identity = { id: 'klavidorid', origins: ['chrome-extension://klavidorid'] }
 
 const fromPage = (path: string): chrome.runtime.MessageSender => ({
-  id: 'kemlockid',
-  url: `chrome-extension://kemlockid${path}`,
-  origin: 'chrome-extension://kemlockid',
+  id: 'klavidorid',
+  url: `chrome-extension://klavidorid${path}`,
+  origin: 'chrome-extension://klavidorid',
 })
 
 const popup = fromPage('/src/popup/index.html')
 const menu = fromPage('/src/menu/index.html')
 const site: chrome.runtime.MessageSender = {
-  id: 'kemlockid',
+  id: 'klavidorid',
   url: 'https://evil.example/login',
   origin: 'https://evil.example',
   tab: { id: 7 } as chrome.tabs.Tab,

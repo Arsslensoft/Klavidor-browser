@@ -10,10 +10,10 @@ afterEach(() => mock.uninstall())
 
 describe('browserAuth', () => {
   it("shows the server's page and gives the address it ended on", async () => {
-    mock.authReply = 'https://kemlockid.chromiumapp.org/?code=abc&state=xyz'
+    mock.authReply = 'https://klavidorid.chromiumapp.org/?code=abc&state=xyz'
     expect(await browserAuth('https://k.example/sso?x=1')).toBe(mock.authReply)
     expect(mock.authCalls).toEqual([{ url: 'https://k.example/sso?x=1', interactive: true }])
-    expect(browserRedirectUrl()).toBe('https://kemlockid.chromiumapp.org/')
+    expect(browserRedirectUrl()).toBe('https://klavidorid.chromiumapp.org/')
   })
 
   it('refuses an address that is not secure or not an address, without opening anything', async () => {

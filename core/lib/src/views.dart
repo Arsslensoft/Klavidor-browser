@@ -1,13 +1,13 @@
 // The vault's items as the TypeScript side sees them (`CodeView`, `LoginView`, … in src/shared/api.ts): plain JSON, with no
 // secret. A code's secret never leaves the core, and a password leaves only through `revealLogin`.
-import 'package:kemlock_core/features/accounts/otp.dart';
-import 'package:kemlock_core/features/backup/backup_codes.dart' show isLow;
-import 'package:kemlock_core/features/reports/report_types.dart' show FindingKind;
-import 'package:kemlock_core/models/backup_service.dart';
-import 'package:kemlock_core/models/health_ignore.dart' show readHealthIgnore;
-import 'package:kemlock_core/models/key_account.dart';
-import 'package:kemlock_core/models/login.dart';
-import 'package:kemlock_core/models/otp_account.dart';
+import 'package:klavidor_core/features/accounts/otp.dart';
+import 'package:klavidor_core/features/backup/backup_codes.dart' show isLow;
+import 'package:klavidor_core/features/reports/report_types.dart' show FindingKind;
+import 'package:klavidor_core/models/backup_service.dart';
+import 'package:klavidor_core/models/health_ignore.dart' show readHealthIgnore;
+import 'package:klavidor_core/models/key_account.dart';
+import 'package:klavidor_core/models/login.dart';
+import 'package:klavidor_core/models/otp_account.dart';
 
 import 'health.dart';
 import 'item_extras.dart';

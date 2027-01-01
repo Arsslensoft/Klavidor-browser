@@ -169,9 +169,9 @@ describe('the live socket', () => {
     await settle()
     expect(sockets.map((s) => s.url)).toEqual(['wss://km.example/kem/v1/live'])
     expect(sockets[0]!.protocols).toEqual([
-      'kemlock-live',
-      'kemlock-access.access-token',
-      'kemlock-proof.proof-jwt',
+      'klavidor-live',
+      'klavidor-access.access-token',
+      'klavidor-proof.proof-jwt',
     ])
     expect(live.state).toBe('open')
   })

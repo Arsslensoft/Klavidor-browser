@@ -15,9 +15,9 @@ import { content, harness, menuFrame, popup, setup, useClock, type Harness } fro
 import { syncSoonAlarm } from './sync'
 
 const keysTab = {
-  id: 'kemlockid',
-  url: 'chrome-extension://kemlockid/src/keys/index.html',
-  origin: 'chrome-extension://kemlockid',
+  id: 'klavidorid',
+  url: 'chrome-extension://klavidorid/src/keys/index.html',
+  origin: 'chrome-extension://klavidorid',
 }
 
 let h: Harness

@@ -5,9 +5,9 @@ import { fakeLastGroup, fakePhrase } from './core/fake-account'
 import { content, harness, popup, setup, start, useClock, type Harness } from './test/harness'
 
 const accountPage = {
-  id: 'kemlockid',
-  url: 'chrome-extension://kemlockid/src/account/index.html',
-  origin: 'chrome-extension://kemlockid',
+  id: 'klavidorid',
+  url: 'chrome-extension://klavidorid/src/account/index.html',
+  origin: 'chrome-extension://klavidorid',
 }
 
 let h: Harness
@@ -24,7 +24,7 @@ const ask = (request: AccountRequest, sender = accountPage) =>
   h.ok<unknown>({ kind: 'account', request }, sender)
 const signIn = () =>
   h.ok({
-    kind: 'signInKemlock',
+    kind: 'signInKlavidor',
     server: 'https://km.example',
     email: 'sam@example.com',
     password: 'master',
@@ -222,13 +222,13 @@ describe('the approval watcher', () => {
     h.core.accounts.addApproval({ id: 'request-9', deviceName: 'Klavidor · Firefox' })
     await h.bg.onAlarm({ name: approvalsAlarm })
     await h.bg.onAlarm({ name: approvalsAlarm })
-    expect(notice()).toEqual(['kemlock-approval:request-9'])
-    expect(h.mock.notifications.get('kemlock-approval:request-9')).toMatchObject({
+    expect(notice()).toEqual(['klavidor-approval:request-9'])
+    expect(h.mock.notifications.get('klavidor-approval:request-9')).toMatchObject({
       type: 'basic',
       message: 'account_notice_body',
     })
     // What the device calls itself is never in the notification
-    expect(JSON.stringify(h.mock.notifications.get('kemlock-approval:request-9'))).not.toContain(
+    expect(JSON.stringify(h.mock.notifications.get('klavidor-approval:request-9'))).not.toContain(
       'Firefox',
     )
   })
@@ -238,9 +238,9 @@ describe('the approval watcher', () => {
     h.core.accounts.addApproval({ id: 'a' })
     h.core.accounts.addApproval({ id: 'b' })
     await h.bg.onAlarm({ name: approvalsAlarm })
-    expect(notice().sort()).toEqual(['kemlock-approval:a', 'kemlock-approval:b'])
+    expect(notice().sort()).toEqual(['klavidor-approval:a', 'klavidor-approval:b'])
     await ask({ op: 'approve', id: 'a', words: fakePhrase })
-    expect(notice()).toEqual(['kemlock-approval:b'])
+    expect(notice()).toEqual(['klavidor-approval:b'])
     // The request ended on the server (another device answered it)
     h.core.accounts.state.approvals = []
     await h.bg.onAlarm({ name: approvalsAlarm })
@@ -259,7 +259,7 @@ describe('the approval watcher', () => {
   })
 
   it('opens the account page at the approvals when a notification is clicked', async () => {
-    await h.bg.onNotificationClicked('kemlock-approval:abc')
+    await h.bg.onNotificationClicked('klavidor-approval:abc')
     expect(h.mock.createdTabs).toEqual([AccountManager.pageUrl('approvals')])
     // Another extension's notification, or none of its own, opens nothing
     await h.bg.onNotificationClicked('other')
@@ -291,7 +291,7 @@ describe('the approval watcher', () => {
     await h.bg.onAlarm({ name: approvalsAlarm })
     expect(notice()).toEqual([])
     await h.bg.onAlarm({ name: approvalsAlarm })
-    expect(notice()).toEqual(['kemlock-recovery:g2:2026-12-01T10:00:00Z'])
+    expect(notice()).toEqual(['klavidor-recovery:g2:2026-12-01T10:00:00Z'])
     create.mockRestore()
   })
 
@@ -311,8 +311,8 @@ describe('the approval watcher', () => {
     }
     h.core.accounts.state.trusted = [{ grant, grantorEmail: null, hasKeys: true }]
     await h.bg.onSyncNudge()
-    expect(notice()).toEqual(['kemlock-recovery:g1:2026-12-01T10:00:00Z'])
-    expect(h.mock.notifications.get('kemlock-recovery:g1:2026-12-01T10:00:00Z')).toMatchObject({
+    expect(notice()).toEqual(['klavidor-recovery:g1:2026-12-01T10:00:00Z'])
+    expect(h.mock.notifications.get('klavidor-recovery:g1:2026-12-01T10:00:00Z')).toMatchObject({
       title: 'account_recovery_notice_title',
     })
     h.mock.notifications.clear()
@@ -324,8 +324,8 @@ describe('the approval watcher', () => {
     grant.state = 'recovery-initiated'
     grant.recoveryInitiatedAt = '2026-12-02T10:00:00Z'
     await h.bg.onSyncNudge()
-    expect(notice()).toEqual(['kemlock-recovery:g1:2026-12-02T10:00:00Z'])
-    await h.bg.onNotificationClicked('kemlock-recovery:g1:2026-12-02T10:00:00Z')
+    expect(notice()).toEqual(['klavidor-recovery:g1:2026-12-02T10:00:00Z'])
+    await h.bg.onNotificationClicked('klavidor-recovery:g1:2026-12-02T10:00:00Z')
     expect(h.mock.createdTabs).toEqual([AccountManager.pageUrl('emergency')])
   })
 
@@ -392,9 +392,9 @@ describe('a move the core was stopped in', () => {
 
 describe('the page address', () => {
   it('is the account page, at a section when one is named', () => {
-    expect(AccountManager.pageUrl()).toBe('chrome-extension://kemlockid/src/account/index.html')
+    expect(AccountManager.pageUrl()).toBe('chrome-extension://klavidorid/src/account/index.html')
     expect(AccountManager.pageUrl('devices')).toBe(
-      'chrome-extension://kemlockid/src/account/index.html#devices',
+      'chrome-extension://klavidorid/src/account/index.html#devices',
     )
     expect(start).toBeGreaterThan(0)
   })

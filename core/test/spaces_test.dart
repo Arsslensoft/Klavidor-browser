@@ -6,22 +6,22 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kemlock_core/features/spaces/space_bridge.dart';
-import 'package:kemlock_core/features/spaces/space_head_store.dart';
-import 'package:kemlock_core/features/spaces/space_restore.dart' show ChainRestore;
-import 'package:kemlock_core/features/sync/kemlock/km_cache.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_models.dart';
-import 'package:kemlock_core/features/sync/sync.dart';
-import 'package:kemlock_core/features/sync/sync_crypto.dart';
-import 'package:kemlock_core/features/sync/sync_merge.dart';
-import 'package:kemlock_core/models/item_history.dart';
-import 'package:kemlock_core/models/secure_note.dart';
-import 'package:kemlock_core/vault/vault_store.dart' show VaultSession;
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/failure.dart';
-import 'package:kemlock_extension_core/src/platform.dart';
-import 'package:kemlock_extension_core/src/spaces_service.dart' show keySpacesOlder, kmAnchorsOf, spaceCacheKey;
-import 'package:kemlock_extension_core/src/storage_area.dart';
+import 'package:klavidor_core/features/spaces/space_bridge.dart';
+import 'package:klavidor_core/features/spaces/space_head_store.dart';
+import 'package:klavidor_core/features/spaces/space_restore.dart' show ChainRestore;
+import 'package:klavidor_core/features/sync/klavidor/km_cache.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_models.dart';
+import 'package:klavidor_core/features/sync/sync.dart';
+import 'package:klavidor_core/features/sync/sync_crypto.dart';
+import 'package:klavidor_core/features/sync/sync_merge.dart';
+import 'package:klavidor_core/models/item_history.dart';
+import 'package:klavidor_core/models/secure_note.dart';
+import 'package:klavidor_core/vault/vault_store.dart' show VaultSession;
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/failure.dart';
+import 'package:klavidor_extension_core/src/platform.dart';
+import 'package:klavidor_extension_core/src/spaces_service.dart' show keySpacesOlder, kmAnchorsOf, spaceCacheKey;
+import 'package:klavidor_extension_core/src/storage_area.dart';
 import 'package:test/test.dart';
 
 import 'support.dart';
@@ -277,12 +277,12 @@ void main() {
   });
 
   /// Makes the vault one that syncs with a Klavidor Server account (nobody is signed in: a run of it fails).
-  Future<void> useKemlock() => core.sync.saveSyncSettings(
+  Future<void> useKlavidor() => core.sync.saveSyncSettings(
     core.sync.syncSettings.copyWith(
-      kemlock: const KemlockTarget(
+      klavidor: const KlavidorTarget(
         accountId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
         email: 'sam@example.co',
-        servers: [KemlockServer(url: 'https://kem.example.co', role: KemlockServer.home)],
+        servers: [KlavidorServer(url: 'https://kem.example.co', role: KlavidorServer.home)],
         deviceId: 'device',
       ),
     ),
@@ -298,14 +298,14 @@ void main() {
     await core.vault.saveChanged(
       (lists) => Lists(logins: [for (final login in lists.logins) login.id == server ? login.inSpace(serverSpace) : login]),
     );
-    await useKemlock();
+    await useKlavidor();
     return (shared: shared, server: server, own: own);
   }
 
   Future<List<Object?>> ids() async => [for (final login in await list(core, 'logins')) login['id']];
 
   test('a space that stopped on a restored server offers its copy, and taking it keeps only what was deleted here', () async {
-    await useKemlock();
+    await useKlavidor();
     const gone = '5c3e4d1a-7b9c-4e2f-8a1d-6f0e9c8b7a65';
     await core.vault.vault.saveEncryptedValue(
       spaceCacheKey(serverSpace),
@@ -317,8 +317,8 @@ void main() {
       ).toJson(),
       core.vault.session!,
     );
-    core.sync.spaces.problems[serverSpace] = 'kemlockOlder';
-    expect(core.sync.status(), containsPair('problem', 'kemlockOlder'));
+    core.sync.spaces.problems[serverSpace] = 'klavidorOlder';
+    expect(core.sync.status(), containsPair('problem', 'klavidorOlder'));
     await core.sync.acceptRestored();
     final left = KmCache.fromJson(await core.vault.vault.loadEncryptedValue(spaceCacheKey(serverSpace), core.vault.session!));
     expect(left.cursor, isNull);
@@ -326,7 +326,7 @@ void main() {
   });
 
   test('a worker started since a space stopped still takes the space’s copy, not the vault’s', () async {
-    await useKemlock();
+    await useKlavidor();
     await core.vault.vault.saveEncryptedValue(spaceCacheKey(serverSpace), KmCache(cursor: '7').toJson(), core.vault.session!);
     await core.vault.vault.saveEncryptedValue(keySpacesOlder, [serverSpace], core.vault.session!);
     await core.sync.acceptRestored();
@@ -341,7 +341,7 @@ void main() {
     expect(asked.single, containsPair('id', serverSpace));
     expect(asked.single, containsPair('count', 1));
     expect(await ids(), unorderedEquals([at.shared, at.server, at.own]));
-    expect(core.sync.syncSettings.kemlock, isNotNull);
+    expect(core.sync.syncSettings.klavidor, isNotNull);
   });
 
   test('signing out can keep what was never sent in the person’s own vault', () async {
@@ -349,7 +349,7 @@ void main() {
     expect(await core.call('signOut', ['keep']), isNull);
     expect(await ids(), unorderedEquals([at.shared, at.server, at.own]));
     expect(core.vault.lists.logins.singleWhere((login) => login.id == at.server).spaceId, isNull);
-    expect(core.sync.syncSettings.kemlock, isNull);
+    expect(core.sync.syncSettings.klavidor, isNull);
   });
 
   test('signing out can leave it behind, and a WebDAV space’s items stay', () async {
@@ -427,7 +427,7 @@ void main() {
   });
 
   test('a shared note whose file never went up is not sent, though its text was', () async {
-    await useKemlock();
+    await useKlavidor();
     const id = '5c3e4d1a-7b9c-4e2f-8a1d-6f0e9c8b7a65';
     final note = SecureNote(
       id: id,
@@ -462,10 +462,10 @@ void main() {
     await leaving.vault.saveChanged((lists) => Lists(logins: [for (final login in lists.logins) login.inSpace(serverSpace)]));
     await leaving.sync.saveSyncSettings(
       leaving.sync.syncSettings.copyWith(
-        kemlock: const KemlockTarget(
+        klavidor: const KlavidorTarget(
           accountId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
           email: 'sam@example.co',
-          servers: [KemlockServer(url: 'https://kem.example.co', role: KemlockServer.home)],
+          servers: [KlavidorServer(url: 'https://kem.example.co', role: KlavidorServer.home)],
           deviceId: 'device',
         ),
       ),
@@ -483,11 +483,11 @@ void main() {
     ]);
     expect(asked, containsPair('step', 'unsent'));
     expect((asked['spaces']! as List<Object?>).single, containsPair('count', 1));
-    expect(leaving.sync.syncSettings.kemlock, isNotNull);
+    expect(leaving.sync.syncSettings.klavidor, isNotNull);
     await leaving.call('answerStep', [
       {'step': 'unsent', 'choice': 'leave'},
     ]);
-    expect(leaving.sync.syncSettings.kemlock, isNull);
+    expect(leaving.sync.syncSettings.klavidor, isNull);
     expect((await list(leaving, 'logins')).map((login) => login['id']), isNot(contains(saved['id'])));
   });
 
@@ -580,7 +580,7 @@ void main() {
     test('gives an item a new id between the vault and the space when the vault syncs to a server', () async {
       await join();
       final id = await addLogin('orbit');
-      await useKemlock();
+      await useKlavidor();
       final into = (await core.call('moveItem', ['login', id, 'team', null]))! as String;
       expect(into, isNot(id));
       expect(await ids(), [into]);

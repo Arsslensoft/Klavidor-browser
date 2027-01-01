@@ -22,9 +22,9 @@ import {
 
 /** The Sends tab, as the browser reports a message from it. */
 const sendsTab = {
-  id: 'kemlockid',
-  url: 'chrome-extension://kemlockid/src/sends/index.html',
-  origin: 'chrome-extension://kemlockid',
+  id: 'klavidorid',
+  url: 'chrome-extension://klavidorid/src/sends/index.html',
+  origin: 'chrome-extension://klavidorid',
 }
 
 let h: Harness
@@ -38,7 +38,7 @@ afterEach(() => {
 })
 
 /** The vault syncs with Klavidor Server (the fake's Sends are on that place only). */
-const syncsWithKemlock = () => {
+const syncsWithKlavidor = () => {
   h.core.disk.sync = { place: 'kemlock', server: 'https://kem.example', running: false }
 }
 const fromTab = <T>(message: object) => h.ok<SendResult<T>>(message, sendsTab)
@@ -95,7 +95,7 @@ describe('who may ask for Sends', () => {
   ]
 
   it('is the popup and the Sends tab for the list, a Send’s page and its changes', async () => {
-    syncsWithKemlock()
+    syncsWithKlavidor()
     for (const message of asks) {
       expect(await h.send(message, popup)).not.toEqual({ ok: false, error: 'refused' })
       expect(await h.send(message, sendsTab)).not.toEqual({ ok: false, error: 'refused' })
@@ -152,7 +152,7 @@ describe('where Sends are', () => {
 })
 
 describe('making a Send', () => {
-  beforeEach(syncsWithKemlock)
+  beforeEach(syncsWithKlavidor)
 
   it('answers its id and never its link', async () => {
     const made = await fromTab<{ id: string }>({ kind: 'sendMake', input: text })

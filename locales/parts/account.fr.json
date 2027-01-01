@@ -148,7 +148,7 @@
   "account_error_failed": "Une erreur s'est produite. Réessayez.",
   "account_error_locked": "Klavidor est verrouillé. Déverrouillez-le depuis l'icône Klavidor de la barre d'outils, puis réessayez.",
   "account_error_noVault": "Klavidor n'est pas encore configuré dans ce navigateur.",
-  "account_error_notKemlock": "Ce navigateur ne se synchronise pas avec Klavidor Server. Configurez-le d'abord.",
+  "account_error_notKlavidor": "Ce navigateur ne se synchronise pas avec Klavidor Server. Configurez-le d'abord.",
   "account_error_sessionEnded": "Votre session Klavidor Server s'est terminée. Reconnectez-vous.",
   "account_error_network": "Le serveur est injoignable. Vérifiez la connexion et réessayez.",
   "account_error_rateLimited": "Trop d'essais. Patientez un instant et réessayez.",

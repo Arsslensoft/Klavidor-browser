@@ -1,6 +1,6 @@
 # Opera Add-ons listing
 
-The same zip as Chrome's (`kemlock-<version>-chrome.zip`), the same texts and screenshots. Only what
+The same zip as Chrome's (`klavidor-<version>-chrome.zip`), the same texts and screenshots. Only what
 differs is here; the rest is [chrome.md](chrome.md): the name, the summary, both descriptions, the
 privacy answers and the permission justifications. At the time of writing Opera Add-ons has no publishing
 API (check the developer's page), so the release workflow does nothing for it: the owner uploads the zip by
@@ -26,7 +26,7 @@ release's path: nothing here blocks a release.
 - **Description**: chrome.md's, English, then French (the form takes one text per language), with "Chrome and
   Edge" (in French, "Chrome et Edge") read as "Opera".
 - **Screenshots**: chrome.md's five, 1280×800. Check the sizes the form accepts.
-- **Icon** (`icons/kemlock-128.png`, 128×128): the extension's own icon. Check the size the form asks for.
+- **Icon** (`icons/klavidor-128.png`, 128×128): the extension's own icon. Check the size the form asks for.
 
 ## Notes for the moderators
 

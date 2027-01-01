@@ -1,20 +1,20 @@
 // The Trash (docs/trash.md in Klavidor-core): Delete moves an item there, kept 30 days and put back by Restore; deleting it for good,
 // emptying the Trash and the purge of what is 30 days old; and that no list, match, passkey answer or export sees what is in it.
-import 'package:kemlock_core/features/sync/sync_merge.dart' show Lists;
-import 'package:kemlock_core/models/backup_service.dart';
-import 'package:kemlock_core/models/item_history.dart';
-import 'package:kemlock_core/models/login.dart';
-import 'package:kemlock_core/models/otp_account.dart';
-import 'package:kemlock_core/models/passkey.dart';
-import 'package:kemlock_core/models/secure_note.dart';
-import 'package:kemlock_core/models/trash.dart' show TrashableItem;
-import 'package:kemlock_core/models/vault_entry.dart';
-import 'package:kemlock_core/models/vault_file.dart';
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/failure.dart';
-import 'package:kemlock_extension_core/src/platform.dart';
-import 'package:kemlock_extension_core/src/storage_area.dart';
-import 'package:kemlock_extension_core/src/vault_service.dart';
+import 'package:klavidor_core/features/sync/sync_merge.dart' show Lists;
+import 'package:klavidor_core/models/backup_service.dart';
+import 'package:klavidor_core/models/item_history.dart';
+import 'package:klavidor_core/models/login.dart';
+import 'package:klavidor_core/models/otp_account.dart';
+import 'package:klavidor_core/models/passkey.dart';
+import 'package:klavidor_core/models/secure_note.dart';
+import 'package:klavidor_core/models/trash.dart' show TrashableItem;
+import 'package:klavidor_core/models/vault_entry.dart';
+import 'package:klavidor_core/models/vault_file.dart';
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/failure.dart';
+import 'package:klavidor_extension_core/src/platform.dart';
+import 'package:klavidor_extension_core/src/storage_area.dart';
+import 'package:klavidor_extension_core/src/vault_service.dart';
 import 'package:test/test.dart';
 
 import 'support.dart';

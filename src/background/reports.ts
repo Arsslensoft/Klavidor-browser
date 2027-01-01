@@ -27,7 +27,7 @@ const pages: readonly ExtensionPage[] = ['popup', 'setup']
 const strengthPages: readonly ExtensionPage[] = ['popup', 'setup', 'account', 'transfer']
 
 /** The id of the notification about logins a refreshed list put on breached sites: one at a time, a new one replaces the last. */
-export const hitsNotification = 'kemlock-report-hits'
+export const hitsNotification = 'klavidor-report-hits'
 
 /**
  * Tells the person that [count] logins are on a breached site after a list refresh. The notification holds no name, only the count
@@ -42,7 +42,7 @@ async function notifyHits(count: number): Promise<void> {
   await chrome.notifications
     ?.create(hitsNotification, {
       type: 'basic',
-      iconUrl: chrome.runtime.getURL('icons/kemlock-128.png'),
+      iconUrl: chrome.runtime.getURL('icons/klavidor-128.png'),
       title: text('reports_hitsTitle'),
       message: text('reports_hitsBody', String(count)),
       priority: 1,

@@ -1,8 +1,8 @@
 // Klavidor's own marks, copied byte for byte from the app's mobile/assets/brand (tool/copies.test.mjs holds them to
 // it): the icon at two sizes and the wordmark for each theme. The mockups' canvas puts the icon alone, and the
 // wordmark alone where the name shows (the wordmark carries the keyhole K itself).
-import favicon from './kemlock-favicon.svg'
-import icon from './kemlock-icon.svg'
+import favicon from './klavidor-favicon.svg'
+import icon from './klavidor-icon.svg'
 import wordmarkDark from './klavidor-wordmark-dark.svg'
 import wordmarkLight from './klavidor-wordmark-light.svg'
 
@@ -13,7 +13,7 @@ export function iconFor(size: number): string {
 }
 
 /** The Klavidor icon, the blue tile with the white keyhole K. Decorative unless given a label. */
-export function KemlockIcon({
+export function KlavidorIcon({
   size,
   label,
   class: className,

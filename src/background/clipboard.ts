@@ -19,9 +19,9 @@ export interface ClipboardBackend {
   clearIfUnchanged?(token: number): Promise<void>
 }
 
-export const clipboardAlarm = 'kemlock-clipboard'
+export const clipboardAlarm = 'klavidor-clipboard'
 const recordKey = 'kemlock_clipboard'
-const hmacKeyName = 'kemlock_clipboard_key'
+const hmacKeyName = 'klavidor_clipboard_key'
 const offscreenPath = 'src/offscreen/index.html'
 
 let openingOffscreen: Promise<void> | undefined

@@ -3,13 +3,13 @@
 // core puts the pieces together, opens the file's second wrap with the key they rebuild, and says what is wrong when they don't.
 import 'dart:convert';
 
-import 'package:kemlock_core/models/login.dart';
-import 'package:kemlock_core/vault/vault_export.dart' show exportVault;
-import 'package:kemlock_core/vault/vault_store.dart' show RecoveryKey;
-import 'package:kemlock_extension_core/src/account/kit_pieces.dart';
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/failure.dart';
-import 'package:kemlock_extension_core/src/storage_area.dart';
+import 'package:klavidor_core/models/login.dart';
+import 'package:klavidor_core/vault/vault_export.dart' show exportVault;
+import 'package:klavidor_core/vault/vault_store.dart' show RecoveryKey;
+import 'package:klavidor_extension_core/src/account/kit_pieces.dart';
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/failure.dart';
+import 'package:klavidor_extension_core/src/storage_area.dart';
 import 'package:test/test.dart';
 
 import 'support.dart';

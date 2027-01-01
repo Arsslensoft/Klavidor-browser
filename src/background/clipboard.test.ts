@@ -63,7 +63,7 @@ describe('ClipboardManager', () => {
     await manager.setSessionTrusted(false)
     await manager.copy('safari-secret', 10)
     expect(mock.session.has('kemlock_clipboard')).toBe(false)
-    expect(mock.session.has('kemlock_clipboard_key')).toBe(false)
+    expect(mock.session.has('klavidor_clipboard_key')).toBe(false)
     expect(backend.text).toBe('safari-secret')
     await manager.clearNow()
     expect(backend.text).toBe('')
@@ -140,7 +140,7 @@ describe('ClipboardManager', () => {
     const backend = new MemoryClipboard()
     const manager = new ClipboardManager(backend)
     await manager.copy('first-vault-secret', 10)
-    expect(mock.session.has('kemlock_clipboard_key')).toBe(true)
+    expect(mock.session.has('klavidor_clipboard_key')).toBe(true)
 
     // Simulate vault removal: clearNow() followed by chrome.storage.session.clear()
     await manager.clearNow()
@@ -149,7 +149,7 @@ describe('ClipboardManager', () => {
 
     // Second vault copies a secret in the same worker lifetime
     await manager.copy('second-vault-secret', 10)
-    expect(mock.session.has('kemlock_clipboard_key')).toBe(true)
+    expect(mock.session.has('klavidor_clipboard_key')).toBe(true)
 
     // Simulate MV3 service-worker restart (fresh ClipboardManager sharing session storage, no old timer)
     vi.clearAllTimers()

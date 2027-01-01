@@ -1,10 +1,10 @@
 // An edit form saves after a sync changed the item it was opened on: only what the person changed in the form is written, so what
 // the other device did (a password, a field, a link) stays.
-import 'package:kemlock_core/features/sync/sync_merge.dart' show Lists;
-import 'package:kemlock_core/models/secure_note.dart';
-import 'package:kemlock_core/models/vault_file.dart';
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/storage_area.dart';
+import 'package:klavidor_core/features/sync/sync_merge.dart' show Lists;
+import 'package:klavidor_core/models/secure_note.dart';
+import 'package:klavidor_core/models/vault_file.dart';
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/storage_area.dart';
 import 'package:test/test.dart';
 
 import 'support.dart';

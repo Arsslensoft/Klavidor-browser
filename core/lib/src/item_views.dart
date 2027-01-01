@@ -2,11 +2,11 @@
 // full forms in src/shared/api.ts): plain JSON. A list view holds no secret: a note's title but not its text, a card's last
 // four digits but not its number, security code or PIN, an identity's details but not its document numbers. The reveal forms
 // are what `revealNote`, `revealCard` and `revealIdentity` answer, and only they carry the secrets.
-import 'package:kemlock_core/features/sync/kemlock/km_files.dart' show kmServerFileId;
-import 'package:kemlock_core/models/identity.dart';
-import 'package:kemlock_core/models/payment_card.dart';
-import 'package:kemlock_core/models/secure_note.dart';
-import 'package:kemlock_core/models/vault_file.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_files.dart' show kmServerFileId;
+import 'package:klavidor_core/models/identity.dart';
+import 'package:klavidor_core/models/payment_card.dart';
+import 'package:klavidor_core/models/secure_note.dart';
+import 'package:klavidor_core/models/vault_file.dart';
 
 /// [note] as a `NoteView`: its title, never its text. [order] is its place in the vault's list. [fields] are its custom fields as
 /// `fieldViews` gives them (no hidden value) and [links] how many items it is linked to.

@@ -1,7 +1,7 @@
 // When to offer replacing the vault key: an old copy of it, made for a passkey, opened the vault, or the account was just given
 // a Secret Key. Kept in the open vault until the key was replaced. It is offered only where the server can do it safely.
-import 'package:kemlock_core/features/sync/kemlock/km_api.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_host.dart' show KmVaultValues;
+import 'package:klavidor_core/features/sync/klavidor/km_api.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_host.dart' show KmVaultValues;
 
 /// The record of an old passkey copy that opened the vault, which the replacement of the vault key reads too: it then takes it
 /// that someone may have a copy.

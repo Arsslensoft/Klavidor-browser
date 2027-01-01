@@ -2,7 +2,7 @@
 // answers for every site the tests use. Each test gets a fresh browser profile, so a vault never
 // leaks from one test into the next.
 //
-// The extension comes from dist/chrome (`npm run build`), or from $KEMLOCK_E2E_EXTENSION. It is
+// The extension comes from dist/chrome (`npm run build`), or from $KLAVIDOR_E2E_EXTENSION. It is
 // copied to a temporary folder first, and its manifest gets a fixed `key` (extension-key.ts), so the
 // extension's id is the same on every run. With `allSites` (the default) the copy's manifest also holds the
 // all-sites permission as a granted one: the browser's permission prompt is not something a test
@@ -30,11 +30,11 @@ import { EXTENSION_KEY } from './extension-key'
 import { SiteServer } from './site-server'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const builtExtension = process.env.KEMLOCK_E2E_EXTENSION ?? join(root, 'dist', 'chrome')
+const builtExtension = process.env.KLAVIDOR_E2E_EXTENSION ?? join(root, 'dist', 'chrome')
 
 /** The host of the real server the run was pointed at: the browser reaches that for real. */
 function realServers(): string[] {
-  return [process.env.KEMLOCK_SERVER_URL].flatMap((url) => {
+  return [process.env.KLAVIDOR_SERVER_URL].flatMap((url) => {
     try {
       return url ? [new URL(url).hostname] : []
     } catch {
@@ -73,7 +73,7 @@ export interface LaunchOptions {
 }
 
 /** A running browser with the extension in it. */
-export class Kemlock {
+export class Klavidor {
   context!: BrowserContext
   worker!: Worker
   id!: string
@@ -92,9 +92,9 @@ export class Kemlock {
     site: SiteServer,
     options: LaunchOptions,
     testInfo: TestInfo,
-  ): Promise<Kemlock> {
-    const profileDir = await mkdtemp(join(tmpdir(), 'kemlock-e2e-profile-'))
-    const extensionDir = await mkdtemp(join(tmpdir(), 'kemlock-e2e-extension-'))
+  ): Promise<Klavidor> {
+    const profileDir = await mkdtemp(join(tmpdir(), 'klavidor-e2e-profile-'))
+    const extensionDir = await mkdtemp(join(tmpdir(), 'klavidor-e2e-extension-'))
     await cp(builtExtension, extensionDir, { recursive: true })
     const path = join(extensionDir, 'manifest.json')
     const manifest = JSON.parse(await readFile(path, 'utf8')) as {
@@ -116,9 +116,9 @@ export class Kemlock {
       manifest.host_permissions = options.siteAccess
     }
     await writeFile(path, JSON.stringify(manifest, null, 2))
-    const kemlock = new Kemlock(site, options, profileDir, extensionDir, testInfo)
-    await kemlock.open()
-    return kemlock
+    const klavidor = new Klavidor(site, options, profileDir, extensionDir, testInfo)
+    await klavidor.open()
+    return klavidor
   }
 
   /** Starts the browser on the profile (again, after a restart). */
@@ -515,7 +515,7 @@ export function menuItem(menu: Frame, name: string | RegExp) {
 export const GATE_MS = 700
 
 export const test = base.extend<
-  { kemlock: Kemlock; allSites: boolean; siteAccess: string[]; automated: boolean },
+  { klavidor: Klavidor; allSites: boolean; siteAccess: string[]; automated: boolean },
   { site: SiteServer }
 >({
   site: [
@@ -531,7 +531,7 @@ export const test = base.extend<
   allSites: [true, { option: true }],
   siteAccess: [[], { option: true }],
   automated: [false, { option: true }],
-  kemlock: async (
+  klavidor: async (
     { site, allSites, siteAccess, automated, headless, launchOptions },
     use,
     testInfo,
@@ -540,9 +540,9 @@ export const test = base.extend<
     site.posts.length = 0
     const slowMo = launchOptions.slowMo ?? 0
     const options = { allSites, siteAccess, automated, headless, slowMo }
-    const kemlock = await Kemlock.launch(site, options, testInfo)
-    await use(kemlock)
-    await kemlock.close()
+    const klavidor = await Klavidor.launch(site, options, testInfo)
+    await use(klavidor)
+    await klavidor.close()
   },
 })
 

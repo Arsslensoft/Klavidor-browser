@@ -88,7 +88,7 @@ describe('the account strings', () => {
     const codes = [
       'locked',
       'noVault',
-      'notKemlock',
+      'notKlavidor',
       'sessionEnded',
       'network',
       'rateLimited',

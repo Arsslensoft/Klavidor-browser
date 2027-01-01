@@ -2,14 +2,14 @@
 @TestOn('vm')
 library;
 
-import 'package:kemlock_core/crypto/account/encoding.dart' show Owner;
-import 'package:kemlock_core/features/spaces/space_bridge.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_move.dart' show kmMovedId;
-import 'package:kemlock_core/features/sync/sync.dart';
-import 'package:kemlock_core/features/sync/sync_merge.dart';
-import 'package:kemlock_core/features/sync/webdav.dart';
-import 'package:kemlock_core/models/item_link.dart';
-import 'package:kemlock_extension_core/src/spaces_service.dart' show spaceCacheKey;
+import 'package:klavidor_core/crypto/account/encoding.dart' show Owner;
+import 'package:klavidor_core/features/spaces/space_bridge.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_move.dart' show kmMovedId;
+import 'package:klavidor_core/features/sync/sync.dart';
+import 'package:klavidor_core/features/sync/sync_merge.dart';
+import 'package:klavidor_core/features/sync/webdav.dart';
+import 'package:klavidor_core/models/item_link.dart';
+import 'package:klavidor_extension_core/src/spaces_service.dart' show spaceCacheKey;
 import 'package:test/test.dart';
 
 import 'space_chain_kit.dart';

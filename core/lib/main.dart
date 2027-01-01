@@ -12,5 +12,5 @@ void main() {
   // package:cryptography's browser implementation reads window.isSecureContext, and a service worker has no window, so
   // every call through it threw. The pure-Dart implementation is the one the app runs on the phone: the same bytes, no global.
   Cryptography.freezeInstance(DartCryptography.defaultInstance);
-  globalContext.setProperty('kemlockCore'.toJS, createJSInteropWrapper(CoreBridge()));
+  globalContext.setProperty('klavidorCore'.toJS, createJSInteropWrapper(CoreBridge()));
 }

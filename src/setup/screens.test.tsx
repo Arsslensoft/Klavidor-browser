@@ -64,7 +64,7 @@ beforeEach(() => {
   }) as never)
   request = vi.fn(() => Promise.resolve(true))
   createTab = vi.fn()
-  channel = lockChannel('kemlockid')
+  channel = lockChannel('klavidorid')
   vi.stubGlobal('chrome', {
     i18n: { getMessage: makeGetMessage(messages), getUILanguage: () => 'en' },
     permissions: { request },
@@ -74,7 +74,7 @@ beforeEach(() => {
     // The browser's sign-in window, which SSO and a passkey go through (Safari has none: see the Safari test below)
     identity: {
       launchWebAuthFlow: vi.fn(),
-      getRedirectURL: () => 'https://kemlockid.chromiumapp.org/',
+      getRedirectURL: () => 'https://klavidorid.chromiumapp.org/',
     },
   })
   for (const [name, value] of Object.entries(frameStubs())) vi.stubGlobal(name, value)
@@ -266,7 +266,7 @@ describe('the address and the access step', () => {
   })
 
   it('stops at the address when the server is not a Klavidor Server, before any password', async () => {
-    handlers.checkServer = () => ({ ok: false, problem: 'kemlockAddress' })
+    handlers.checkServer = () => ({ ok: false, problem: 'klavidorAddress' })
     await open()
     await click('Klavidor Server')
     await type('Server address', 'https://other.example')
@@ -351,7 +351,7 @@ describe('Klavidor Server', () => {
   it('keeps nothing of an approval until every hidden group of the fingerprint is typed', async () => {
     await open()
     await toForm('Klavidor Server', 'https://km.example')
-    handlers.signInKemlock = () => ({
+    handlers.signInKlavidor = () => ({
       step: 'compare',
       fingerprint: '11111 ..... 33333 ..... 55555 66666 77777 88888 ..... 00000 ..... 67890',
       asked: [2, 4, 9, 11],
@@ -379,12 +379,12 @@ describe('Klavidor Server', () => {
   it('takes the Secret Key with the password, and asks for it when a passkey needs it', async () => {
     await open()
     await toForm('Klavidor Server', 'https://km.example')
-    handlers.signInKemlock = () => ({ step: 'secretKey' })
+    handlers.signInKlavidor = () => ({ step: 'secretKey' })
     await type('Email', 'me@km.example')
     await type('Master password', 'pw')
     await type('Secret Key', 'KL2-AAAAA-BBBBB')
     await click('Sign in')
-    expect(vi.mocked(ask)).toHaveBeenCalledWith('signInKemlock', {
+    expect(vi.mocked(ask)).toHaveBeenCalledWith('signInKlavidor', {
       server: 'https://km.example',
       email: 'me@km.example',
       password: 'pw',
@@ -403,7 +403,7 @@ describe('Klavidor Server', () => {
     await toForm('Klavidor Server', 'https://km.example')
     await type('Email', 'me@km.example')
     const said = async (problem: string) => {
-      handlers.signInKemlock = () => ({ step: 'error', problem })
+      handlers.signInKlavidor = () => ({ step: 'error', problem })
       await type('Master password', 'pw')
       await click('Sign in')
       return container.querySelector('.problem')?.textContent
@@ -417,7 +417,7 @@ describe('Klavidor Server', () => {
   it('accepts a server’s new identity only on a second press', async () => {
     await open()
     await toForm('Klavidor Server', 'https://km.example')
-    handlers.signInKemlock = () => ({ step: 'error', problem: 'serverIdentity' })
+    handlers.signInKlavidor = () => ({ step: 'error', problem: 'serverIdentity' })
     handlers.forgetServerIdentity = () => undefined
     await type('Email', 'me@km.example')
     await type('Master password', 'pw')
@@ -437,7 +437,7 @@ describe('Klavidor Server', () => {
   it('drops what a restored server can’t meet only on the second press', async () => {
     await open()
     await toForm('Klavidor Server', 'https://km.example')
-    handlers.signInKemlock = () => ({ step: 'error', problem: 'wrongPassword', restorable: true })
+    handlers.signInKlavidor = () => ({ step: 'error', problem: 'wrongPassword', restorable: true })
     handlers.forgetServerProof = () => undefined
     await type('Email', 'me@km.example')
     await type('Master password', 'pw')
@@ -458,7 +458,7 @@ describe('Klavidor Server', () => {
   it('says the server went back to older keys, and goes on only on a second press', async () => {
     await open()
     await toForm('Klavidor Server', 'https://km.example')
-    handlers.signInKemlock = () => ({
+    handlers.signInKlavidor = () => ({
       step: 'error',
       problem: 'keysWentBack',
       message: JSON.stringify({
@@ -488,7 +488,7 @@ describe('Klavidor Server', () => {
   it('asks what becomes of shared items never sent before leaving the account', async () => {
     await open()
     await toForm('Klavidor Server', 'https://km.example')
-    handlers.signInKemlock = () => ({
+    handlers.signInKlavidor = () => ({
       step: 'unsent',
       spaces: [{ id: 's1', name: 'Team', count: 2, cannotKeep: 1 }],
     })
@@ -522,11 +522,11 @@ describe('Klavidor Server', () => {
       phrase: ['maple', 'river', 'stone', 'quiet', 'ember'],
       requestId: 'r1',
     }
-    handlers.signInKemlock = () => approval
+    handlers.signInKlavidor = () => approval
     await type('Email', 'me@km.example')
     await type('Master password', 'pw')
     await click('Sign in')
-    expect(vi.mocked(ask)).toHaveBeenCalledWith('signInKemlock', {
+    expect(vi.mocked(ask)).toHaveBeenCalledWith('signInKlavidor', {
       server: 'https://km.example',
       email: 'me@km.example',
       password: 'pw',
@@ -574,7 +574,7 @@ describe('Klavidor Server', () => {
   it('asks the master password when no device can approve', async () => {
     await open()
     await toForm('Klavidor Server', 'https://km.example')
-    handlers.signInKemlock = () => ({ step: 'masterPassword' })
+    handlers.signInKlavidor = () => ({ step: 'masterPassword' })
     await type('Email', 'me@km.example')
     await type('Master password', 'pw')
     await click('Sign in')
@@ -590,13 +590,13 @@ describe('Klavidor Server', () => {
 })
 
 describe('Klavidor Server, by SSO or a passkey', () => {
-  const toKemlockForm = async () => {
+  const toKlavidorForm = async () => {
     await open()
     await toForm('Klavidor Server', 'https://km.example')
   }
 
   it('offers both next to the email and master password, only for Klavidor Server', async () => {
-    await toKemlockForm()
+    await toKlavidorForm()
     expect(button('Sign in with SSO')).toBeTruthy()
     expect(button('Use a passkey or security key')).toBeTruthy()
     expect(button('Sign in')).toBeTruthy()
@@ -605,7 +605,7 @@ describe('Klavidor Server, by SSO or a passkey', () => {
   it('shows neither where the browser has no sign-in window (Safari), and says why', async () => {
     // Safari has no identity API: its sign-in window is what SSO and a passkey go through
     vi.stubGlobal('chrome', { ...(globalThis as { chrome: object }).chrome, identity: undefined })
-    await toKemlockForm()
+    await toKlavidorForm()
     expect(() => button('Sign in with SSO')).toThrow()
     expect(() => button('Use a passkey or security key')).toThrow()
     expect(button('Sign in')).toBeTruthy()
@@ -614,14 +614,14 @@ describe('Klavidor Server, by SSO or a passkey', () => {
   })
 
   it('signs in with SSO and goes on to the steps after it', async () => {
-    await toKemlockForm()
-    handlers.signInKemlockSso = () => ({ step: 'masterPassword' })
+    await toKlavidorForm()
+    handlers.signInKlavidorSso = () => ({ step: 'masterPassword' })
     await click('Sign in with SSO')
     // The email is optional: nothing typed, none sent
-    expect(vi.mocked(ask)).toHaveBeenCalledWith('signInKemlockSso', {
+    expect(vi.mocked(ask)).toHaveBeenCalledWith('signInKlavidorSso', {
       server: 'https://km.example',
     })
-    expect(vi.mocked(ask)).not.toHaveBeenCalledWith('signInKemlock', expect.anything())
+    expect(vi.mocked(ask)).not.toHaveBeenCalledWith('signInKlavidor', expect.anything())
     expect(heading()).toBe("Open your account's key")
 
     handlers.answerStep = () => ({ step: 'firstSync', adds: 3, removes: 0 })
@@ -637,8 +637,8 @@ describe('Klavidor Server, by SSO or a passkey', () => {
   })
 
   it('opens an old passkey copy with nothing to compare with only past a warning', async () => {
-    await toKemlockForm()
-    handlers.signInKemlockPasskey = () => ({
+    await toKlavidorForm()
+    handlers.signInKlavidorPasskey = () => ({
       step: 'compare',
       fingerprint: '11111 ..... 33333 ..... 55555 66666 77777 88888 ..... 00000 ..... 67890',
       asked: [2, 4, 9, 11],
@@ -658,8 +658,8 @@ describe('Klavidor Server, by SSO or a passkey', () => {
   })
 
   it('opens an older passkey copy than one seen only when the person says so', async () => {
-    await toKemlockForm()
-    handlers.signInKemlockPasskey = () => ({ step: 'takeBack' })
+    await toKlavidorForm()
+    handlers.signInKlavidorPasskey = () => ({ step: 'takeBack' })
     handlers.answerStep = () => ({ step: 'masterPassword' })
     await click('Use a passkey or security key')
     expect(text()).toContain('restored your server yourself')
@@ -677,8 +677,8 @@ describe('Klavidor Server, by SSO or a passkey', () => {
         getURL: (path: string) => `chrome-extension://klavidor/${path}`,
       },
     })
-    await toKemlockForm()
-    handlers.signInKemlock = () => ({
+    await toKlavidorForm()
+    handlers.signInKlavidor = () => ({
       step: 'done',
       notices: ['replaceVaultKey'],
       status: { place: 'kemlock', server: 'https://km.example', running: false },
@@ -693,8 +693,8 @@ describe('Klavidor Server, by SSO or a passkey', () => {
   })
 
   it('offers no way to replace the vault key while the server has to be updated', async () => {
-    await toKemlockForm()
-    handlers.signInKemlock = () => ({
+    await toKlavidorForm()
+    handlers.signInKlavidor = () => ({
       step: 'done',
       notices: ['replaceVaultKeyLater'],
       status: { place: 'kemlock', server: 'https://km.example', running: false },
@@ -707,15 +707,15 @@ describe('Klavidor Server, by SSO or a passkey', () => {
   })
 
   it('sends the typed email with a passkey, and waits for the approval', async () => {
-    await toKemlockForm()
-    handlers.signInKemlockPasskey = () => ({
+    await toKlavidorForm()
+    handlers.signInKlavidorPasskey = () => ({
       step: 'approval',
       phrase: ['maple', 'river', 'stone', 'quiet', 'ember'],
       requestId: 'r9',
     })
     await type('Email', ' me@km.example ')
     await click('Use a passkey or security key')
-    expect(vi.mocked(ask)).toHaveBeenCalledWith('signInKemlockPasskey', {
+    expect(vi.mocked(ask)).toHaveBeenCalledWith('signInKlavidorPasskey', {
       server: 'https://km.example',
       email: 'me@km.example',
     })
@@ -723,8 +723,8 @@ describe('Klavidor Server, by SSO or a passkey', () => {
   })
 
   it('ends the sign-in when the person goes back from a waiting step', async () => {
-    await toKemlockForm()
-    handlers.signInKemlockPasskey = () => ({
+    await toKlavidorForm()
+    handlers.signInKlavidorPasskey = () => ({
       step: 'approval',
       phrase: ['maple', 'river', 'stone', 'quiet', 'ember'],
       requestId: 'r9',
@@ -738,9 +738,9 @@ describe('Klavidor Server, by SSO or a passkey', () => {
   })
 
   it('says it is waiting for the window while it is open', async () => {
-    await toKemlockForm()
+    await toKlavidorForm()
     let finish: (step: unknown) => void = () => undefined
-    handlers.signInKemlockSso = () => new Promise((resolve) => (finish = resolve))
+    handlers.signInKlavidorSso = () => new Promise((resolve) => (finish = resolve))
     await click('Sign in with SSO')
     expect(text()).toContain('Finish signing in in the window that opened.')
     expect(button('Sign in with SSO').disabled).toBe(true)
@@ -751,8 +751,8 @@ describe('Klavidor Server, by SSO or a passkey', () => {
   })
 
   it('names the id to add when the server does not list this extension', async () => {
-    await toKemlockForm()
-    handlers.signInKemlockSso = () => ({
+    await toKlavidorForm()
+    handlers.signInKlavidorSso = () => ({
       step: 'error',
       problem: 'ssoRedirect',
       message: 'abcdefgh',
@@ -764,36 +764,36 @@ describe('Klavidor Server, by SSO or a passkey', () => {
   })
 
   it('stays on the form with a word of its own when cancelled or it did not finish', async () => {
-    await toKemlockForm()
-    handlers.signInKemlockSso = () => ({ step: 'error', problem: 'cancelled' })
+    await toKlavidorForm()
+    handlers.signInKlavidorSso = () => ({ step: 'error', problem: 'cancelled' })
     await click('Sign in with SSO')
     expect(heading()).toBe('Sign in to Klavidor Server')
     expect(text()).toContain('The SSO sign-in was cancelled.')
 
-    handlers.signInKemlockPasskey = () => ({ step: 'error', problem: 'cancelled' })
+    handlers.signInKlavidorPasskey = () => ({ step: 'error', problem: 'cancelled' })
     await click('Use a passkey or security key')
     expect(text()).toContain('The passkey was not used.')
 
-    handlers.signInKemlockPasskey = () => ({ step: 'error', problem: 'ssoFailed' })
+    handlers.signInKlavidorPasskey = () => ({ step: 'error', problem: 'ssoFailed' })
     await click('Use a passkey or security key')
     expect(text()).toContain("The passkey page didn't give an answer.")
 
-    handlers.signInKemlockSso = () => ({ step: 'error', problem: 'unsupported' })
+    handlers.signInKlavidorSso = () => ({ step: 'error', problem: 'unsupported' })
     await click('Sign in with SSO')
     expect(text()).toContain("This server doesn't offer that way of signing in.")
   })
 
   it('shows the app words for the other problems, such as a session that ended', async () => {
-    await toKemlockForm()
-    handlers.signInKemlockSso = () => ({ step: 'error', problem: 'ssoRequired' })
+    await toKlavidorForm()
+    handlers.signInKlavidorSso = () => ({ step: 'error', problem: 'ssoRequired' })
     await click('Sign in with SSO')
     expect(heading()).toBe('Sign in to Klavidor Server')
     expect(container.querySelector('.problem')).not.toBeNull()
   })
 
   it('shows the failure when the background refuses', async () => {
-    await toKemlockForm()
-    handlers.signInKemlockPasskey = () => {
+    await toKlavidorForm()
+    handlers.signInKlavidorPasskey = () => {
       throw new Error('boom')
     }
     await click('Use a passkey or security key')
@@ -805,7 +805,7 @@ describe('a second step', () => {
   it('offers an email code by sending it, and remembers the browser by default', async () => {
     await open()
     await toForm('Klavidor Server', 'https://km.example')
-    handlers.signInKemlock = () => second(['authenticator', 'email'], ['smartcard'])
+    handlers.signInKlavidor = () => second(['authenticator', 'email'], ['smartcard'])
     await type('Email', 'me@km.example')
     await type('Master password', 'pw')
     await click('Sign in')
@@ -877,7 +877,7 @@ describe('setting up again', () => {
 
     // The same at the sign-in itself
     locked = true
-    handlers.signInKemlockPasskey = () => {
+    handlers.signInKlavidorPasskey = () => {
       refuse()
       return { step: 'error', problem: 'cancelled' }
     }
@@ -976,7 +976,7 @@ describe('a sign-in the background forgot', () => {
   const toMasterPassword = async () => {
     await open()
     await toForm('Klavidor Server', 'https://km.example')
-    handlers.signInKemlock = () => ({ step: 'masterPassword' })
+    handlers.signInKlavidor = () => ({ step: 'masterPassword' })
     await type('Email', 'me@km.example')
     await type('Master password', 'pw')
     await click('Sign in')
@@ -1006,7 +1006,7 @@ describe('vault lock during setup (KB-N03)', () => {
   it('immediately unmounts the Emergency Sheet and shows unlock when the vault locks', async () => {
     await open()
     await toForm('Klavidor Server', 'https://km.example')
-    handlers.signInKemlock = () => ({
+    handlers.signInKlavidor = () => ({
       step: 'secretKeySheet',
       server: 'https://km.example',
       email: 'me@km.example',

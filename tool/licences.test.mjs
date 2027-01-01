@@ -66,7 +66,7 @@ describe('copyDartLicences', () => {
 
   /** A core folder whose packages are in its own pub cache: { files } by package name. */
   async function fakeCore(packages) {
-    const dir = await mkdtemp(join(tmpdir(), 'kemlock-licences-'))
+    const dir = await mkdtemp(join(tmpdir(), 'klavidor-licences-'))
     dirs.push(dir)
     const core = join(dir, 'core')
     await mkdir(join(core, '.dart_tool'), { recursive: true })
@@ -136,7 +136,7 @@ describe('copyDartLicences', () => {
 
 describe('licenceFilesIn', () => {
   it('names the licence files at the top of a folder, by any case and extension', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'kemlock-licences-'))
+    const dir = await mkdtemp(join(tmpdir(), 'klavidor-licences-'))
     try {
       for (const file of [
         'license',
@@ -176,7 +176,7 @@ describe('findDartSdk', () => {
     return sdk
   }
   const temp = async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'kemlock-sdk-'))
+    const dir = await mkdtemp(join(tmpdir(), 'klavidor-sdk-'))
     dirs.push(dir)
     return dir
   }
@@ -282,7 +282,7 @@ describe.skipIf(!existsSync(join(root, 'dist', 'chrome', 'licenses')))('a built 
       )
       const names = shippedPackages(graph).map(({ name }) => name)
       expect(names).toEqual(
-        expect.arrayContaining(['cryptography', 'zxing2', 'http', 'web', 'kemlock_core']),
+        expect.arrayContaining(['cryptography', 'zxing2', 'http', 'web', 'klavidor_core']),
       )
       for (const name of names) {
         const files = await readdir(join(base, 'dart', name))

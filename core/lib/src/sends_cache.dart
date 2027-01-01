@@ -6,7 +6,7 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
-import 'package:kemlock_core/features/sync/kemlock/km_api.dart' show KmError, KmProblem;
+import 'package:klavidor_core/features/sync/klavidor/km_api.dart' show KmError, KmProblem;
 
 /// Where the list is kept: an encrypted value of the vault, as the extension's other caches.
 const keyExtensionSendsCache = 'backmycodes_extension_sends_cache';

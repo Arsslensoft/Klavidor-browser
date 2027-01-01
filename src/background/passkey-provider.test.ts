@@ -705,7 +705,7 @@ describe('a sign-in', () => {
     expect(h.mock.createdTabs).toEqual([])
     await h.ok({ kind: 'openUnlock', tabId: 7, token }, menuFrame)
     expect(h.mock.createdTabs).toEqual([
-      'chrome-extension://kemlockid/src/popup/index.html?tabId=7&back=1',
+      'chrome-extension://klavidorid/src/popup/index.html?tabId=7&back=1',
     ])
   })
 })
@@ -1063,11 +1063,11 @@ describe('the scripts that make it work', () => {
     h.mock.granted.add('webNavigation')
     await h.ok({ kind: 'allSitesGranted' })
     expect(registered()).toEqual([
-      'kemlock-content',
-      'kemlock-passkey-bridge',
-      'kemlock-passkey-main',
+      'klavidor-content',
+      'klavidor-passkey-bridge',
+      'klavidor-passkey-main',
     ])
-    expect(h.mock.registered.get('kemlock-passkey-main')).toMatchObject({
+    expect(h.mock.registered.get('klavidor-passkey-main')).toMatchObject({
       js: ['passkey-main.js'],
       world: 'MAIN',
       matches: ['<all_urls>'],
@@ -1076,7 +1076,7 @@ describe('the scripts that make it work', () => {
       persistAcrossSessions: true,
       matchOriginAsFallback: true,
     })
-    expect(h.mock.registered.get('kemlock-passkey-bridge')).toMatchObject({
+    expect(h.mock.registered.get('klavidor-passkey-bridge')).toMatchObject({
       js: ['passkey-bridge.js'],
       world: 'ISOLATED',
       runAt: 'document_start',
@@ -1086,7 +1086,7 @@ describe('the scripts that make it work', () => {
   it('want both grants: all sites alone, or the frame list alone, register no passkey script', async () => {
     h.mock.granted.add('<all_urls>')
     await h.ok({ kind: 'allSitesGranted' })
-    expect(registered()).toEqual(['kemlock-content'])
+    expect(registered()).toEqual(['klavidor-content'])
     h.mock.granted.clear()
     h.mock.granted.add('webNavigation')
     await h.bg.onPermissionsChanged()
@@ -1094,14 +1094,14 @@ describe('the scripts that make it work', () => {
     h.mock.granted.add('<all_urls>')
     await h.bg.onPermissionsChanged()
     expect(registered()).toEqual([
-      'kemlock-content',
-      'kemlock-passkey-bridge',
-      'kemlock-passkey-main',
+      'klavidor-content',
+      'klavidor-passkey-bridge',
+      'klavidor-passkey-main',
     ])
     // Taking either back takes the passkey scripts back
     h.mock.granted.delete('webNavigation')
     await h.bg.onPermissionsChanged()
-    expect(registered()).toEqual(['kemlock-content'])
+    expect(registered()).toEqual(['klavidor-content'])
   })
 
   it('go with the switch, and come back with it, and with the access', async () => {
@@ -1109,12 +1109,12 @@ describe('the scripts that make it work', () => {
     h.mock.granted.add('webNavigation')
     await h.ok({ kind: 'allSitesGranted' })
     await h.ok({ kind: 'saveSettings', settings: { passkeys: false } })
-    expect(registered()).toEqual(['kemlock-content'])
+    expect(registered()).toEqual(['klavidor-content'])
     await h.ok({ kind: 'saveSettings', settings: { passkeys: true } })
     expect(registered()).toEqual([
-      'kemlock-content',
-      'kemlock-passkey-bridge',
-      'kemlock-passkey-main',
+      'klavidor-content',
+      'klavidor-passkey-bridge',
+      'klavidor-passkey-main',
     ])
     h.mock.granted.clear()
     await h.bg.onPermissionsChanged()
@@ -1125,7 +1125,7 @@ describe('the scripts that make it work', () => {
     h.mock.granted.add('<all_urls>')
     h.mock.granted.add('webNavigation')
     await h.bg.setup()
-    expect(registered()).toContain('kemlock-passkey-main')
+    expect(registered()).toContain('klavidor-passkey-main')
   })
 })
 

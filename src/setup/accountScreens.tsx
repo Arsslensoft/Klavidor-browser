@@ -128,7 +128,7 @@ export function RegisterScreen({ state, dispatch }: Props) {
   const signIn = () => {
     if (busy || email.trim() === '' || password === '') return
     void run(async () => {
-      const step = await askSignIn('signInKemlock', {
+      const step = await askSignIn('signInKlavidor', {
         server: state.address,
         email: email.trim(),
         password,

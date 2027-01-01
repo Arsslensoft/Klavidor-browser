@@ -25,7 +25,7 @@ import { blobsOf, type ItemsDisk, type StoredFile, type StoredNote } from './fak
 class FilesFakeError extends Error {
   constructor(word: string) {
     super(word)
-    this.name = 'KemlockError'
+    this.name = 'KlavidorError'
   }
 }
 

@@ -6,33 +6,33 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart' as hash;
-import 'package:kemlock_core/core/ids.dart';
-import 'package:kemlock_core/core/storage/key_value_store.dart' show StorageWriteError;
-import 'package:kemlock_core/features/duplicates/dedup_cache.dart' show DedupAnswers;
-import 'package:kemlock_core/features/duplicates/dedup_store.dart';
-import 'package:kemlock_core/features/duplicates/dedup_tagger.dart';
-import 'package:kemlock_core/features/duplicates/duplicate_matcher.dart';
-import 'package:kemlock_core/features/duplicates/duplicate_merge.dart';
-import 'package:kemlock_core/features/duplicates/duplicate_normalise.dart' show SiteResolver;
-import 'package:kemlock_core/features/duplicates/duplicate_rules.dart' show DuplicateReason;
-import 'package:kemlock_core/features/duplicates/duplicate_server.dart';
-import 'package:kemlock_core/features/duplicates/duplicate_view.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_dedup_api.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_files.dart' show kmServerFileId;
-import 'package:kemlock_core/features/sync/sync_merge.dart' show Lists;
-import 'package:kemlock_core/models/backup_service.dart';
-import 'package:kemlock_core/models/contact.dart';
-import 'package:kemlock_core/models/identity.dart';
-import 'package:kemlock_core/models/login.dart';
-import 'package:kemlock_core/models/otp_account.dart';
-import 'package:kemlock_core/models/passkey.dart';
-import 'package:kemlock_core/models/payment_card.dart';
-import 'package:kemlock_core/models/safe_code.dart';
-import 'package:kemlock_core/models/secure_note.dart';
-import 'package:kemlock_core/models/vault_entry.dart';
-import 'package:kemlock_core/models/vault_file.dart';
-import 'package:kemlock_core/models/vault_key.dart';
-import 'package:kemlock_core/vault/item_links.dart' show undoRelink;
+import 'package:klavidor_core/core/ids.dart';
+import 'package:klavidor_core/core/storage/key_value_store.dart' show StorageWriteError;
+import 'package:klavidor_core/features/duplicates/dedup_cache.dart' show DedupAnswers;
+import 'package:klavidor_core/features/duplicates/dedup_store.dart';
+import 'package:klavidor_core/features/duplicates/dedup_tagger.dart';
+import 'package:klavidor_core/features/duplicates/duplicate_matcher.dart';
+import 'package:klavidor_core/features/duplicates/duplicate_merge.dart';
+import 'package:klavidor_core/features/duplicates/duplicate_normalise.dart' show SiteResolver;
+import 'package:klavidor_core/features/duplicates/duplicate_rules.dart' show DuplicateReason;
+import 'package:klavidor_core/features/duplicates/duplicate_server.dart';
+import 'package:klavidor_core/features/duplicates/duplicate_view.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_dedup_api.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_files.dart' show kmServerFileId;
+import 'package:klavidor_core/features/sync/sync_merge.dart' show Lists;
+import 'package:klavidor_core/models/backup_service.dart';
+import 'package:klavidor_core/models/contact.dart';
+import 'package:klavidor_core/models/identity.dart';
+import 'package:klavidor_core/models/login.dart';
+import 'package:klavidor_core/models/otp_account.dart';
+import 'package:klavidor_core/models/passkey.dart';
+import 'package:klavidor_core/models/payment_card.dart';
+import 'package:klavidor_core/models/safe_code.dart';
+import 'package:klavidor_core/models/secure_note.dart';
+import 'package:klavidor_core/models/vault_entry.dart';
+import 'package:klavidor_core/models/vault_file.dart';
+import 'package:klavidor_core/models/vault_key.dart';
+import 'package:klavidor_core/vault/item_links.dart' show undoRelink;
 
 import 'failure.dart';
 import 'item_extras.dart' show listsWithEntry;
@@ -102,8 +102,8 @@ class DuplicateTools {
       sites: sites,
     );
     var found = findDuplicates(items: items, tags: tags, sites: sites, keyIdentityOf: dedupKeyIdentity);
-    final target = sync.kemlockTarget;
-    final hints = sync.kemlockHints;
+    final target = sync.klavidorTarget;
+    final hints = sync.klavidorHints;
     if (target != null && target.matching && hints != null) {
       found = withServerHints(
         found: found,
@@ -609,12 +609,12 @@ class DuplicateTools {
     final group = await _fresh(key);
     final store = DedupStore(vault.vault);
     await store.saveAnswers((await store.loadAnswers(session)).withDismissed(key), session);
-    final target = sync.kemlockTarget;
+    final target = sync.klavidorTarget;
     if (target != null && target.matching && group.reason == DuplicateReason.sameSignIn) {
       final ids = serverIdsOfGroup(group, target.accountId);
       if (ids != null && ids.length >= 2 && ids.length <= 500) {
         try {
-          final id = await sync.kemlockHost().withAccount(
+          final id = await sync.klavidorHost().withAccount(
             target,
             (connection, account) =>
                 connection.call((token) => KmDedupApi(connection.api).dismiss(connection.server, token, 'user:${target.accountId}', ids)),
@@ -636,10 +636,10 @@ class DuplicateTools {
     final answers = await store.loadAnswers(session);
     final shared = answers.sharedDismissals[key];
     await store.saveAnswers(answers.withoutDismissal(key), session);
-    final target = sync.kemlockTarget;
+    final target = sync.klavidorTarget;
     if (shared != null && target != null) {
       try {
-        await sync.kemlockHost().withAccount(
+        await sync.klavidorHost().withAccount(
           target,
           (connection, account) => connection.call((token) => KmDedupApi(connection.api).undismiss(connection.server, token, shared)),
         );
@@ -651,21 +651,21 @@ class DuplicateTools {
 
   /// Whether the vault syncs with a Klavidor Server, and whether server matching is on for it.
   Map<String, Object?> matching() {
-    final target = sync.kemlockTarget;
+    final target = sync.klavidorTarget;
     return {'available': target != null, 'on': target?.matching ?? false};
   }
 
   /// Turns server matching on for the vault, or off (which deletes every tag the server holds first), and says how it stands.
   Future<Map<String, Object?>> setMatching(bool on) async {
-    final target = sync.kemlockTarget;
+    final target = sync.klavidorTarget;
     if (target == null) throw const CoreFailure(CoreFailure.invalid, 'the vault does not sync with Klavidor Server');
     final owner = 'user:${target.accountId}';
-    await sync.kemlockHost().withAccount(target, (connection, account) {
+    await sync.klavidorHost().withAccount(target, (connection, account) {
       final api = KmDedupApi(connection.api);
       return connection.call((token) => on ? api.turnOn(connection.server, token, owner) : api.deleteTags(connection.server, token, owner));
     });
-    if (!on) sync.kemlockHints = null;
-    await sync.saveKemlockTarget(target.copyWith(matching: on));
+    if (!on) sync.klavidorHints = null;
+    await sync.saveKlavidorTarget(target.copyWith(matching: on));
     return matching();
   }
 }

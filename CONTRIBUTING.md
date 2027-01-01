@@ -27,7 +27,7 @@ shows:
   `npm run typecheck`, `dart format --output=none --set-exit-if-changed .` and `dart analyze --fatal-infos`
   in `core/`, ShellCheck on the shell files you changed, and actionlint on the workflows.
 - **Test**: `npm test`, and `dart test` in `core/` (the Dart core's own tests). Some tests compare the extension's copies with the app's files. They need a
-  checkout of the app next to this one (`../kemlock`) or in `KEMLOCK_APP`, and skip themselves
+  checkout of the app next to this one (`../kemlock`) or in `KLAVIDOR_APP`, and skip themselves
   without it, as they do in this job. A separate job, **App drift**, runs the whole suite with the
   app's files when the repository can read them. It is not required and a release does not wait for
   it: it says that the app has moved on from the copies, or that a copy was edited here.

@@ -2,9 +2,9 @@
 // no to whatever still waits when it is let go of.
 import 'dart:async';
 
-import 'package:kemlock_core/features/sync/kemlock/km_host.dart' show KmFlushedValues;
-import 'package:kemlock_core/features/sync/kemlock/km_rotation.dart';
-import 'package:kemlock_extension_core/src/account/rotation_run.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_host.dart' show KmFlushedValues;
+import 'package:klavidor_core/features/sync/klavidor/km_rotation.dart';
+import 'package:klavidor_extension_core/src/account/rotation_run.dart';
 import 'package:test/test.dart';
 
 const finished = KmRotationResult(stage: KmRotationStage.spacesPending, keyVersion: 2, kitPieces: ['ONE', 'TWO']);

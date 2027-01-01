@@ -8,14 +8,14 @@ import { sendDraftKeepMs, sendNameMaxLength } from '../shared/sends'
 import { content, harness, menuFrame, popup, setup, useClock, type Harness } from './test/harness'
 
 const sendsTab = {
-  id: 'kemlockid',
-  url: 'chrome-extension://kemlockid/src/sends/index.html',
-  origin: 'chrome-extension://kemlockid',
+  id: 'klavidorid',
+  url: 'chrome-extension://klavidorid/src/sends/index.html',
+  origin: 'chrome-extension://klavidorid',
 }
 const keysTab = {
-  id: 'kemlockid',
-  url: 'chrome-extension://kemlockid/src/keys/index.html',
-  origin: 'chrome-extension://kemlockid',
+  id: 'klavidorid',
+  url: 'chrome-extension://klavidorid/src/keys/index.html',
+  origin: 'chrome-extension://klavidorid',
 }
 
 let h: Harness
@@ -28,7 +28,7 @@ afterEach(() => {
   h.done()
 })
 
-const syncsWithKemlock = () => {
+const syncsWithKlavidor = () => {
   h.core.disk.sync = { place: 'kemlock', server: 'https://kem.example', running: false }
 }
 const makeNote = (title: string, text: string) =>
@@ -44,7 +44,7 @@ const draftOf = async (id: string): Promise<string> => {
 
 describe('Send this note', () => {
   it('is the popup’s to ask, and no other page’s, menu frame’s or web page’s', async () => {
-    syncsWithKemlock()
+    syncsWithKlavidor()
     const note = await makeNote('Wi-Fi', 'on the fridge')
     for (const sender of [sendsTab, keysTab, setup, menuFrame, content('https://evil.example/')])
       expect(await h.send({ kind: 'sendFromNote', id: note.id }, sender)).toEqual({
@@ -61,7 +61,7 @@ describe('Send this note', () => {
   })
 
   it('answers a token and never the text, and the Sends tab takes the title and text once', async () => {
-    syncsWithKemlock()
+    syncsWithKlavidor()
     const note = await makeNote('Wi-Fi', 'the password is on the fridge')
     const made = await fromNote(note.id)
     expect(made.ok).toBe(true)
@@ -74,7 +74,7 @@ describe('Send this note', () => {
   })
 
   it('keeps the longest title a note takes, which is what a Send’s name takes', async () => {
-    syncsWithKemlock()
+    syncsWithKlavidor()
     // A note's title and a Send's name share the 512 limit, so a title always fits whole
     const note = await makeNote('t'.repeat(sendNameMaxLength), 'text')
     const draft = await take(await draftOf(note.id))
@@ -82,7 +82,7 @@ describe('Send this note', () => {
   })
 
   it('is taken by the Sends tab only', async () => {
-    syncsWithKemlock()
+    syncsWithKlavidor()
     const note = await makeNote('Wi-Fi', 'text')
     const token = await draftOf(note.id)
     for (const sender of [popup, keysTab, setup, menuFrame, content('https://evil.example/')])
@@ -102,7 +102,7 @@ describe('Send this note', () => {
       )
 
     it('deletes the draft when its two minutes are up, whether or not the tab came', async () => {
-      syncsWithKemlock()
+      syncsWithKlavidor()
       const set = vi.spyOn(globalThis, 'setTimeout')
       const note = await makeNote('Wi-Fi', 'text')
       const token = await draftOf(note.id)
@@ -113,7 +113,7 @@ describe('Send this note', () => {
     })
 
     it('is cleared when the tab takes the draft, and by a lock', async () => {
-      syncsWithKemlock()
+      syncsWithKlavidor()
       const set = vi.spyOn(globalThis, 'setTimeout')
       const clear = vi.spyOn(globalThis, 'clearTimeout')
       const note = await makeNote('Wi-Fi', 'text')
@@ -131,7 +131,7 @@ describe('Send this note', () => {
   })
 
   it('is kept two minutes, and gone after', async () => {
-    syncsWithKemlock()
+    syncsWithKlavidor()
     const note = await makeNote('Wi-Fi', 'text')
     const token = await draftOf(note.id)
     await vi.advanceTimersByTimeAsync(sendDraftKeepMs + 1000)
@@ -139,7 +139,7 @@ describe('Send this note', () => {
   })
 
   it('is let go of when the vault locks, and not given back by the next unlock', async () => {
-    syncsWithKemlock()
+    syncsWithKlavidor()
     const note = await makeNote('Wi-Fi', 'text')
     const token = await draftOf(note.id)
     await h.ok({ kind: 'lock' }, popup)
@@ -152,7 +152,7 @@ describe('Send this note', () => {
   })
 
   it('says a note that is not there is not there', async () => {
-    syncsWithKemlock()
+    syncsWithKlavidor()
     expect(await h.send({ kind: 'sendFromNote', id: 'nope' }, popup)).toMatchObject({
       ok: false,
     })

@@ -12,7 +12,7 @@ import { content, harness, popup, setup, useClock, type Harness } from './test/h
 /** The unlock tab, which makes and asks the credentials. */
 const unlockPage = {
   ...popup,
-  url: 'chrome-extension://kemlockid/src/unlock/index.html',
+  url: 'chrome-extension://klavidorid/src/unlock/index.html',
 }
 
 /** 43 characters of base64url: 32 bytes. */

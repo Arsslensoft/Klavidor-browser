@@ -17,7 +17,7 @@ describe.skipIf(process.platform === 'win32')('check-zips.sh', () => {
     spawnSync('bash', [script, folder], { env: { ...process.env, SUMS: sums } }).status
 
   beforeEach(() => {
-    folder = mkdtempSync(join(tmpdir(), 'kemlock-release-files-'))
+    folder = mkdtempSync(join(tmpdir(), 'klavidor-release-files-'))
     writeFileSync(join(folder, 'a-chrome.zip'), 'chrome')
     writeFileSync(join(folder, 'a-firefox.zip'), 'firefox')
     // As the Compare job's output gives it: without the last newline

@@ -3,7 +3,7 @@
 // and nothing rests on the page not seeing it. The bridge answers only messages from its own window (`event.source`), which a
 // parent frame or another window can't send, and the background decides everything of consequence from what the browser reports.
 //
-// The page script starts a request by posting `{ kemlockPasskey: 1, op: 'begin', … }` to its own window with one end of a fresh
+// The page script starts a request by posting `{ klavidorPasskey: 1, op: 'begin', … }` to its own window with one end of a fresh
 // `MessageChannel`; the answers come back on that port, so they don't pass the window's other listeners:
 //
 //   bridge → page script:  `{ op: 'ack' }` when the request is taken, `{ op: 'done', result }` when it ends,
@@ -12,10 +12,10 @@
 import type { PasskeyCreationOptions, PasskeyRequestOptions } from '../shared/passkeys'
 
 /** The marker every message to the bridge carries. */
-export const passkeyMarker = 'kemlockPasskey'
+export const passkeyMarker = 'klavidorPasskey'
 
 export interface BeginMessage {
-  kemlockPasskey: 1
+  klavidorPasskey: 1
   op: 'begin'
   /** The page script's id for the request. */
   id: string
@@ -25,7 +25,7 @@ export interface BeginMessage {
 }
 
 export interface StatusMessage {
-  kemlockPasskey: 1
+  klavidorPasskey: 1
   op: 'status'
 }
 

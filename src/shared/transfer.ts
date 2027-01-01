@@ -20,7 +20,7 @@ export type TransferFormat =
   | 'genericCsv'
   | 'keepass'
   | 'qr'
-  | 'kemlockQr'
+  | 'klavidorQr'
 
 /** The fields a column of a CSV may be said to hold, in the order the page lists them (Klavidor-core's `csvMappingFields`). */
 export const csvMappingFields = [
@@ -252,7 +252,7 @@ export interface ExportedFile {
   attachedFiles: number
 }
 
-export type QrExportFormat = 'google' | 'kemlock' | 'kemlockPlain'
+export type QrExportFormat = 'google' | 'kemlock' | 'klavidorPlain'
 
 export interface QrExportRequest {
   format: QrExportFormat

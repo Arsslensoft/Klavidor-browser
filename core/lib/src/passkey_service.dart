@@ -4,11 +4,11 @@
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:kemlock_core/crypto/bytes.dart';
-import 'package:kemlock_core/features/passkeys/passkey_provider.dart';
-import 'package:kemlock_core/models/json.dart' show keep;
-import 'package:kemlock_core/models/passkey.dart';
-import 'package:kemlock_core/vault/trash.dart' show TrashKind;
+import 'package:klavidor_core/crypto/bytes.dart';
+import 'package:klavidor_core/features/passkeys/passkey_provider.dart';
+import 'package:klavidor_core/models/json.dart' show keep;
+import 'package:klavidor_core/models/passkey.dart';
+import 'package:klavidor_core/vault/trash.dart' show TrashKind;
 
 import 'failure.dart';
 import 'ui_service.dart' show passkeyDetails;

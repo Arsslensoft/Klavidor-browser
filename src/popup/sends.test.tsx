@@ -122,7 +122,7 @@ describe('the Sends list', () => {
     withSends({ available: false, place: null })
     const root = await openPopup()
     await openSends(root)
-    expect(text(root)).toContain(sendsMessage('en', 'sends_needsKemlock'))
+    expect(text(root)).toContain(sendsMessage('en', 'sends_needsKlavidor'))
   })
 
   it('says why the list did not load, with the server’s own problem', async () => {

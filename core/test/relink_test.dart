@@ -1,16 +1,16 @@
 // Links stay two-way when an item is deleted or when a duplicate merge removes one: the entries that named it are saved in the same
-// write (kemlock-core's `droppedLinksTo` and `relinkForMerge`), Undo puts a merge's links back, and a replace-import takes away the
+// write (klavidor-core's `droppedLinksTo` and `relinkForMerge`), Undo puts a merge's links back, and a replace-import takes away the
 // links to the codes it removes.
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:kemlock_core/features/duplicates/dedup_store.dart' show DedupStore;
-import 'package:kemlock_core/features/duplicates/duplicate_merge.dart';
-import 'package:kemlock_core/models/item_link.dart';
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/failure.dart';
-import 'package:kemlock_extension_core/src/item_extras.dart' show listsWithEntry;
-import 'package:kemlock_extension_core/src/storage_area.dart';
+import 'package:klavidor_core/features/duplicates/dedup_store.dart' show DedupStore;
+import 'package:klavidor_core/features/duplicates/duplicate_merge.dart';
+import 'package:klavidor_core/models/item_link.dart';
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/failure.dart';
+import 'package:klavidor_extension_core/src/item_extras.dart' show listsWithEntry;
+import 'package:klavidor_extension_core/src/storage_area.dart';
 import 'package:test/test.dart';
 
 import 'support.dart';

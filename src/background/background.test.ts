@@ -173,12 +173,12 @@ describe('the vault', () => {
   it('locks when the idle time passes, and not before a use', async () => {
     for (let m = 1; m <= 4; m += 1) {
       await vi.advanceTimersByTimeAsync(60_000)
-      await h.bg.onAlarm({ name: 'kemlock-beat' })
+      await h.bg.onAlarm({ name: 'klavidor-beat' })
     }
     await h.ok({ kind: 'logins' })
     for (let m = 5; m <= 6; m += 1) {
       vi.setSystemTime(start + m * 60_000)
-      await h.bg.onAlarm({ name: 'kemlock-beat' })
+      await h.bg.onAlarm({ name: 'klavidor-beat' })
     }
     await h.bg.onAlarm({ name: idleAlarm })
     expect((await h.ok<PopupView>({ kind: 'popup' })).state.unlocked).toBe(true)
@@ -281,7 +281,7 @@ describe('who may ask what', () => {
       ok: false,
       error: 'refused',
     })
-    const offscreen = { ...popup, url: 'chrome-extension://kemlockid/src/offscreen/index.html' }
+    const offscreen = { ...popup, url: 'chrome-extension://klavidorid/src/offscreen/index.html' }
     expect(await h.send({ kind: 'popup' }, offscreen)).toEqual({ ok: false, error: 'refused' })
   })
 })
@@ -350,7 +350,7 @@ describe('what the vault holds', () => {
 
   it('saves, deletes and counts a change towards the next sync', async () => {
     await h.ok(
-      { kind: 'signInKemlock', server: 'https://k.example', email: 'a@b.c', password: 'p' },
+      { kind: 'signInKlavidor', server: 'https://k.example', email: 'a@b.c', password: 'p' },
       setup,
     )
     const saved = await h.ok<LoginView>({
@@ -364,7 +364,7 @@ describe('what the vault holds', () => {
       },
     })
     expect(await logins()).toHaveLength(2)
-    expect(h.mock.alarms.has('kemlock-sync-soon')).toBe(true)
+    expect(h.mock.alarms.has('klavidor-sync-soon')).toBe(true)
     await vi.advanceTimersByTimeAsync(11_000)
     expect(h.core.calls).toContain('syncNow')
     await h.ok({ kind: 'deleteLogin', id: saved.id })
@@ -808,7 +808,7 @@ describe('the in-page menu', () => {
     expect(h.mock.createdTabs).toEqual([])
     await h.ok({ ...message, token }, menuFrame)
     expect(h.mock.createdTabs).toEqual([
-      'chrome-extension://kemlockid/src/popup/index.html?tabId=7&back=1',
+      'chrome-extension://klavidorid/src/popup/index.html?tabId=7&back=1',
     ])
   })
 
@@ -985,7 +985,7 @@ describe('the in-page menu', () => {
 
   it('points to setup when the account has to sign in again', async () => {
     await h.ok(
-      { kind: 'signInKemlock', server: 'https://k.example', email: 'a@b.c', password: 'p' },
+      { kind: 'signInKlavidor', server: 'https://k.example', email: 'a@b.c', password: 'p' },
       setup,
     )
     h.core.syncProblem = 'sessionEnded'
@@ -1018,7 +1018,7 @@ describe('buttons in fields', () => {
     h.mock.granted.add('<all_urls>')
     expect(await h.ok({ kind: 'allSitesGranted' })).toBe(true)
     // Only the content script: the passkey provider's two want webNavigation too (docs/plans/add-passkeys.md)
-    expect([...h.mock.registered.keys()]).toEqual(['kemlock-content'])
+    expect([...h.mock.registered.keys()]).toEqual(['klavidor-content'])
     h.mock.granted.clear()
     await h.bg.onPermissionsChanged()
     expect(h.mock.registered.size).toBe(0)
@@ -1060,17 +1060,17 @@ describe('the right-click menu', () => {
     await h.bg.setup()
     expect([...h.mock.menus.values()].map((m) => [m.id, m.parentId, m.title, m.contexts])).toEqual([
       ['kemlock', undefined, 'extName', ['editable']],
-      ['kemlock-fill-login', 'kemlock', 'bgMenuFillLogin', ['editable']],
-      ['kemlock-fill-code', 'kemlock', 'bgMenuFillCode', ['editable']],
-      ['kemlock-new-password', 'kemlock', 'bgMenuNewPassword', ['editable']],
-      ['kemlock-fill-card', 'kemlock', 'bgMenuFillCard', ['editable']],
-      ['kemlock-fill-identity', 'kemlock', 'bgMenuFillIdentity', ['editable']],
-      ['kemlock-add-code', undefined, 'bgMenuAddCode', ['image']],
+      ['klavidor-fill-login', 'kemlock', 'bgMenuFillLogin', ['editable']],
+      ['klavidor-fill-code', 'kemlock', 'bgMenuFillCode', ['editable']],
+      ['klavidor-new-password', 'kemlock', 'bgMenuNewPassword', ['editable']],
+      ['klavidor-fill-card', 'kemlock', 'bgMenuFillCard', ['editable']],
+      ['klavidor-fill-identity', 'kemlock', 'bgMenuFillIdentity', ['editable']],
+      ['klavidor-add-code', undefined, 'bgMenuAddCode', ['image']],
     ])
   })
 
   it('fills a field Klavidor gave no button when the site has one login', async () => {
-    await click('kemlock-fill-login')
+    await click('klavidor-fill-login')
     expect(kinds()).toEqual(['contextTarget', 'fill'])
     expect(fills(h)[0]).toMatchObject({
       message: {
@@ -1083,16 +1083,16 @@ describe('the right-click menu', () => {
   })
 
   it('fills the code, or a new password into the field', async () => {
-    await click('kemlock-fill-code')
+    await click('klavidor-fill-code')
     expect((fills(h)[0].message as { value: string }).value).toMatch(/^\d{6}$/)
     h.mock.sentToTabs.length = 0
-    await click('kemlock-new-password')
+    await click('klavidor-new-password')
     expect((fills(h)[0].message as { value: string }).value).toHaveLength(20)
     expect(h.core.disk.recent).toHaveLength(1)
   })
 
   it('opens the menu to pick when the site has no match, or when locked', async () => {
-    await click('kemlock-fill-login', 'https://example.org/')
+    await click('klavidor-fill-login', 'https://example.org/')
     expect(h.mock.sentToTabs.at(-1)).toMatchObject({
       message: { kind: 'openMenu', fieldId: 'x', via: 'key' },
     })
@@ -1100,7 +1100,7 @@ describe('the right-click menu', () => {
     h.mock.sentToTabs.length = 0
     await h.ok({ kind: 'lock' })
     h.mock.sentToTabs.length = 0
-    await click('kemlock-fill-login')
+    await click('klavidor-fill-login')
     expect(kinds()).toEqual(['contextTarget', 'openMenu'])
   })
 
@@ -1109,7 +1109,7 @@ describe('the right-click menu', () => {
       if (h.mock.injected.length === 0) throw new Error('Could not establish connection')
       return (sent.message as { kind: string }).kind === 'contextTarget' ? target : undefined
     }
-    await click('kemlock-fill-login')
+    await click('klavidor-fill-login')
     expect(h.mock.injected).toEqual([{ tabId: 7, frameIds: [0], files: ['content.js'] }])
     expect(fills(h)).toHaveLength(1)
   })
@@ -1118,13 +1118,13 @@ describe('the right-click menu', () => {
     await click('something-else')
     expect(h.mock.sentToTabs).toEqual([])
     h.mock.tabReply = () => null
-    await click('kemlock-fill-login')
+    await click('klavidor-fill-login')
     expect(fills(h)).toEqual([])
   })
 })
 
 describe('adding a code', () => {
-  const qr = (link: string) => `data:image/png;kemlock-fake-qr,${encodeURIComponent(link)}`
+  const qr = (link: string) => `data:image/png;klavidor-fake-qr,${encodeURIComponent(link)}`
 
   it('reads a QR code in the tab in front and adds it with the tab site as its website', async () => {
     activeTab(orbit)
@@ -1225,7 +1225,7 @@ describe('saving logins', () => {
     const saved = (await logins()).find((l) => l.username === 'sam')
     expect(saved).toMatchObject({ websites: ['harbornotes.app'], name: 'harbornotes.app' })
     expect(await pending()).toBeNull()
-    expect(h.mock.alarms.has('kemlock-sync-soon')).toBe(true)
+    expect(h.mock.alarms.has('klavidor-sync-soon')).toBe(true)
   })
 
   it('keeps a sent login whose save failed, and never passes a second press off as a save', async () => {
@@ -1795,7 +1795,7 @@ describe('saving logins', () => {
 describe('sync from the pages', () => {
   const signIn = () =>
     h.ok(
-      { kind: 'signInKemlock', server: 'https://k.example', email: 'a@b.c', password: 'p' },
+      { kind: 'signInKlavidor', server: 'https://k.example', email: 'a@b.c', password: 'p' },
       setup,
     )
 
@@ -1841,7 +1841,7 @@ describe('sync from the pages', () => {
 
   it('walks the steps of a second step', async () => {
     await h.ok(
-      { kind: 'signInKemlock', server: 'https://k.example', email: 'second@x.y', password: 'p' },
+      { kind: 'signInKlavidor', server: 'https://k.example', email: 'second@x.y', password: 'p' },
       setup,
     )
     expect(
@@ -1926,46 +1926,46 @@ describe("Klavidor Server's SSO and passkeys", () => {
 
   it('sign in as the password does, and the first sync runs', async () => {
     expect(
-      await h.ok({ kind: 'signInKemlockSso', server, email: 'me@k.example' }, setup),
+      await h.ok({ kind: 'signInKlavidorSso', server, email: 'me@k.example' }, setup),
     ).toMatchObject({ step: 'done', status: { place: 'kemlock', account: 'me@k.example' } })
-    expect(h.core.calls).toContain('signInKemlockSso')
+    expect(h.core.calls).toContain('signInKlavidorSso')
     expect((await h.ok<SyncStatus>({ kind: 'syncStatus' })).lastSync).toBeDefined()
     await h.ok({ kind: 'signOut' })
 
-    expect(await h.ok({ kind: 'signInKemlockPasskey', server }, setup)).toMatchObject({
+    expect(await h.ok({ kind: 'signInKlavidorPasskey', server }, setup)).toMatchObject({
       step: 'done',
       status: { place: 'kemlock' },
     })
-    expect(h.core.calls).toContain('signInKemlockPasskey')
+    expect(h.core.calls).toContain('signInKlavidorPasskey')
   })
 
   it('go on to the steps the account asks (approval, master password) without a first sync', async () => {
     h.core.waysStep = { step: 'masterPassword' }
-    expect(await h.ok({ kind: 'signInKemlockSso', server }, setup)).toEqual({
+    expect(await h.ok({ kind: 'signInKlavidorSso', server }, setup)).toEqual({
       step: 'masterPassword',
     })
     h.core.waysStep = { step: 'approval', phrase: ['a', 'b', 'c', 'd', 'e'], requestId: 'r1' }
-    expect(await h.ok({ kind: 'signInKemlockPasskey', server }, setup)).toMatchObject({
+    expect(await h.ok({ kind: 'signInKlavidorPasskey', server }, setup)).toMatchObject({
       step: 'approval',
     })
   })
 
   it("name this extension's id when the server does not list it", async () => {
     h.core.waysStep = { step: 'error', problem: 'ssoRedirect' }
-    expect(await h.ok({ kind: 'signInKemlockSso', server }, setup)).toEqual({
+    expect(await h.ok({ kind: 'signInKlavidorSso', server }, setup)).toEqual({
       step: 'error',
       problem: 'ssoRedirect',
-      message: 'kemlockid',
+      message: 'klavidorid',
     })
   })
 
   it('refuse an address that is not secure, and a sender that is not an extension page', async () => {
-    expect(await h.send({ kind: 'signInKemlockSso', server: '' }, setup)).toEqual({
+    expect(await h.send({ kind: 'signInKlavidorSso', server: '' }, setup)).toEqual({
       ok: false,
       error: 'malformed',
     })
     expect(
-      await h.send({ kind: 'signInKemlockPasskey', server }, content('https://x.example')),
+      await h.send({ kind: 'signInKlavidorPasskey', server }, content('https://x.example')),
     ).toEqual({
       ok: false,
       error: 'refused',
@@ -1989,7 +1989,7 @@ describe("the browser's events", () => {
     // The parent and its five entries (login, code, new password, card and identity), and the image item
     expect(h.mock.menus.size).toBe(7)
     // Only the content script: the passkey provider's two want webNavigation too (docs/plans/add-passkeys.md)
-    expect([...h.mock.registered.keys()]).toEqual(['kemlock-content'])
+    expect([...h.mock.registered.keys()]).toEqual(['klavidor-content'])
   })
 })
 
@@ -2366,7 +2366,7 @@ describe('audit security regressions (KB-1, KB-2, KB-5, KB-8, KB-10)', () => {
     activeTab(orbit, 7)
     await report(h, orbit, loginFields)
     h.mock.badgeText.set(7, '1')
-    h.mock.alarms.set('kemlock-sync-soon', { when: Date.now() + 10_000 })
+    h.mock.alarms.set('klavidor-sync-soon', { when: Date.now() + 10_000 })
     h.mock.session.set('kemlock_sync_due', Date.now() + 10_000)
     h.mock.session.set('kemlock_image_code', {
       kind: 'link',
@@ -2413,9 +2413,9 @@ describe('audit security regressions (KB-1, KB-2, KB-5, KB-8, KB-10)', () => {
     ]) {
       expect(h.mock.session.has(key), key).toBe(false)
     }
-    expect(h.mock.alarms.has('kemlock-sync')).toBe(false)
-    expect(h.mock.alarms.has('kemlock-sync-soon')).toBe(false)
-    expect(h.mock.alarms.has('kemlock-approvals')).toBe(false)
+    expect(h.mock.alarms.has('klavidor-sync')).toBe(false)
+    expect(h.mock.alarms.has('klavidor-sync-soon')).toBe(false)
+    expect(h.mock.alarms.has('klavidor-approvals')).toBe(false)
     expect(h.mock.badgeText.get(7)).toBe('')
     expect(h.mock.icons.at(-1)).toBe('icons/locked-16.png')
     expect(h.mock.sentToTabs).toContainEqual({
@@ -2459,7 +2459,7 @@ describe('audit security regressions (KB-1, KB-2, KB-5, KB-8, KB-10)', () => {
     activeTab(orbit, 7)
     await report(h, orbit, loginFields)
     h.mock.badgeText.set(7, '1')
-    h.mock.alarms.set('kemlock-sync-soon', { when: Date.now() + 10_000 })
+    h.mock.alarms.set('klavidor-sync-soon', { when: Date.now() + 10_000 })
     h.mock.session.set('kemlock_sync_due', Date.now() + 10_000)
     h.mock.session.set('kemlock_image_code', {
       kind: 'link',
@@ -2504,9 +2504,9 @@ describe('audit security regressions (KB-1, KB-2, KB-5, KB-8, KB-10)', () => {
     ]) {
       expect(h.mock.session.has(key), key).toBe(false)
     }
-    expect(h.mock.alarms.has('kemlock-sync')).toBe(false)
-    expect(h.mock.alarms.has('kemlock-sync-soon')).toBe(false)
-    expect(h.mock.alarms.has('kemlock-approvals')).toBe(false)
+    expect(h.mock.alarms.has('klavidor-sync')).toBe(false)
+    expect(h.mock.alarms.has('klavidor-sync-soon')).toBe(false)
+    expect(h.mock.alarms.has('klavidor-approvals')).toBe(false)
     expect(h.mock.badgeText.get(7)).toBe('')
     expect(h.mock.icons.at(-1)).toBe('icons/locked-16.png')
     expect(h.mock.sentToTabs).toContainEqual({

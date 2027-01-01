@@ -1,5 +1,5 @@
 // What the vault reads back of the settings it stored, whatever version wrote them.
-import 'package:kemlock_extension_core/src/vault_service.dart' show readSettings;
+import 'package:klavidor_extension_core/src/vault_service.dart' show readSettings;
 import 'package:test/test.dart';
 
 void main() {

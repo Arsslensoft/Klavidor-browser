@@ -332,22 +332,22 @@ describe('the sync card', () => {
 
   it('says why sync stopped in the app’s words, English and French', async () => {
     setUp()
-    status = syncStatus({ problem: 'kemlockOlder' })
+    status = syncStatus({ problem: 'klavidorOlder' })
     let root = await openSettings()
-    expect(text(root)).toContain(message('en', 'sync_problem_kemlockOlder'))
+    expect(text(root)).toContain(message('en', 'sync_problem_klavidorOlder'))
     unmountAll()
 
     fake = installChrome('fr')
     root = await openSettings('fr')
-    expect(text(root)).toContain(message('fr', 'sync_problem_kemlockOlder'))
-    expect(message('fr', 'sync_problem_kemlockOlder')).not.toBe(
-      message('en', 'sync_problem_kemlockOlder'),
+    expect(text(root)).toContain(message('fr', 'sync_problem_klavidorOlder'))
+    expect(message('fr', 'sync_problem_klavidorOlder')).not.toBe(
+      message('en', 'sync_problem_klavidorOlder'),
     )
   })
 
   it('takes a restored server’s copy only after asking', async () => {
     setUp()
-    status = syncStatus({ place: 'kemlock', problem: 'kemlockOlder' })
+    status = syncStatus({ place: 'kemlock', problem: 'klavidorOlder' })
     background.set({ acceptRestored: (() => ({ ...status!, problem: undefined })) as never })
     // The banner above the lists offers it, not the settings card
     const root = await openPopup()

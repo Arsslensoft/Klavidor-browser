@@ -17,7 +17,7 @@ beforeEach(async () => {
   useClock()
   core = new FakeCore({ sample: true })
   await core.unlock('correct horse')
-  await core.signInKemlock({ server: 'https://k.example', email: 'a@b.c', password: 'p' })
+  await core.signInKlavidor({ server: 'https://k.example', email: 'a@b.c', password: 'p' })
   sync = new SyncScheduler(core, new Toolbar())
 })
 afterEach(() => {

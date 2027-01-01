@@ -170,12 +170,12 @@ describe('the place and its address', () => {
       [
         { type: 'place', place: 'kemlock' },
         { type: 'address', text: 'https://not-kemlock.example' },
-        { type: 'failed', problem: 'kemlockAddress' },
+        { type: 'failed', problem: 'klavidorAddress' },
       ],
       atPlace,
     )
     expect(state.screen.name).toBe('address')
-    expect(state.error).toEqual({ problem: 'kemlockAddress' })
+    expect(state.error).toEqual({ problem: 'klavidorAddress' })
   })
 
   it('offers not syncing for now', () => {

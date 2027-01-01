@@ -1,4 +1,4 @@
-import 'package:kemlock_extension_core/src/account/page_watch.dart';
+import 'package:klavidor_extension_core/src/account/page_watch.dart';
 import 'package:test/test.dart';
 
 void main() {

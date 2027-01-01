@@ -139,7 +139,7 @@ export interface GeneratedUsername {
 }
 
 /**
- * The codes a failure of the generator carries (`KemlockError.message`): `username_<problem>` for an address or domain that is
+ * The codes a failure of the generator carries (`KlavidorError.message`): `username_<problem>` for an address or domain that is
  * missing or wrong, `forwarder_<problem>` for a service that could not make the alias.
  */
 export const usernameProblems = [

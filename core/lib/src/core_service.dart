@@ -3,10 +3,10 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:kemlock_core/core/storage/key_value_store.dart' show StorageWriteError;
-import 'package:kemlock_core/crypto/account/encoding.dart' show MalformedException, Owner;
-import 'package:kemlock_core/crypto/bytes.dart';
-import 'package:kemlock_core/models/json.dart' show asInt;
+import 'package:klavidor_core/core/storage/key_value_store.dart' show StorageWriteError;
+import 'package:klavidor_core/crypto/account/encoding.dart' show MalformedException, Owner;
+import 'package:klavidor_core/crypto/bytes.dart';
+import 'package:klavidor_core/models/json.dart' show asInt;
 
 import 'account/account_service.dart';
 import 'browser.dart';
@@ -52,7 +52,7 @@ class CoreService {
     vault.keepCollection = sync.spaces.keepCollection;
     // A link names an entry whose id isn't a UUID by the Klavidor Server account's own
     vault.accountOwner = () {
-      final target = sync.kemlockTarget;
+      final target = sync.klavidorTarget;
       if (target == null) return null;
       try {
         return Owner.user(target.accountId);
@@ -166,14 +166,14 @@ class CoreService {
     'match',
     'generate',
     'syncStatus',
-    'signInKemlock',
+    'signInKlavidor',
     'forgetServerIdentity',
     'forgetServerProof',
     'acceptServedKeys',
     'answerHomeChange',
     'ownKeys',
-    'signInKemlockSso',
-    'signInKemlockPasskey',
+    'signInKlavidorSso',
+    'signInKlavidorPasskey',
     'signInWebdav',
     'answerStep',
     'cancelSignIn',
@@ -700,18 +700,18 @@ class CoreService {
         return generate(_object(args, 0), words: CoreDataAccess(vault).wordList);
       case 'syncStatus':
         return vault.session == null ? null : sync.status();
-      case 'signInKemlock':
-        return sync.signInKemlock(_object(args, 0));
+      case 'signInKlavidor':
+        return sync.signInKlavidor(_object(args, 0));
       case 'forgetServerIdentity':
         await sync.forgetServerIdentity(_string(args, 0));
         return null;
       case 'forgetServerProof':
         await sync.forgetServerProof(_string(args, 0), _string(args, 1));
         return null;
-      case 'signInKemlockSso':
-        return sync.signInKemlockSso(_object(args, 0));
-      case 'signInKemlockPasskey':
-        return sync.signInKemlockPasskey(_object(args, 0));
+      case 'signInKlavidorSso':
+        return sync.signInKlavidorSso(_object(args, 0));
+      case 'signInKlavidorPasskey':
+        return sync.signInKlavidorPasskey(_object(args, 0));
       case 'signInWebdav':
         return sync.signInWebdav(_object(args, 0));
       case 'answerStep':

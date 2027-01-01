@@ -5,9 +5,9 @@ library;
 
 import 'dart:io';
 
-import 'package:kemlock_extension_core/src/account/vault_key_offer.dart' show oldPasskeyCopyKey, secretKeyAddedKey;
-import 'package:kemlock_extension_core/src/spaces_service.dart' show keySpaceDrops, keySpacesOlder;
-import 'package:kemlock_extension_core/src/storage_area.dart';
+import 'package:klavidor_extension_core/src/account/vault_key_offer.dart' show oldPasskeyCopyKey, secretKeyAddedKey;
+import 'package:klavidor_extension_core/src/spaces_service.dart' show keySpaceDrops, keySpacesOlder;
+import 'package:klavidor_extension_core/src/storage_area.dart';
 import 'package:test/test.dart';
 
 import 'support.dart';

@@ -8,11 +8,11 @@ export type MenuAction = 'login' | 'code' | 'newPassword' | 'card' | 'identity'
 
 export const parentMenuId = 'kemlock'
 export const menuItems: Readonly<Record<string, { action: MenuAction; title: string }>> = {
-  'kemlock-fill-login': { action: 'login', title: 'bgMenuFillLogin' },
-  'kemlock-fill-code': { action: 'code', title: 'bgMenuFillCode' },
-  'kemlock-new-password': { action: 'newPassword', title: 'bgMenuNewPassword' },
-  'kemlock-fill-card': { action: 'card', title: 'bgMenuFillCard' },
-  'kemlock-fill-identity': { action: 'identity', title: 'bgMenuFillIdentity' },
+  'klavidor-fill-login': { action: 'login', title: 'bgMenuFillLogin' },
+  'klavidor-fill-code': { action: 'code', title: 'bgMenuFillCode' },
+  'klavidor-new-password': { action: 'newPassword', title: 'bgMenuNewPassword' },
+  'klavidor-fill-card': { action: 'card', title: 'bgMenuFillCard' },
+  'klavidor-fill-identity': { action: 'identity', title: 'bgMenuFillIdentity' },
 }
 
 /** Makes the menu again from nothing, as the browser keeps it only until the extension updates. */

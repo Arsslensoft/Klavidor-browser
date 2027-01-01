@@ -75,7 +75,7 @@ export function liveProtocols(upgrade: LiveUpgrade): string[] | null {
   const access = /^DPoP ([\w.~+-]+)$/.exec(upgrade.headers.Authorization)?.[1]
   const proof = /^[\w.-]+$/.exec(upgrade.headers.DPoP)?.[0]
   if (access === undefined || proof === undefined) return null
-  return ['kemlock-live', `kemlock-access.${access}`, `kemlock-proof.${proof}`]
+  return ['klavidor-live', `klavidor-access.${access}`, `klavidor-proof.${proof}`]
 }
 
 /** An upgrade is only used for the server's own live route, over `wss`, so a token is never offered to another address. */

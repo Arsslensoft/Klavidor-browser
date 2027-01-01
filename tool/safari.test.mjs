@@ -336,7 +336,7 @@ describe.skipIf(process.platform === 'win32')('tool/safari/convert.sh', () => {
 
   /** A built Safari folder, an icon, and the stand-in tools, in a temp folder. */
   async function setUp() {
-    const dir = await mkdtemp(join(tmpdir(), 'kemlock-safari-'))
+    const dir = await mkdtemp(join(tmpdir(), 'klavidor-safari-'))
     dirs.push(dir)
     const folder = join(dir, 'safari')
     await mkdir(folder)
@@ -360,9 +360,9 @@ describe.skipIf(process.platform === 'win32')('tool/safari/convert.sh', () => {
         ...process.env,
         // The runner's node, which the script runs
         PATH: `${dirname(process.execPath)}:${process.env.PATH}`,
-        KEMLOCK_XCRUN: join(setup.dir, 'xcrun'),
-        KEMLOCK_SIPS: join(setup.dir, 'sips'),
-        KEMLOCK_SAFARI_ICON: join(setup.dir, 'icon.png'),
+        KLAVIDOR_XCRUN: join(setup.dir, 'xcrun'),
+        KLAVIDOR_SIPS: join(setup.dir, 'sips'),
+        KLAVIDOR_SAFARI_ICON: join(setup.dir, 'icon.png'),
         FAKE_LOG: setup.log,
         ...env,
       },
@@ -374,7 +374,7 @@ describe.skipIf(process.platform === 'win32')('tool/safari/convert.sh', () => {
 
   it('makes the project from the folder, and sets the version, the build and the targets', async () => {
     const setup = await setUp()
-    const done = run(setup, { KEMLOCK_SAFARI_BUILD: '9' })
+    const done = run(setup, { KLAVIDOR_SAFARI_BUILD: '9' })
     expect(done.stderr).toBe('')
     expect(done.status).toBe(0)
     const pbxproj = await readFile(pbxprojOf(setup), 'utf8')
@@ -387,8 +387,8 @@ describe.skipIf(process.platform === 'win32')('tool/safari/convert.sh', () => {
   it('calls the converter with the folder, the names, and no prompt', async () => {
     const setup = await setUp()
     run(setup, {
-      KEMLOCK_SAFARI_BUNDLE_ID: 'com.example.kemlock',
-      KEMLOCK_SAFARI_APP_NAME: 'Klavidor Test',
+      KLAVIDOR_SAFARI_BUNDLE_ID: 'com.example.kemlock',
+      KLAVIDOR_SAFARI_APP_NAME: 'Klavidor Test',
     })
     const lines = (await readFile(setup.log, 'utf8')).split('\n')
     const converter = lines.find((line) => line.startsWith('safari-web-extension-converter'))
@@ -404,14 +404,14 @@ describe.skipIf(process.platform === 'win32')('tool/safari/convert.sh', () => {
 
   it('makes one platform when asked, and signs with the team it is given', async () => {
     const setup = await setUp()
-    const signing = { KEMLOCK_SAFARI_PLATFORMS: 'macos', KEMLOCK_SAFARI_TEAM: 'ABCDE12345' }
+    const signing = { KLAVIDOR_SAFARI_PLATFORMS: 'macos', KLAVIDOR_SAFARI_TEAM: 'ABCDE12345' }
     const done = run(setup, signing)
     expect(done.status).toBe(0)
     expect(await readFile(setup.log, 'utf8')).toContain('--macos-only')
     const pbxproj = await readFile(pbxprojOf(setup), 'utf8')
     expect(pbxproj).toContain('DEVELOPMENT_TEAM = ABCDE12345;')
     const ios = await setUp()
-    expect(run(ios, { KEMLOCK_SAFARI_PLATFORMS: 'ios' }).status).toBe(0)
+    expect(run(ios, { KLAVIDOR_SAFARI_PLATFORMS: 'ios' }).status).toBe(0)
     expect(await readFile(ios.log, 'utf8')).toContain('--ios-only')
   })
 
@@ -430,17 +430,17 @@ describe.skipIf(process.platform === 'win32')('tool/safari/convert.sh', () => {
 
   it('names the scheme to build, read from the project when xcodebuild is there', async () => {
     const setup = await setUp()
-    const found = run(setup, { KEMLOCK_XCODEBUILD: join(setup.dir, 'xcodebuild') })
+    const found = run(setup, { KLAVIDOR_XCODEBUILD: join(setup.dir, 'xcodebuild') })
     expect(found.status).toBe(0)
     expect(found.stdout).toContain('build "Klavidor (macOS)"')
     const ios = await setUp()
     const iosOnly = run(ios, {
-      KEMLOCK_XCODEBUILD: join(ios.dir, 'xcodebuild'),
-      KEMLOCK_SAFARI_PLATFORMS: 'ios',
+      KLAVIDOR_XCODEBUILD: join(ios.dir, 'xcodebuild'),
+      KLAVIDOR_SAFARI_PLATFORMS: 'ios',
     })
     expect(iosOnly.stdout).toContain('build "Klavidor (iOS)"')
     // Without xcodebuild on the path, it says how to find it rather than guess one
-    const none = run(await setUp(), { KEMLOCK_XCODEBUILD: join(setup.dir, 'not-there') })
+    const none = run(await setUp(), { KLAVIDOR_XCODEBUILD: join(setup.dir, 'not-there') })
     expect(none.status).toBe(0)
     expect(none.stdout).toContain('xcodebuild -list')
   })
@@ -464,10 +464,10 @@ describe.skipIf(process.platform === 'win32')('tool/safari/convert.sh', () => {
   it('refuses a bundle identifier, a name, a platform, and an output that are not safe', async () => {
     const setup = await setUp()
     for (const env of [
-      { KEMLOCK_SAFARI_BUNDLE_ID: 'kemlock' },
-      { KEMLOCK_SAFARI_BUNDLE_ID: 'com.example.a b' },
-      { KEMLOCK_SAFARI_APP_NAME: 'Klavidor; rm -rf /' },
-      { KEMLOCK_SAFARI_PLATFORMS: 'watchos' },
+      { KLAVIDOR_SAFARI_BUNDLE_ID: 'kemlock' },
+      { KLAVIDOR_SAFARI_BUNDLE_ID: 'com.example.a b' },
+      { KLAVIDOR_SAFARI_APP_NAME: 'Klavidor; rm -rf /' },
+      { KLAVIDOR_SAFARI_PLATFORMS: 'watchos' },
     ]) {
       const done = run(setup, env)
       expect(done.status, JSON.stringify(env)).toBe(1)
@@ -478,8 +478,8 @@ describe.skipIf(process.platform === 'win32')('tool/safari/convert.sh', () => {
   it('refuses a value with a newline in it, which a line-by-line check lets through', async () => {
     const setup = await setUp()
     for (const env of [
-      { KEMLOCK_SAFARI_BUNDLE_ID: 'com.example.app\n--evil' },
-      { KEMLOCK_SAFARI_APP_NAME: 'Klavidor\nrm' },
+      { KLAVIDOR_SAFARI_BUNDLE_ID: 'com.example.app\n--evil' },
+      { KLAVIDOR_SAFARI_APP_NAME: 'Klavidor\nrm' },
     ]) {
       expect(run(setup, env).status, JSON.stringify(env)).toBe(1)
     }
@@ -505,7 +505,7 @@ describe.skipIf(process.platform === 'win32')('tool/safari/convert.sh', () => {
       expect(done.stderr, output).toContain('deleted first')
     }
     // The built folder is still there, and the repository's files are
-    expect(await readText('package.json')).toContain('kemlock-extension')
+    expect(await readText('package.json')).toContain('klavidor-extension')
     await expect(readFile(join(setup.folder, 'manifest.json'), 'utf8')).resolves.toContain('1.2.3')
   })
 
@@ -516,15 +516,15 @@ describe.skipIf(process.platform === 'win32')('tool/safari/convert.sh', () => {
 
   it('refuses a version or a team that the project would take literally', async () => {
     const setup = await setUp()
-    expect(run(setup, { KEMLOCK_SAFARI_TEAM: 'nope' }).status).not.toBe(0)
-    expect(run(setup, { KEMLOCK_SAFARI_BUILD: '1; X = 2' }).status).not.toBe(0)
+    expect(run(setup, { KLAVIDOR_SAFARI_TEAM: 'nope' }).status).not.toBe(0)
+    expect(run(setup, { KLAVIDOR_SAFARI_BUILD: '1; X = 2' }).status).not.toBe(0)
     await writeFile(join(setup.folder, 'manifest.json'), '{"version":"1.2"}\n')
     expect(run(setup).status).not.toBe(0)
   })
 
   it('goes on without an icon, and says so', async () => {
     const setup = await setUp()
-    const done = run(setup, { KEMLOCK_SAFARI_ICON: join(setup.dir, 'missing.png') })
+    const done = run(setup, { KLAVIDOR_SAFARI_ICON: join(setup.dir, 'missing.png') })
     expect(done.status).toBe(0)
     expect(done.stderr).toContain('no icon')
   })

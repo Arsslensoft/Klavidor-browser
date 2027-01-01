@@ -71,7 +71,7 @@ interface Internals {
   now: () => number
 }
 
-const failure = (word: string): Error => Object.assign(new Error(word), { name: 'KemlockError' })
+const failure = (word: string): Error => Object.assign(new Error(word), { name: 'KlavidorError' })
 
 /** What a replica answers for the critical sites: they are kept at its home. */
 const homeOnly = (space: FakeSpace): CriticalSiteResult => ({

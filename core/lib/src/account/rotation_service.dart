@@ -6,17 +6,17 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:kemlock_core/crypto/account/encoding.dart' show b64urlEncode;
-import 'package:kemlock_core/crypto/account/secret_key.dart' show KmSecretKeyV2;
-import 'package:kemlock_core/features/sync/kemlock/km_account.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_account_changes.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_auth_api.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_fresh_proof.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_host.dart' show kmAccountKeys, kmSignOutKeys;
-import 'package:kemlock_core/features/sync/kemlock/km_marks.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_passkey.dart' show kmPasskeyRpIdAllowed;
-import 'package:kemlock_core/features/sync/kemlock/km_rotation.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_unreadable.dart';
+import 'package:klavidor_core/crypto/account/encoding.dart' show b64urlEncode;
+import 'package:klavidor_core/crypto/account/secret_key.dart' show KmSecretKeyV2;
+import 'package:klavidor_core/features/sync/klavidor/km_account.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_account_changes.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_auth_api.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_fresh_proof.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_host.dart' show kmAccountKeys, kmSignOutKeys;
+import 'package:klavidor_core/features/sync/klavidor/km_marks.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_passkey.dart' show kmPasskeyRpIdAllowed;
+import 'package:klavidor_core/features/sync/klavidor/km_rotation.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_unreadable.dart';
 
 import '../failure.dart';
 import '../sync_service.dart';
@@ -409,7 +409,7 @@ class RotationService {
             save,
             values: _values,
             voidKey: _voidKey,
-            note: {'accountId': _sync.syncSettings.kemlock?.accountId},
+            note: {'accountId': _sync.syncSettings.klavidor?.accountId},
             current: () => identical(_run, run),
           ),
           passkeyPrf: c.passkeys == null ? null : (passkey, prfInput) => rotationPasskeyPrf(c, passkey, prfInput),
@@ -456,7 +456,7 @@ class RotationService {
     }
     if (_run == null && await KmRotation.pending(_values) == null) {
       final stored = await _values.load(_voidKey);
-      if (stored is Map<String, Object?> && stored['accountId'] == _sync.syncSettings.kemlock?.accountId) {
+      if (stored is Map<String, Object?> && stored['accountId'] == _sync.syncSettings.klavidor?.accountId) {
         return const <String, Object?>{'running': false, 'destroy': true};
       }
     }

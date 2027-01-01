@@ -2,15 +2,15 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_api.dart' show KmError;
-import 'package:kemlock_core/features/sync/kemlock/km_cache.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_host.dart' show kmCacheStore;
-import 'package:kemlock_core/features/sync/kemlock/km_session.dart' show keyKemlockCache;
-import 'package:kemlock_core/models/trash.dart';
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/failure.dart';
-import 'package:kemlock_extension_core/src/storage_area.dart';
-import 'package:kemlock_extension_core/src/sync_service.dart' show RenewsOnlyWhenStored, SealedValues;
+import 'package:klavidor_core/features/sync/klavidor/km_api.dart' show KmError;
+import 'package:klavidor_core/features/sync/klavidor/km_cache.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_host.dart' show kmCacheStore;
+import 'package:klavidor_core/features/sync/klavidor/km_session.dart' show keyKlavidorCache;
+import 'package:klavidor_core/models/trash.dart';
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/failure.dart';
+import 'package:klavidor_extension_core/src/storage_area.dart';
+import 'package:klavidor_extension_core/src/sync_service.dart' show RenewsOnlyWhenStored, SealedValues;
 import 'package:test/test.dart';
 
 import 'support.dart';
@@ -87,7 +87,7 @@ void main() {
     final values = SealedValues(core.vault.vault, core.vault.session!);
     await kmCacheStore(values).write(KmCache());
     await core.vault.vault.flush();
-    area.full.add(area.values.keys.singleWhere((key) => key.endsWith(keyKemlockCache)));
+    area.full.add(area.values.keys.singleWhere((key) => key.endsWith(keyKlavidorCache)));
 
     final run = kmCacheStore(values);
     await run.writeSent({

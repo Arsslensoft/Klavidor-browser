@@ -3,9 +3,9 @@
 // request's one-time key, or denies. The new device shows five words worked out from its key; this one never shows them, and
 // takes all five typed, which it compares with the words it works out itself. A server that lists `approval-proof` also wants a
 // fresh proof with the approval.
-import 'package:kemlock_core/features/sync/kemlock/km_approvals.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_auth_api.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_fresh_proof.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_approvals.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_auth_api.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_fresh_proof.dart';
 
 import '../failure.dart';
 import 'account_context.dart';

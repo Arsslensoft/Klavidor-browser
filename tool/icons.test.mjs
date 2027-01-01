@@ -25,12 +25,12 @@ describe('icons', () => {
     const files = await readdir(icons)
     for (const state of ['locked', 'unlocked', 'sync-stopped'])
       for (const size of [16, 24, 32]) expect(files).toContain(`${state}-${size}.png`)
-    for (const size of [16, 32, 48, 128]) expect(files).toContain(`kemlock-${size}.png`)
+    for (const size of [16, 32, 48, 128]) expect(files).toContain(`klavidor-${size}.png`)
   })
 
   it.skipIf(!hasApp)("draw the keyhole K of the app's logo", async () => {
     const brand = await readFile(
-      join(appMobile, 'assets', 'brand', 'kemlock-mark-dark.svg'),
+      join(appMobile, 'assets', 'brand', 'klavidor-mark-dark.svg'),
       'utf8',
     )
     const shapes = [...brand.matchAll(/ d="([^"]+)"/g)].map((m) => m[1])

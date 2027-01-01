@@ -3,27 +3,27 @@
 @TestOn('vm')
 library;
 
-import 'package:kemlock_core/core/ids.dart';
-import 'package:kemlock_core/crypto/account/keys.dart' show newRootKey;
-import 'package:kemlock_core/crypto/account/kx1.dart';
-import 'package:kemlock_core/crypto/account/sig1.dart';
-import 'package:kemlock_core/features/spaces/space_state.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_account.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_cache.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_kinds.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_models.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_session.dart';
-import 'package:kemlock_core/features/sync/sync_merge.dart' show Lists;
-import 'package:kemlock_core/models/login.dart';
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/failure.dart';
-import 'package:kemlock_extension_core/src/platform.dart' show CoreData;
-import 'package:kemlock_extension_core/src/spaces_service.dart' show spaceCacheKey;
-import 'package:kemlock_extension_core/src/storage_area.dart';
-import 'package:kemlock_extension_core/src/sync_service.dart';
+import 'package:klavidor_core/core/ids.dart';
+import 'package:klavidor_core/crypto/account/keys.dart' show newRootKey;
+import 'package:klavidor_core/crypto/account/kx1.dart';
+import 'package:klavidor_core/crypto/account/sig1.dart';
+import 'package:klavidor_core/features/spaces/space_state.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_account.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_cache.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_kinds.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_models.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_session.dart';
+import 'package:klavidor_core/features/sync/sync_merge.dart' show Lists;
+import 'package:klavidor_core/models/login.dart';
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/failure.dart';
+import 'package:klavidor_extension_core/src/platform.dart' show CoreData;
+import 'package:klavidor_extension_core/src/spaces_service.dart' show spaceCacheKey;
+import 'package:klavidor_extension_core/src/storage_area.dart';
+import 'package:klavidor_extension_core/src/sync_service.dart';
 import 'package:test/test.dart';
 
-import 'fake_kemlock_server.dart';
+import 'fake_klavidor_server.dart';
 import 'space_chain_kit.dart';
 import 'support.dart';
 
@@ -40,7 +40,7 @@ Future<({CoreService core, String id})> synced() async {
     kx1PublicKey: kx1.publicKey,
     sig1PublicKey: sig1.publicKey,
   );
-  final server = FakeKemlockServer(userId: account.accountId)
+  final server = FakeKlavidorServer(userId: account.accountId)
     ..checkTokens = false
     ..publicBundle = account.publicBundle.bytes;
   final core = await CoreService.start(
@@ -52,10 +52,10 @@ Future<({CoreService core, String id})> synced() async {
   await core.vault.platform.deviceKeys.create(tag);
   final values = SealedValues(core.vault.vault, core.vault.session!);
   await values.save(
-    keyKemlockSession,
+    keyKlavidorSession,
     KmSession(
       userId: account.accountId,
-      deviceId: FakeKemlockServer.deviceId,
+      deviceId: FakeKlavidorServer.deviceId,
       tokens: KmTokens(
         access: server.issueTokens('jkt')['accessToken']! as String,
         refresh: 'refresh',
@@ -65,14 +65,14 @@ Future<({CoreService core, String id})> synced() async {
       deviceKey: {'protection': 'browser', 'tag': tag},
     ).toJson(),
   );
-  await values.save(keyKemlockAccount, account.toJson());
+  await values.save(keyKlavidorAccount, account.toJson());
   await core.sync.saveSyncSettings(
     core.sync.syncSettings.copyWith(
-      kemlock: KemlockTarget(
+      klavidor: KlavidorTarget(
         accountId: account.accountId,
         email: 'sam@example.co',
-        servers: [KemlockServer(url: '${FakeKemlockServer.url}', role: KemlockServer.home)],
-        deviceId: FakeKemlockServer.deviceId,
+        servers: [KlavidorServer(url: '${FakeKlavidorServer.url}', role: KlavidorServer.home)],
+        deviceId: FakeKlavidorServer.deviceId,
       ),
     ),
   );
@@ -94,9 +94,9 @@ Future<({CoreService core, String id})> synced() async {
 /// Changes the sealed cache of the last answer, as a sync would have left it.
 Future<void> seed(CoreService core, void Function(KmCache cache) change) async {
   final values = SealedValues(core.vault.vault, core.vault.session!);
-  final cache = KmCache.fromJson(await values.load(keyKemlockCache));
+  final cache = KmCache.fromJson(await values.load(keyKlavidorCache));
   change(cache);
-  await values.save(keyKemlockCache, cache.toJson());
+  await values.save(keyKlavidorCache, cache.toJson());
 }
 
 Future<Map<String, Object?>> keptBack(CoreService core) async => (await core.call('keptBack', []))! as Map<String, Object?>;

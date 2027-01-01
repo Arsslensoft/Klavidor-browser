@@ -227,7 +227,7 @@ describe('the top frame vouching for a frame', () => {
     const frame = document.querySelector('iframe')!
     const said = vi.spyOn(frame.contentWindow!, 'postMessage').mockImplementation(() => undefined)
     expect(ask(make())).toEqual({ ok: true })
-    expect(said).toHaveBeenCalledWith({ kemlockFrame: token, at: 0 }, 'https://pay.example')
+    expect(said).toHaveBeenCalledWith({ klavidorFrame: token, at: 0 }, 'https://pay.example')
   })
 
   it('judges the one iframe asked about, whatever the page’s other frames are', () => {
@@ -286,11 +286,11 @@ describe('the top frame vouching for a frame', () => {
     const said = (data: unknown, isTrusted = true, source: unknown = window.top) =>
       c.heardMessage({ isTrusted, data, source } as MessageEvent)
     // Untrusted and non-top sources (e.g. a visible child iframe relaying to a hidden grandchild) are ignored (KB-M03)
-    said({ kemlockFrame: token, at: 3 }, false, window.top)
-    said({ kemlockFrame: token, at: 9 }, true, {} as Window)
+    said({ klavidorFrame: token, at: 3 }, false, window.top)
+    said({ klavidorFrame: token, at: 9 }, true, {} as Window)
     const asked = c.handle({ kind: 'frameIndex', token })
-    said({ kemlockFrame: token, at: 1 })
-    said({ kemlockFrame: token, at: 2 })
+    said({ klavidorFrame: token, at: 1 })
+    said({ klavidorFrame: token, at: 2 })
     await expect(asked).resolves.toEqual({ at: 1, directChild: true })
   })
 
@@ -303,7 +303,7 @@ describe('the top frame vouching for a frame', () => {
       c.heardMessage({
         isTrusted: true,
         source: window.top,
-        data: { kemlockFrame: token, at: 0 },
+        data: { klavidorFrame: token, at: 0 },
       } as MessageEvent)
       expect(c.handle({ kind: 'frameIndex', token })).toEqual({ at: null, directChild: false })
     } finally {

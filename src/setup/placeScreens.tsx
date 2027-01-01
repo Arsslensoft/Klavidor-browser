@@ -209,13 +209,13 @@ export function AccessScreen({ state, dispatch }: Props) {
 type Way = 'sso' | 'passkey'
 const ways = {
   sso: {
-    request: 'signInKemlockSso',
+    request: 'signInKlavidorSso',
     busy: 'setup_form_busy_sso',
     cancelled: 'setup_way_sso_cancelled',
     failed: 'setup_way_sso_failed',
   },
   passkey: {
-    request: 'signInKemlockPasskey',
+    request: 'signInKlavidorPasskey',
     busy: 'setup_form_busy_passkey',
     cancelled: 'setup_way_passkey_cancelled',
     failed: 'setup_way_passkey_failed',
@@ -366,7 +366,7 @@ export function FormScreen({ state, dispatch }: Props) {
     void run(async () => {
       let step: SignInStep
       if (place === 'kemlock') {
-        const answer = await askSignIn('signInKemlock', {
+        const answer = await askSignIn('signInKlavidor', {
           server: state.address,
           email,
           password,

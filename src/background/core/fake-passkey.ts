@@ -115,7 +115,7 @@ export class FakePasskeys {
 
 function fail(word: string): Error {
   const error = new Error(word)
-  error.name = 'KemlockError'
+  error.name = 'KlavidorError'
   return error
 }
 

@@ -20,8 +20,8 @@ type Choice =
   | 'bitwarden'
   | 'cxf'
   | 'qrGoogle'
-  | 'qrKemlock'
-  | 'qrKemlockPlain'
+  | 'qrKlavidor'
+  | 'qrKlavidorPlain'
 
 /** Each way to export, whether what it writes is readable by anyone who holds it, and whether it is QR codes. */
 const choices: readonly { id: Choice; plain: boolean; qr: boolean }[] = [
@@ -32,8 +32,8 @@ const choices: readonly { id: Choice; plain: boolean; qr: boolean }[] = [
   { id: 'bitwarden', plain: true, qr: false },
   { id: 'cxf', plain: true, qr: false },
   { id: 'qrGoogle', plain: true, qr: true },
-  { id: 'qrKemlock', plain: false, qr: true },
-  { id: 'qrKemlockPlain', plain: true, qr: true },
+  { id: 'qrKlavidor', plain: false, qr: true },
+  { id: 'qrKlavidorPlain', plain: true, qr: true },
 ]
 
 /**
@@ -107,8 +107,8 @@ function heldBy(
       for (const kind of kinds) out[kind] = info.cxf.sendable[kind]
       return out
     }
-    case 'qrKemlock':
-    case 'qrKemlockPlain':
+    case 'qrKlavidor':
+    case 'qrKlavidorPlain':
       return { codes: counts.codes, backupServices: counts.backupServices }
   }
 }
@@ -148,7 +148,7 @@ export function ExportPanel(props: { info: ExportInfo; onLocked: () => void }) {
   const current = choices.find((one) => one.id === choice)!
   const offersFiles = choice === 'encrypted' && info.attachedFiles > 0
   const tooManyFiles = offersFiles && includeFiles && info.fileBytes > info.filesLimit
-  const encrypts = choice === 'encrypted' || choice === 'qrKemlock'
+  const encrypts = choice === 'encrypted' || choice === 'qrKlavidor'
   const held = heldBy(choice, info, kinds)
   const items = transferKinds.reduce((sum, kind) => sum + (held[kind] ?? 0), 0)
   const mismatch = encrypts && again !== '' && again !== secret
@@ -186,11 +186,11 @@ export function ExportPanel(props: { info: ExportInfo; onLocked: () => void }) {
     try {
       if (current.qr) {
         const format =
-          choice === 'qrGoogle' ? 'google' : choice === 'qrKemlock' ? 'kemlock' : 'kemlockPlain'
+          choice === 'qrGoogle' ? 'google' : choice === 'qrKlavidor' ? 'kemlock' : 'klavidorPlain'
         const qr = await ask('transferExportQr', {
           format,
           password,
-          ...(choice === 'qrKemlock' ? { transferPassword: secret } : {}),
+          ...(choice === 'qrKlavidor' ? { transferPassword: secret } : {}),
         })
         setResult({ kind: 'qr', qr, page: 0 })
       } else {
@@ -307,8 +307,8 @@ export function ExportPanel(props: { info: ExportInfo; onLocked: () => void }) {
           </div>
         )}
         {choice === 'qrGoogle' && <p class="muted small">{t('transfer_export_googleNote')}</p>}
-        {(choice === 'qrKemlock' || choice === 'qrKemlockPlain') && (
-          <p class="muted small">{t('transfer_export_kemlockQrNote')}</p>
+        {(choice === 'qrKlavidor' || choice === 'qrKlavidorPlain') && (
+          <p class="muted small">{t('transfer_export_klavidorQrNote')}</p>
         )}
         {choice === 'csv' && <p class="muted small">{t('transfer_export_csvNote')}</p>}
         {choice === 'bitwarden' && <p class="muted small">{t('transfer_export_bitwardenNote')}</p>}
@@ -333,7 +333,7 @@ export function ExportPanel(props: { info: ExportInfo; onLocked: () => void }) {
           <Group pad>
             <TextField
               label={t(
-                choice === 'qrKemlock'
+                choice === 'qrKlavidor'
                   ? 'transfer_export_transferPassword'
                   : 'transfer_export_password',
               )}

@@ -1,5 +1,5 @@
 // What entries are called, for a list that names them: the removal guard's and a key replacement's.
-import 'package:kemlock_core/features/sync/sync_merge.dart';
+import 'package:klavidor_core/features/sync/sync_merge.dart';
 
 /// What each entry of [lists] is called and what it is, by id.
 Map<String, ({String name, String kind})> entryNames(Lists lists) => {

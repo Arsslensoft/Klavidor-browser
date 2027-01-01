@@ -1,4 +1,4 @@
-// The account's security keys and passkeys (crates/kemlock-api-kem/src/routes/passkeys.rs, and the web vault's `lib/webauthn.ts`,
+// The account's security keys and passkeys (crates/klavidor-api-kem/src/routes/passkeys.rs, and the web vault's `lib/webauthn.ts`,
 // `api/twoStep.ts`, `api/passkeys.ts`). A security key is a second step; a passkey signs in and, when its authenticator gives the PRF
 // output, keeps a wrap of the root key that opens the vault at sign-in (docs/crypto.md, "The passkey PRF wrap of the root key").
 //
@@ -11,12 +11,12 @@
 // passkey sign-in asks it (`PasskeyCreator`, src/background/passkey.ts). The PRF output passes through the background, which hands it
 // from the connector page to the core (never to another page or storage); the core wraps the root key with it and wipes it.
 
-import 'package:kemlock_core/crypto/account/encoding.dart';
-import 'package:kemlock_core/crypto/account/prf_wrap.dart';
-import 'package:kemlock_core/crypto/account/secret_key.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_api.dart' show kmPathSegment;
-import 'package:kemlock_core/features/sync/kemlock/km_fresh_proof.dart' show kmCredentialWithoutPrfResults;
-import 'package:kemlock_core/features/sync/kemlock/km_passkey.dart' show kmPrfCopy;
+import 'package:klavidor_core/crypto/account/encoding.dart';
+import 'package:klavidor_core/crypto/account/prf_wrap.dart';
+import 'package:klavidor_core/crypto/account/secret_key.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_api.dart' show kmPathSegment;
+import 'package:klavidor_core/features/sync/klavidor/km_fresh_proof.dart' show kmCredentialWithoutPrfResults;
+import 'package:klavidor_core/features/sync/klavidor/km_passkey.dart' show kmPrfCopy;
 
 import '../failure.dart';
 import '../platform.dart';

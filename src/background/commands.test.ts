@@ -36,7 +36,7 @@ const asked = () => h.mock.sentToTabs.map(kind)
 const focused = (target: object | null) => {
   h.mock.tabReply = (sent) => (kind(sent) === 'focusTarget' ? target : undefined)
 }
-const popupUrl = 'chrome-extension://kemlockid/src/popup/index.html?tabId=7'
+const popupUrl = 'chrome-extension://klavidorid/src/popup/index.html?tabId=7'
 
 describe('the shortcuts the manifest declares', () => {
   it('are the ones the background answers, and open Klavidor is the browser’s own', () => {
@@ -171,7 +171,7 @@ describe('generate password', () => {
     focused(null)
     await press('generate-password')
     expect(fills()).toEqual([])
-    expect(h.mock.notifications.get('kemlock-command')).toMatchObject({
+    expect(h.mock.notifications.get('klavidor-command')).toMatchObject({
       message: 'bgCommand_noField',
     })
   })

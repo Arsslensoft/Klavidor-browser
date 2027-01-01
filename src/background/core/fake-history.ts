@@ -1,4 +1,4 @@
-// The history of items in the fake core (kemlock-core docs/item-history.md): what a test plants for an item, answered as the real
+// The history of items in the fake core (klavidor-core docs/item-history.md): what a test plants for an item, answered as the real
 // core's `itemHistory`, `revealHistoryValue` and `restoreHistory` do over plain objects. A list carries no secret, one secret leaves
 // per call, and a restore takes the version out of the list (the real core also puts what it replaced there; the fake keeps no item to
 // replace).

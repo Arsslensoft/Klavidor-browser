@@ -6,7 +6,7 @@ import 'dart:async';
 import 'dart:js_interop';
 import 'dart:typed_data';
 
-import 'package:kemlock_core/vault/attachment_blob_store.dart';
+import 'package:klavidor_core/vault/attachment_blob_store.dart';
 import 'package:web/web.dart' as web;
 
 import 'globals.dart';

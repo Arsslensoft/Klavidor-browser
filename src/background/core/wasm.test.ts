@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { adaptCore, KemlockError, methods, open, type CoreBridge } from './bridge'
+import { adaptCore, KlavidorError, methods, open, type CoreBridge } from './bridge'
 
 // The Dart loader exists only in a build (tool/build.mjs): its module is stood in for here.
 const loader = vi.hoisted(() => ({
@@ -20,15 +20,15 @@ describe('open', () => {
     expect(open(ok(null))).toBeNull()
   })
 
-  it('throws a KemlockError whose message is the code word', () => {
+  it('throws a KlavidorError whose message is the code word', () => {
     expect.assertions(4)
     try {
       open(failed('locked', 'the vault is shut'))
     } catch (error) {
-      expect(error).toBeInstanceOf(KemlockError)
-      expect((error as Error).name).toBe('KemlockError')
+      expect(error).toBeInstanceOf(KlavidorError)
+      expect((error as Error).name).toBe('KlavidorError')
       expect((error as Error).message).toBe('locked')
-      expect((error as KemlockError).detail).toBe('the vault is shut')
+      expect((error as KlavidorError).detail).toBe('the vault is shut')
     }
   })
 
@@ -119,7 +119,7 @@ describe('adaptCore', () => {
   it('throws what the core failed with', async () => {
     const { bridge } = bridgeWith(() => failed('notAnOtpauth', 'not a code link'))
     await expect(adaptCore(bridge).addCode('hello')).rejects.toMatchObject({
-      name: 'KemlockError',
+      name: 'KlavidorError',
       message: 'notAnOtpauth',
     })
   })
@@ -136,7 +136,7 @@ describe('loadCore', () => {
     const session = new Map<string, unknown>()
     vi.stubGlobal('chrome', {
       runtime: {
-        getURL: (path: string) => `chrome-extension://kemlockid/${path}`,
+        getURL: (path: string) => `chrome-extension://klavidorid/${path}`,
         getManifest: () => ({ version: '1.2.3' }),
       },
       storage: {
@@ -152,7 +152,7 @@ describe('loadCore', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) => {
-        const text = files[url.replace('chrome-extension://kemlockid/', '')]
+        const text = files[url.replace('chrome-extension://klavidorid/', '')]
         return new Response(text ?? 'nothing', { status: text === undefined ? 404 : 200 })
       }),
     )
@@ -166,13 +166,13 @@ describe('loadCore', () => {
     })
     const { bridge, calls } = bridgeWith(() => ok('locked'))
     const main = vi.fn(() => {
-      ;(globalThis as { kemlockCore?: CoreBridge }).kemlockCore = bridge
+      ;(globalThis as { klavidorCore?: CoreBridge }).klavidorCore = bridge
     })
     loader.compileStreaming.mockResolvedValue({
       instantiate: async () => ({ invokeMain: main }),
     })
 
-    const core = await loadCore({ redirectUrl: 'https://kemlockid.chromiumapp.org/' })
+    const core = await loadCore({ redirectUrl: 'https://klavidorid.chromiumapp.org/' })
     expect(main).toHaveBeenCalledOnce()
     const host = vi.mocked(bridge.init).mock.calls[0]?.[0] as Record<string, unknown>
     expect(host.version).toBe('1.2.3')
@@ -184,7 +184,7 @@ describe('loadCore', () => {
     expect(host.twoFactorList).toBeUndefined()
     expect(host.passkeyList).toBeUndefined()
     expect(host.strengthData).toBeUndefined()
-    expect(host.redirectUrl).toBe('https://kemlockid.chromiumapp.org/')
+    expect(host.redirectUrl).toBe('https://klavidorid.chromiumapp.org/')
     expect(atob(host.sessionKey as string)).toHaveLength(32)
     expect(session.get('kemlock.sessionKey')).toBe(host.sessionKey)
 
@@ -203,7 +203,7 @@ describe('loadCore', () => {
     loader.compileStreaming.mockResolvedValue({
       instantiate: async () => ({
         invokeMain: () => {
-          ;(globalThis as { kemlockCore?: CoreBridge }).kemlockCore = bridge
+          ;(globalThis as { klavidorCore?: CoreBridge }).klavidorCore = bridge
         },
       }),
     })
@@ -222,7 +222,7 @@ describe('loadCore', () => {
     loader.compileStreaming.mockResolvedValue({
       instantiate: async () => ({
         invokeMain: () => {
-          ;(globalThis as { kemlockCore?: CoreBridge }).kemlockCore = bridge
+          ;(globalThis as { klavidorCore?: CoreBridge }).klavidorCore = bridge
         },
       }),
     })
@@ -238,7 +238,7 @@ describe('loadCore', () => {
     loader.compileStreaming.mockResolvedValue({
       instantiate: async () => ({
         invokeMain: () => {
-          ;(globalThis as { kemlockCore?: CoreBridge }).kemlockCore = bridge
+          ;(globalThis as { klavidorCore?: CoreBridge }).klavidorCore = bridge
         },
       }),
     })
@@ -260,7 +260,7 @@ describe('loadCore', () => {
       loader.compileStreaming.mockResolvedValue({
         instantiate: async () => ({
           invokeMain: () => {
-            ;(globalThis as { kemlockCore?: CoreBridge }).kemlockCore = bridge
+            ;(globalThis as { klavidorCore?: CoreBridge }).klavidorCore = bridge
           },
         }),
       })
@@ -284,7 +284,7 @@ describe('loadCore', () => {
     loader.compile.mockResolvedValue({
       instantiate: async () => ({
         invokeMain: () => {
-          ;(globalThis as { kemlockCore?: CoreBridge }).kemlockCore = bridge
+          ;(globalThis as { klavidorCore?: CoreBridge }).klavidorCore = bridge
         },
       }),
     })
@@ -294,10 +294,10 @@ describe('loadCore', () => {
 
   it('fails when the module does not register itself', async () => {
     browser({})
-    delete (globalThis as { kemlockCore?: CoreBridge }).kemlockCore
+    delete (globalThis as { klavidorCore?: CoreBridge }).klavidorCore
     loader.compileStreaming.mockResolvedValue({
       instantiate: async () => ({ invokeMain: () => undefined }),
     })
-    await expect(loadCore()).rejects.toMatchObject({ name: 'KemlockError', message: 'failed' })
+    await expect(loadCore()).rejects.toMatchObject({ name: 'KlavidorError', message: 'failed' })
   })
 })

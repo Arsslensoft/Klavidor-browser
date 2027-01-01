@@ -6,9 +6,9 @@ import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
-import 'package:kemlock_core/crypto/bytes.dart' show randomBytes;
-import 'package:kemlock_core/features/sync/kemlock/km_device_key.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_device_proof.dart';
+import 'package:klavidor_core/crypto/bytes.dart' show randomBytes;
+import 'package:klavidor_core/features/sync/klavidor/km_device_key.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_device_proof.dart';
 import 'package:web/web.dart' as web;
 
 import '../platform.dart';

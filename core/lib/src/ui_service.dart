@@ -11,9 +11,9 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:kemlock_core/crypto/bytes.dart' show b64, randomBytes, unb64;
-import 'package:kemlock_core/models/json.dart' show unset;
-import 'package:kemlock_core/vault/vault_store.dart' show PasswordInUseError, ProofIncompleteError, deriveVaultKey;
+import 'package:klavidor_core/crypto/bytes.dart' show b64, randomBytes, unb64;
+import 'package:klavidor_core/models/json.dart' show unset;
+import 'package:klavidor_core/vault/vault_store.dart' show PasswordInUseError, ProofIncompleteError, deriveVaultKey;
 
 import 'failure.dart';
 import 'new_password.dart';

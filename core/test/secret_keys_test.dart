@@ -1,12 +1,12 @@
 // The Secret Keys a browser holds: each change is a read and a write of one sealed record.
 import 'dart:typed_data';
 
-import 'package:kemlock_core/crypto/account/secret_key.dart';
-import 'package:kemlock_extension_core/src/kemlock_pins.dart';
-import 'package:kemlock_extension_core/src/secret_keys.dart';
+import 'package:klavidor_core/crypto/account/secret_key.dart';
+import 'package:klavidor_extension_core/src/klavidor_pins.dart';
+import 'package:klavidor_extension_core/src/secret_keys.dart';
 import 'package:test/test.dart';
 
-import 'kemlock_pins_test.dart' show Values;
+import 'klavidor_pins_test.dart' show Values;
 
 /// Values that take a turn of the event loop to answer, as sealed storage does, and count what is written.
 class _SlowValues extends Values {
@@ -27,7 +27,7 @@ void main() {
 
   test('two changes made at once both stay', () async {
     final values = _SlowValues();
-    KemlockSecretKeys keys() => KemlockSecretKeys(values, KemlockPins(values));
+    KlavidorSecretKeys keys() => KlavidorSecretKeys(values, KlavidorPins(values));
     final first = KmSecretKeyV2.generate();
     final second = KmSecretKeyV2.generate();
 
@@ -44,7 +44,7 @@ void main() {
 
   test('an address a change waits on is held to the key until the change is given up', () async {
     final values = Values();
-    final keys = KemlockSecretKeys(values, KemlockPins(values));
+    final keys = KlavidorSecretKeys(values, KlavidorPins(values));
     await keys.keep(server, 'u2', 'mia@example.co', KmSecretKeyV2.generate(), keyVersion: 1);
 
     await keys.awaitAddress(server, 'u1', 'new@example.co');
@@ -62,8 +62,8 @@ void main() {
 
   test('a restored server drops only what a sign-in of that account requires', () async {
     final values = Values();
-    final pins = KemlockPins(values);
-    final keys = KemlockSecretKeys(values, pins);
+    final pins = KlavidorPins(values);
+    final keys = KlavidorSecretKeys(values, pins);
     final key = KmSecretKeyV2.generate();
     final identity = Uint8List.fromList([1, 2, 3]);
     await keys.keep(server, 'u1', 'sam@example.co', key, keyVersion: 1);
@@ -87,7 +87,7 @@ void main() {
 
   test('writes nothing when what is kept is so already', () async {
     final values = _SlowValues();
-    final keys = KemlockSecretKeys(values, KemlockPins(values));
+    final keys = KlavidorSecretKeys(values, KlavidorPins(values));
     final key = KmSecretKeyV2.generate();
     await keys.keep(server, 'u1', 'sam@example.co', key, keyVersion: 1);
     final written = values.writes;
@@ -99,7 +99,7 @@ void main() {
 
   test('what is kept for an account goes with it to the server’s new address', () async {
     final values = Values();
-    final keys = KemlockSecretKeys(values, KemlockPins(values));
+    final keys = KlavidorSecretKeys(values, KlavidorPins(values));
     final moved = Uri.parse('https://kem.example.org');
     final key = KmSecretKeyV2.generate();
     await keys.keep(server, 'u1', 'sam@example.co', key, keyVersion: 3);
@@ -116,7 +116,7 @@ void main() {
 
   test('a key kept aside is never written over by the next one, and only so many are kept', () async {
     final values = Values();
-    final keys = KemlockSecretKeys(values, KemlockPins(values));
+    final keys = KlavidorSecretKeys(values, KlavidorPins(values));
     final made = [for (var i = 0; i < 5; i++) KmSecretKeyV2.generate()];
     Future<List<String>> kept() async => [for (final key in await keys.pendingKeys(server, 'sam@example.co')) key.format()];
     List<String> formats(List<int> which) => [for (final i in which) made[i].format()];
@@ -141,7 +141,7 @@ void main() {
 
   test('forgets an account with everything kept for it', () async {
     final values = Values();
-    final keys = KemlockSecretKeys(values, KemlockPins(values));
+    final keys = KlavidorSecretKeys(values, KlavidorPins(values));
     final key = KmSecretKeyV2.generate();
     await keys.keepPending(server, 'sam@example.co', key);
     await keys.keep(server, 'u1', 'sam@example.co', key, keyVersion: 2);

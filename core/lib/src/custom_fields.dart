@@ -1,8 +1,8 @@
 // The custom fields an admin offers (docs/custom-fields.md): the definitions Klavidor Server holds, read once for the session and
 // again after each sync, and given to the pages as `CustomFieldDefs`. A vault that syncs with no Klavidor Server has none, and
 // people may add fields of their own. Names and types are not secret, and nothing here is a format: Klavidor-core reads the answer.
-import 'package:kemlock_core/features/sync/kemlock/km_custom_fields.dart';
-import 'package:kemlock_core/models/custom_field.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_custom_fields.dart';
+import 'package:klavidor_core/models/custom_field.dart';
 
 import 'sync_service.dart';
 
@@ -34,7 +34,7 @@ class CustomFieldDefs {
   /// The definitions, as `CustomFieldDefs` in src/shared/api.ts: none, with people allowed their own, when the vault doesn't sync with
   /// Klavidor Server, or when the server can't be asked and none were read before. [refresh] reads them again.
   Future<Map<String, Object?>> read({bool refresh = false}) async {
-    if (_sync.kemlockPlace == null) return _view(KmCustomFields.none);
+    if (_sync.klavidorPlace == null) return _view(KmCustomFields.none);
     if (refresh) _held = null;
     final held = _held;
     if (held != null) return _view(held);

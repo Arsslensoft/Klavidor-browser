@@ -2,9 +2,9 @@
 // breach-alerts), from the list of breaches the extension ships and, while the synced list refresh is on, the list Have I Been Pwned
 // keeps now. The same list is the one the security report matches logins against (vault_reports.dart). Nothing from the vault goes out:
 // the list is asked for the same way from everyone. "Check now" and the report settings are the security reports' (reports_service.dart).
-import 'package:kemlock_core/features/breaches/breach_scan.dart';
-import 'package:kemlock_core/models/backup_service.dart';
-import 'package:kemlock_core/models/otp_account.dart';
+import 'package:klavidor_core/features/breaches/breach_scan.dart';
+import 'package:klavidor_core/models/backup_service.dart';
+import 'package:klavidor_core/models/otp_account.dart';
 
 import 'failure.dart';
 import 'tools_service.dart' show listsWith;

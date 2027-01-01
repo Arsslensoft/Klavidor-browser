@@ -37,7 +37,7 @@ beforeEach(() => {
   vi.mocked(account).mockImplementation(((op: string, args?: object) => {
     const request = { op, ...(args ?? {}) } as AccountRequest
     asked.push(request)
-    if (unavailable) return Promise.reject(new AccountError('notKemlock'))
+    if (unavailable) return Promise.reject(new AccountError('notKlavidor'))
     return fake
       .call(request)
       .catch((error: Error) => Promise.reject(new AccountError(error.message)))

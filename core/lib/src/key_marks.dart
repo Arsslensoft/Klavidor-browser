@@ -2,11 +2,11 @@
 // vault, by account, where a sign-out leaves them (the core's km_marks.dart says what they are for).
 import 'dart:typed_data';
 
-import 'package:kemlock_core/crypto/account/encoding.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_host.dart' show KmFlushedValues;
-import 'package:kemlock_core/features/sync/kemlock/km_marks.dart';
+import 'package:klavidor_core/crypto/account/encoding.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_host.dart' show KmFlushedValues;
+import 'package:klavidor_core/features/sync/klavidor/km_marks.dart';
 
-const keyKemlockMarks = 'backmycodes_kemlock_marks';
+const keyKlavidorMarks = 'backmycodes_kemlock_marks';
 
 /// The last change of the record under way: each is a read, a change and a write of the whole of it, so they take turns, whichever
 /// [SealedMarks] makes them.
@@ -24,12 +24,12 @@ class SealedMarks implements KmMarks {
   final KmFlushedValues values;
 
   Future<Map<String, Object?>> _read() async {
-    final stored = await values.load(keyKemlockMarks);
+    final stored = await values.load(keyKlavidorMarks);
     return stored is Map<String, Object?> ? stored : const {};
   }
 
   Future<void> _write(Map<String, Object?> next) async {
-    await values.save(keyKemlockMarks, next);
+    await values.save(keyKlavidorMarks, next);
     await values.flush();
   }
 

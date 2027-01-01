@@ -45,7 +45,7 @@ export function totp(secret: string, at = Date.now(), period = 30, digits = 6): 
 function usedStepFile(secret: string): string {
   return join(
     tmpdir(),
-    `kemlock-e2e-totp-${createHash('sha256').update(secret).digest('hex').slice(0, 16)}`,
+    `klavidor-e2e-totp-${createHash('sha256').update(secret).digest('hex').slice(0, 16)}`,
   )
 }
 

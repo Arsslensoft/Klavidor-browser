@@ -1,6 +1,6 @@
-import 'package:kemlock_core/features/generator/generator.dart';
-import 'package:kemlock_extension_core/src/failure.dart';
-import 'package:kemlock_extension_core/src/generate.dart';
+import 'package:klavidor_core/features/generator/generator.dart';
+import 'package:klavidor_extension_core/src/failure.dart';
+import 'package:klavidor_extension_core/src/generate.dart';
 import 'package:test/test.dart';
 
 void main() {

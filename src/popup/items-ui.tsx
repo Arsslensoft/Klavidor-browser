@@ -3,7 +3,7 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import type { ItemRef, TabView } from '../shared/api'
-import { KemlockIcon } from '../shared/brand/brand'
+import { KlavidorIcon } from '../shared/brand/brand'
 import { Confirm, IconButton, Tile, useToast } from '../shared/ui/components'
 import { errorMessage, t } from '../shared/ui/i18n'
 import './items.css'
@@ -120,7 +120,7 @@ export function ItemBar(props: {
   return (
     <header class="bar login-bar">
       <IconButton icon="back" label={t('popup_back')} onClick={props.onBack} />
-      <KemlockIcon size={24} class="mark" />
+      <KlavidorIcon size={24} class="mark" />
       <Tile name={props.name} size={32} />
       <h1 class="login-title">{props.name}</h1>
       {props.readOnly !== true && (

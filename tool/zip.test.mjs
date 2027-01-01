@@ -40,7 +40,7 @@ afterEach(async () => {
 })
 
 async function folder(files) {
-  const dir = await mkdtemp(join(tmpdir(), 'kemlock-zip-'))
+  const dir = await mkdtemp(join(tmpdir(), 'klavidor-zip-'))
   dirs.push(dir)
   for (const [name, text] of Object.entries(files)) {
     await mkdir(join(dir, name, '..'), { recursive: true })

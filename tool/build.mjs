@@ -2,7 +2,7 @@
 // the pages and the background as ES modules, the content script as one
 // classic script (content scripts can't be modules), the manifest merged
 // from manifests/base.json and the browser's own (its version is
-// $KEMLOCK_VERSION when that is set: a release's), and _locales from
+// $KLAVIDOR_VERSION when that is set: a release's), and _locales from
 // locales/. The Dart core (core/) is compiled to WebAssembly once, with
 // `dart compile wasm`, and copied to each browser's core/ folder beside the
 // data it reads. `node tool/build.mjs chrome` builds one browser.
@@ -58,15 +58,15 @@ export function applyRemovals(manifest) {
 }
 
 /**
- * The version a build carries: `KEMLOCK_VERSION` when it is set, which is how a
+ * The version a build carries: `KLAVIDOR_VERSION` when it is set, which is how a
  * release takes the version of its tag (tool/build.sh), and otherwise the
  * one in manifests/base.json.
  */
 export function releaseVersion(env, manifest) {
-  const wanted = env.KEMLOCK_VERSION
+  const wanted = env.KLAVIDOR_VERSION
   if (wanted === undefined || wanted === '') return manifest.version
   if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(wanted))
-    throw new Error(`KEMLOCK_VERSION is not a version like 1.2.3: ${wanted}`)
+    throw new Error(`KLAVIDOR_VERSION is not a version like 1.2.3: ${wanted}`)
   return wanted
 }
 
@@ -154,17 +154,17 @@ async function compileCore() {
 }
 
 /**
- * The background imports the Dart loader as 'kemlock-core-wasm' (a service worker may not `import()`), and the bundle keeps
+ * The background imports the Dart loader as 'klavidor-core-wasm' (a service worker may not `import()`), and the bundle keeps
  * that import as it is, at the file the build copies into core/.
  */
 const coreLoader = {
-  name: 'kemlock-core-loader',
+  name: 'klavidor-core-loader',
   resolveId: (source) =>
-    source === 'kemlock-core-wasm' ? { id: '/core/core.mjs', external: true } : null,
+    source === 'klavidor-core-wasm' ? { id: '/core/core.mjs', external: true } : null,
 }
 
-/** Whether the build runs on `FakeCore` (src/background/core/fake.ts) in place of the Dart core: `KEMLOCK_FAKE_CORE=1`. */
-export const fakeCore = process.env.KEMLOCK_FAKE_CORE === '1'
+/** Whether the build runs on `FakeCore` (src/background/core/fake.ts) in place of the Dart core: `KLAVIDOR_FAKE_CORE=1`. */
+export const fakeCore = process.env.KLAVIDOR_FAKE_CORE === '1'
 
 /**
  * The Dart packages the core ships, from `dart pub get`'s package_graph.json: the core's own dependencies and, by theirs,
@@ -458,7 +458,7 @@ const shared = (browser) => ({
   logLevel: 'warn',
   define: {
     __BROWSER__: JSON.stringify(browser),
-    // true only in a build made with KEMLOCK_FAKE_CORE=1 (the e2e tests'): a release leaves FakeCore out of the bundle
+    // true only in a build made with KLAVIDOR_FAKE_CORE=1 (the e2e tests'): a release leaves FakeCore out of the bundle
     __FAKE_CORE__: JSON.stringify(fakeCore),
   },
   plugins: [coreLoader],
@@ -511,7 +511,7 @@ async function buildBrowser(browser, coreOut) {
       lib: {
         entry: 'src/content/index.ts',
         formats: ['iife'],
-        name: 'kemlockContent',
+        name: 'klavidorContent',
         fileName: () => 'content.js',
       },
     },
@@ -519,8 +519,8 @@ async function buildBrowser(browser, coreOut) {
   // The passkey provider's two scripts (docs/plans/add-passkeys.md): the page's own world, and the bridge. Each is one classic
   // script, registered by src/background/passkey-scripts.ts at document_start
   for (const [entry, name, file] of [
-    ['src/content/passkey-page.entry.ts', 'kemlockPasskeyPage', 'passkey-main.js'],
-    ['src/content/passkey-bridge.entry.ts', 'kemlockPasskeyBridge', 'passkey-bridge.js'],
+    ['src/content/passkey-page.entry.ts', 'klavidorPasskeyPage', 'passkey-main.js'],
+    ['src/content/passkey-bridge.entry.ts', 'klavidorPasskeyBridge', 'passkey-bridge.js'],
   ]) {
     await build({
       ...shared(browser),

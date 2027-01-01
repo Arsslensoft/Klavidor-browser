@@ -45,7 +45,7 @@ function Gate({ code, retry }: { code: string; retry: () => void }) {
     <div class="gate">
       <Notice kind="warn">{describe(code)}</Notice>
       <div class="actions start">
-        {code === 'notKemlock' || code === 'noVault' ? (
+        {code === 'notKlavidor' || code === 'noVault' ? (
           <Button kind="primary" onClick={() => openSetup('again')}>
             {t('account_gate_setUp')}
           </Button>

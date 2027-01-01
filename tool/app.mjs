@@ -1,6 +1,6 @@
 // Where the Klavidor app's checkout is, for what the extension takes from it:
 // its colours (tokens.mjs), its words (locales.mjs) and its logo
-// (icons/render.sh). It is $KEMLOCK_APP when set, and otherwise the
+// (icons/render.sh). It is $KLAVIDOR_APP when set, and otherwise the
 // repository next to this one, ../kemlock. The build never reads it: what the
 // zips need is committed here, so a release builds from this repository alone.
 // The tests that compare a copy with the app's are skipped when it is missing.
@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
 
-export const appRoot = resolve(process.env.KEMLOCK_APP ?? join(root, '..', 'kemlock'))
+export const appRoot = resolve(process.env.KLAVIDOR_APP ?? join(root, '..', 'kemlock'))
 export const appMobile = join(appRoot, 'mobile')
 export const hasApp = existsSync(join(appMobile, 'pubspec.yaml'))
 
@@ -18,7 +18,7 @@ export const hasApp = existsSync(join(appMobile, 'pubspec.yaml'))
 export function inApp(...parts) {
   if (!hasApp) {
     throw new Error(
-      `The Klavidor app isn't at ${appRoot}: clone it next to this repository, or set KEMLOCK_APP`,
+      `The Klavidor app isn't at ${appRoot}: clone it next to this repository, or set KLAVIDOR_APP`,
     )
   }
   return join(appMobile, ...parts)

@@ -40,7 +40,7 @@ describe('content controller automation detection', () => {
     await controller.scan()
     expect(calls[0]?.kind).toBe('fields')
     expect((calls[0]?.args as { automated?: boolean }).automated).toBe(true)
-    expect(document.querySelectorAll('kemlock-badge')).toHaveLength(0)
+    expect(document.querySelectorAll('klavidor-badge')).toHaveLength(0)
 
     // contextTarget also reports automated: true so right-click/command autofill can enforce the guard (KB-N02)
     const input = document.querySelector<HTMLInputElement>('input[type="email"]')!

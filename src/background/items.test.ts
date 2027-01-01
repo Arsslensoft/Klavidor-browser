@@ -200,6 +200,6 @@ describe('what a change does', () => {
     await h.ok({ kind: 'saveNote', id: null, input: { title: 'a', text: 'b' } })
     expect(h.core.calls.slice(calls)).toContain('saveNote')
     // Sync follows a change shortly
-    expect(h.mock.alarms.has('kemlock-sync-soon')).toBe(true)
+    expect(h.mock.alarms.has('klavidor-sync-soon')).toBe(true)
   })
 })

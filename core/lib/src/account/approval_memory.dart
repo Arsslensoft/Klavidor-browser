@@ -1,15 +1,15 @@
 // How often each request to sign in was answered wrongly, and the key it was first seen with: sealed in the open vault, so a
 // request keeps its tries when the screen is left or the background is stopped.
-import 'package:kemlock_core/features/sync/kemlock/km_approvals.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_host.dart' show KmVaultValues;
+import 'package:klavidor_core/features/sync/klavidor/km_approvals.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_host.dart' show KmVaultValues;
 
-const keyKemlockApprovals = 'backmycodes_kemlock_approvals';
+const keyKlavidorApprovals = 'backmycodes_kemlock_approvals';
 
 /// The last change of the record under way: each is a read, a change and a write of the whole of it, so they take turns.
 Future<void> _last = Future<void>.value();
 
-class KemlockApprovalMemory implements KmApprovalMemory {
-  KemlockApprovalMemory(this.values, {this.flush});
+class KlavidorApprovalMemory implements KmApprovalMemory {
+  KlavidorApprovalMemory(this.values, {this.flush});
 
   final KmVaultValues values;
 
@@ -20,7 +20,7 @@ class KemlockApprovalMemory implements KmApprovalMemory {
   static const _kept = Duration(days: 1);
 
   Future<Map<String, Object?>> _all() async {
-    final stored = await values.load(keyKemlockApprovals);
+    final stored = await values.load(keyKlavidorApprovals);
     return stored is Map<String, Object?> ? Map<String, Object?>.of(stored) : <String, Object?>{};
   }
 
@@ -39,7 +39,7 @@ class KemlockApprovalMemory implements KmApprovalMemory {
         return seen.seenAt.difference(KmApprovalSeen.fromJson(entry).seenAt) > _kept;
       });
       all['$accountId $requestId'] = seen.toJson();
-      await values.save(keyKemlockApprovals, all);
+      await values.save(keyKlavidorApprovals, all);
       await flush?.call();
     });
     _last = next.then<void>((_) {}, onError: (Object _) {});

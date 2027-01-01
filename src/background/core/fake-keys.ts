@@ -26,7 +26,7 @@ import type {
 class KeysFakeError extends Error {
   constructor(word: string) {
     super(word)
-    this.name = 'KemlockError'
+    this.name = 'KlavidorError'
   }
 }
 

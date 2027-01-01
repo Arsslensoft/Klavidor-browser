@@ -1,7 +1,7 @@
 // A server's new address is taken only after the person agreed to that very change.
-import 'package:kemlock_core/features/sync/kemlock/km_failover.dart' show KmHomeChange;
-import 'package:kemlock_core/features/sync/kemlock/km_host.dart' show KmFlushedValues;
-import 'package:kemlock_extension_core/src/home_changes.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_failover.dart' show KmHomeChange;
+import 'package:klavidor_core/features/sync/klavidor/km_host.dart' show KmFlushedValues;
+import 'package:klavidor_extension_core/src/home_changes.dart';
 import 'package:test/test.dart';
 
 class _Values implements KmFlushedValues {

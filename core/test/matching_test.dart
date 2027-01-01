@@ -1,9 +1,9 @@
-import 'package:kemlock_core/core/public_suffix_list.dart';
-import 'package:kemlock_core/models/login.dart';
-import 'package:kemlock_core/models/otp_account.dart';
-import 'package:kemlock_core/models/website_rule.dart';
-import 'package:kemlock_extension_core/src/directory.dart';
-import 'package:kemlock_extension_core/src/matching.dart';
+import 'package:klavidor_core/core/public_suffix_list.dart';
+import 'package:klavidor_core/models/login.dart';
+import 'package:klavidor_core/models/otp_account.dart';
+import 'package:klavidor_core/models/website_rule.dart';
+import 'package:klavidor_extension_core/src/directory.dart';
+import 'package:klavidor_extension_core/src/matching.dart';
 import 'package:test/test.dart';
 
 import 'support.dart';

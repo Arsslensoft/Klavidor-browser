@@ -952,7 +952,7 @@ describe('export', () => {
 
   it('names the kinds a Credential Exchange export sends, and sends the ones ticked', async () => {
     handlers.transferExport = () => ({
-      name: 'kemlock-credentials.json',
+      name: 'klavidor-credentials.json',
       mime: 'application/json',
       text: '{}',
       counts: counts({ logins: 3 }),

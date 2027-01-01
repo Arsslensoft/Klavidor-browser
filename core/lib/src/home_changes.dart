@@ -1,9 +1,9 @@
 // A new home, or a new address, that the account's server names is taken only once the person agreed to it: the question is
 // kept, sealed in the vault, until it is answered, since no screen may be open when a run meets it (the core's km_failover.dart).
-import 'package:kemlock_core/features/sync/kemlock/km_failover.dart' show KmHomeChange;
-import 'package:kemlock_core/features/sync/kemlock/km_host.dart' show KmFlushedValues;
+import 'package:klavidor_core/features/sync/klavidor/km_failover.dart' show KmHomeChange;
+import 'package:klavidor_core/features/sync/klavidor/km_host.dart' show KmFlushedValues;
 
-const keyKemlockHomeChange = 'backmycodes_kemlock_home_change';
+const keyKlavidorHomeChange = 'backmycodes_kemlock_home_change';
 
 class HomeChanges {
   HomeChanges(this.values);
@@ -20,7 +20,7 @@ class HomeChanges {
   }
 
   Future<Map<String, Object?>> _read() async {
-    final stored = await values.load(keyKemlockHomeChange);
+    final stored = await values.load(keyKlavidorHomeChange);
     return stored is Map<String, Object?> ? stored : const {};
   }
 
@@ -66,10 +66,10 @@ class HomeChanges {
     return true;
   });
 
-  void forget() => values.remove(keyKemlockHomeChange);
+  void forget() => values.remove(keyKlavidorHomeChange);
 
   Future<void> _write(Map<String, Object?> record) async {
-    await values.save(keyKemlockHomeChange, record);
+    await values.save(keyKlavidorHomeChange, record);
     await values.flush();
   }
 }

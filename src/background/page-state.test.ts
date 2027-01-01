@@ -4,9 +4,9 @@ import type { VaultState } from '../shared/api'
 import { content, harness, menuFrame, popup, setup, useClock, type Harness } from './test/harness'
 
 const tab = (page: string) => ({
-  id: 'kemlockid',
-  url: `chrome-extension://kemlockid/src/${page}/index.html`,
-  origin: 'chrome-extension://kemlockid',
+  id: 'klavidorid',
+  url: `chrome-extension://klavidorid/src/${page}/index.html`,
+  origin: 'chrome-extension://klavidorid',
 })
 
 let h: Harness

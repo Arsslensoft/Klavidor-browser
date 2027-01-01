@@ -1,5 +1,5 @@
-import 'package:kemlock_core/core/storage/key_value_store.dart';
-import 'package:kemlock_extension_core/src/storage_area.dart';
+import 'package:klavidor_core/core/storage/key_value_store.dart';
+import 'package:klavidor_extension_core/src/storage_area.dart';
 import 'package:test/test.dart';
 
 void main() {

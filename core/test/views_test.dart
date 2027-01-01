@@ -1,11 +1,11 @@
-import 'package:kemlock_core/features/reports/report_types.dart';
-import 'package:kemlock_core/models/backup_service.dart';
-import 'package:kemlock_core/models/json.dart' show unset;
-import 'package:kemlock_core/models/key_account.dart';
-import 'package:kemlock_core/models/login.dart';
-import 'package:kemlock_core/models/otp_account.dart';
-import 'package:kemlock_extension_core/src/health.dart';
-import 'package:kemlock_extension_core/src/views.dart';
+import 'package:klavidor_core/features/reports/report_types.dart';
+import 'package:klavidor_core/models/backup_service.dart';
+import 'package:klavidor_core/models/json.dart' show unset;
+import 'package:klavidor_core/models/key_account.dart';
+import 'package:klavidor_core/models/login.dart';
+import 'package:klavidor_core/models/otp_account.dart';
+import 'package:klavidor_extension_core/src/health.dart';
+import 'package:klavidor_extension_core/src/views.dart';
 import 'package:test/test.dart';
 
 void main() {

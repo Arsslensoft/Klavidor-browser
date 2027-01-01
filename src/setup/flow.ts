@@ -3,7 +3,7 @@
 // enter this state, the forms keep them until they are sent. The one exception is the sheet of a
 // Secret Key made during a sign-in, which its step brings and its screen shows.
 import type {
-  KemlockNotice,
+  KlavidorNotice,
   SecondMethod,
   SecretKeySheet,
   SignInStep,
@@ -49,7 +49,7 @@ export type Screen =
   | { name: 'passphrase' }
   | { name: 'firstSync'; adds: number; removes: number; leaves?: boolean | undefined }
   | { name: 'unsent'; spaces: UnsentSpace[] }
-  | { name: 'done'; status: SyncStatus | null; notices?: KemlockNotice[] }
+  | { name: 'done'; status: SyncStatus | null; notices?: KlavidorNotice[] }
   | { name: 'remove' }
   | { name: 'removed' }
 

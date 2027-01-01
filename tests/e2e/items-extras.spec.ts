@@ -13,7 +13,7 @@ import {
   member,
   members,
 } from './fixtures/item-format'
-import { expect, test, type Kemlock } from './kemlock'
+import { expect, test, type Klavidor } from './klavidor'
 import {
   addOwnField,
   editButton,
@@ -37,27 +37,27 @@ const login = { kind: 'login', id: ids.orbit } as const
 const harbor = { kind: 'login', id: ids.harbor } as const
 
 /** The phone's folder holds the item-format vault, and the browser has joined it. */
-async function joinPhonesVault(kemlock: Kemlock, site: SiteServer) {
+async function joinPhonesVault(klavidor: Klavidor, site: SiteServer) {
   seedFile(site.dav, makeSyncFile(itemFormatDoc(), PASSPHRASE))
-  await kemlock.createVault()
-  expect(await joinFolder(kemlock, PASSPHRASE)).toBe('done')
+  await klavidor.createVault()
+  expect(await joinFolder(klavidor, PASSPHRASE)).toBe('done')
 }
 
 /** What the folder holds after the browser's change reached it. */
-async function folderAfterSync(kemlock: Kemlock, site: SiteServer) {
-  const status = await kemlock.call('syncNow')
+async function folderAfterSync(klavidor: Klavidor, site: SiteServer) {
+  const status = await klavidor.call('syncNow')
   expect(status.problem).toBeUndefined()
   return readFolder(site.dav, PASSPHRASE)
 }
 
 test.describe('the item format, over a WebDAV vault', () => {
-  test.beforeEach(async ({ kemlock, site }) => {
-    await joinPhonesVault(kemlock, site)
+  test.beforeEach(async ({ klavidor, site }) => {
+    await joinPhonesVault(klavidor, site)
   })
 
-  test("a login's fields show, and a hidden one only when asked for", async ({ kemlock }) => {
+  test("a login's fields show, and a hidden one only when asked for", async ({ klavidor }) => {
     // The views carry no hidden value and name what they can't edit
-    const [view] = (await kemlock.call('logins')).filter((l) => l.id === ids.orbit)
+    const [view] = (await klavidor.call('logins')).filter((l) => l.id === ids.orbit)
     const byName = (name: string) => view!.fields.find((f) => f.name === name)!
     expect(byName('Account number')).toMatchObject({
       kind: 'text',
@@ -68,12 +68,12 @@ test.describe('the item format, over a WebDAV vault', () => {
     expect(byName('Recovery PIN')).toMatchObject({ kind: 'hidden', hasValue: true, editable: true })
     expect(byName('Recovery PIN').value).toBeUndefined()
     expect(byName('Linked username')).toMatchObject({ kind: 'linked', editable: false })
-    expect(JSON.stringify(await kemlock.call('logins'))).not.toContain('8842')
+    expect(JSON.stringify(await klavidor.call('logins'))).not.toContain('8842')
     expect(
-      await kemlock.call('revealField', { ref: login, index: byName('Recovery PIN').index }),
+      await klavidor.call('revealField', { ref: login, index: byName('Recovery PIN').index }),
     ).toBe('8842')
 
-    const popup = await kemlock.popup()
+    const popup = await klavidor.popup()
     await openLogin(popup, 'Orbit Cloud')
     await expect(popup.getByText('Account number').first()).toBeVisible()
     await expect(popup.getByText('AC-1234').first()).toBeVisible()
@@ -85,21 +85,21 @@ test.describe('the item format, over a WebDAV vault', () => {
     await fieldButton(popup, 'Show', 'Recovery PIN').click()
     await expect(popup.getByText('8842').first()).toBeVisible()
     await fieldButton(popup, 'Copy', 'Recovery PIN').click()
-    await expect.poll(() => kemlock.clipboard()).toBe('8842')
+    await expect.poll(() => klavidor.clipboard()).toBe('8842')
   })
 
   test('a login with several websites shows the rule of each, and the editor changes one', async ({
-    kemlock,
+    klavidor,
     site,
   }) => {
-    const [view] = (await kemlock.call('logins')).filter((l) => l.id === ids.orbit)
+    const [view] = (await klavidor.call('logins')).filter((l) => l.id === ids.orbit)
     expect(view!.websiteRules).toEqual([
       { uri: 'orbit-cloud.com', match: 'default' },
       { uri: 'https://login.orbit-cloud.com/', match: 'startsWith' },
       { uri: '^https://[a-z]+\\.orbit-cloud\\.com/admin$', match: 'regex' },
     ])
 
-    const popup = await kemlock.popup()
+    const popup = await klavidor.popup()
     await openLogin(popup, 'Orbit Cloud')
     await expect(popup.getByText('login.orbit-cloud.com').first()).toBeVisible()
     await expect(popup.getByText(/starts with/i).first()).toBeVisible()
@@ -114,12 +114,12 @@ test.describe('the item format, over a WebDAV vault', () => {
     await expect
       .poll(
         async () =>
-          (await kemlock.call('logins')).find((l) => l.id === ids.orbit)?.websiteRules[1]?.match,
+          (await klavidor.call('logins')).find((l) => l.id === ids.orbit)?.websiteRules[1]?.match,
       )
       .toBe('exact')
 
     // Only that website's rule changed: the others are as the phone wrote them
-    const stored = member(await folderAfterSync(kemlock, site), 'logins', ids.orbit)
+    const stored = member(await folderAfterSync(klavidor, site), 'logins', ids.orbit)
     const original = member(itemFormatDoc(), 'logins', ids.orbit)
     const uris = stored.uris as Record<string, unknown>[]
     expect(uris).toHaveLength(3)
@@ -129,21 +129,21 @@ test.describe('the item format, over a WebDAV vault', () => {
   })
 
   test('a save keeps every member the browser did not edit, byte for byte', async ({
-    kemlock,
+    klavidor,
     site,
   }) => {
     const before = itemFormatDoc()
     const original = member(before, 'logins', ids.orbit)
-    const popup = await kemlock.popup()
+    const popup = await klavidor.popup()
     await openLogin(popup, 'Orbit Cloud')
     await editButton(popup).click()
     await box(popup, /^name$/i).fill('Orbit Cloud EU')
     await saveButton(popup).click()
     await expect
-      .poll(async () => (await kemlock.call('logins')).find((l) => l.id === ids.orbit)?.name)
+      .poll(async () => (await klavidor.call('logins')).find((l) => l.id === ids.orbit)?.name)
       .toBe('Orbit Cloud EU')
 
-    const doc = await folderAfterSync(kemlock, site)
+    const doc = await folderAfterSync(klavidor, site)
     const stored = member(doc, 'logins', ids.orbit)
     expect(stored.name).toBe('Orbit Cloud EU')
     expect(stored.updatedAt as number).toBeGreaterThan(original.updatedAt as number)
@@ -160,20 +160,20 @@ test.describe('the item format, over a WebDAV vault', () => {
   })
 
   test('a note saved in the browser keeps its attached file, its link and its field', async ({
-    kemlock,
+    klavidor,
     site,
   }) => {
     const original = member(itemFormatDoc(), 'notes', ids.wifi)
-    const popup = await kemlock.popup()
+    const popup = await klavidor.popup()
     await openNote(popup, 'Wi-Fi')
     await editButton(popup).click()
     await box(popup, /^title$/i).fill('Home Wi-Fi')
     await saveButton(popup).click()
     await expect
-      .poll(async () => (await kemlock.call('notes')).find((n) => n.id === ids.wifi)?.title)
+      .poll(async () => (await klavidor.call('notes')).find((n) => n.id === ids.wifi)?.title)
       .toBe('Home Wi-Fi')
 
-    const stored = member(await folderAfterSync(kemlock, site), 'notes', ids.wifi)
+    const stored = member(await folderAfterSync(klavidor, site), 'notes', ids.wifi)
     expect(stored.title).toBe('Home Wi-Fi')
     for (const key of ['attachments', 'links', 'fields', 'text', 'x-future']) {
       expect(JSON.stringify(stored[key]), key).toBe(JSON.stringify(original[key]))
@@ -181,22 +181,22 @@ test.describe('the item format, over a WebDAV vault', () => {
   })
 
   test('a field added in the editor is appended, and the others stay as they were', async ({
-    kemlock,
+    klavidor,
     site,
   }) => {
     const original = member(itemFormatDoc(), 'logins', ids.orbit)
-    const popup = await kemlock.popup()
+    const popup = await klavidor.popup()
     await openLogin(popup, 'Orbit Cloud')
     await editButton(popup).click()
     await addOwnField(popup, 'Nickname', 'Sam')
     await saveButton(popup).click()
     await expect
       .poll(async () =>
-        (await kemlock.call('logins')).find((l) => l.id === ids.orbit)?.fields.map((f) => f.name),
+        (await klavidor.call('logins')).find((l) => l.id === ids.orbit)?.fields.map((f) => f.name),
       )
       .toContain('Nickname')
 
-    const stored = member(await folderAfterSync(kemlock, site), 'logins', ids.orbit)
+    const stored = member(await folderAfterSync(klavidor, site), 'logins', ids.orbit)
     const fields = stored.fields as Record<string, unknown>[]
     const was = original.fields as Record<string, unknown>[]
     // Each of the phone's fields, in its place, as it was; the new one is a text field of the person's own, with no admin id
@@ -208,11 +208,11 @@ test.describe('the item format, over a WebDAV vault', () => {
   })
 
   test('a link made in the editor and one removed on the page change both items', async ({
-    kemlock,
+    klavidor,
     site,
   }) => {
     // The note's link and the code's `linkedLoginId` are the login's links already
-    const first = await kemlock.call('linkedItems', { ref: login })
+    const first = await klavidor.call('linkedItems', { ref: login })
     expect(first.map((l) => l.ref)).toEqual(
       expect.arrayContaining([
         { kind: 'note', id: ids.wifi },
@@ -220,20 +220,20 @@ test.describe('the item format, over a WebDAV vault', () => {
       ]),
     )
 
-    const popup = await kemlock.popup()
+    const popup = await klavidor.popup()
     await openLogin(popup, 'Orbit Cloud')
     await editButton(popup).click()
     await pickLink(popup, 'harbor', 'Harbor Notes')
     await saveButton(popup).click()
     await expect
-      .poll(async () => (await kemlock.call('linkedItems', { ref: harbor })).map((l) => l.ref))
+      .poll(async () => (await klavidor.call('linkedItems', { ref: harbor })).map((l) => l.ref))
       .toContainEqual(login)
-    expect((await kemlock.call('linkedItems', { ref: login })).map((l) => l.ref)).toContainEqual(
+    expect((await klavidor.call('linkedItems', { ref: login })).map((l) => l.ref)).toContainEqual(
       harbor,
     )
 
     // Both bodies name each other in the folder, and the note's link is where it was
-    let doc = await folderAfterSync(kemlock, site)
+    let doc = await folderAfterSync(klavidor, site)
     expect(linkIds(member(doc, 'logins', ids.orbit))).toEqual([ids.harbor, ids.wifi].sort())
     expect(linkIds(member(doc, 'logins', ids.harbor))).toEqual([ids.orbit])
     expect(linkIds(member(doc, 'notes', ids.wifi))).toEqual([ids.orbit])
@@ -242,9 +242,9 @@ test.describe('the item format, over a WebDAV vault', () => {
     await expect(popup.getByText('Harbor Notes').first()).toBeVisible()
     await unlinkButton(popup, 'Harbor Notes').click()
     await expect
-      .poll(async () => (await kemlock.call('linkedItems', { ref: harbor })).length)
+      .poll(async () => (await klavidor.call('linkedItems', { ref: harbor })).length)
       .toBe(0)
-    doc = await folderAfterSync(kemlock, site)
+    doc = await folderAfterSync(klavidor, site)
     expect(linkIds(member(doc, 'logins', ids.orbit))).toEqual([ids.wifi])
     expect(linkIds(member(doc, 'logins', ids.harbor))).toEqual([])
     // The link the phone made is still there, with the key the browser doesn't know
@@ -254,23 +254,23 @@ test.describe('the item format, over a WebDAV vault', () => {
     expect(kept).toEqual({ id: ids.wifi, 'x-note': 'kept' })
   })
 
-  test('a link the phone made on one side only is shown as one-way', async ({ kemlock, site }) => {
+  test('a link the phone made on one side only is shown as one-way', async ({ klavidor, site }) => {
     const doc = itemFormatDoc()
     // The login names Harbor Notes; Harbor Notes doesn't name the login
     member(doc, 'logins', ids.orbit).links = [{ id: ids.wifi }, { id: ids.harbor }]
     member(doc, 'logins', ids.orbit).updatedAt = Date.now() + 60_000
     phoneWrites(site.dav, doc, PASSPHRASE)
-    await kemlock.call('syncNow')
-    const items = await kemlock.call('linkedItems', { ref: login })
+    await klavidor.call('syncNow')
+    const items = await klavidor.call('linkedItems', { ref: login })
     expect(items.find((l) => l.ref.id === ids.harbor)).toMatchObject({ halfMade: true })
     expect(items.find((l) => l.ref.id === ids.wifi)?.halfMade).toBeFalsy()
   })
 
   test('a contact with no key shows its details and saves without one', async ({
-    kemlock,
+    klavidor,
     site,
   }) => {
-    const [ada] = (await kemlock.call('contacts')).filter((c) => c.id === ids.ada)
+    const [ada] = (await klavidor.call('contacts')).filter((c) => c.id === ids.ada)
     expect(ada).toMatchObject({
       name: 'Ada Lovelace',
       company: 'Analytical Engines Ltd',
@@ -279,7 +279,7 @@ test.describe('the item format, over a WebDAV vault', () => {
       hasKey: false,
     })
 
-    const popup = await kemlock.popup()
+    const popup = await klavidor.popup()
     await openContact(popup, 'Ada Lovelace')
     await expect(popup.getByText('Analytical Engines Ltd').first()).toBeVisible()
     await expect(popup.getByText('ada@analytical.example').first()).toBeVisible()
@@ -291,10 +291,10 @@ test.describe('the item format, over a WebDAV vault', () => {
     await popup.getByLabel(/^company/i).fill('Analytical Engines plc')
     await saveButton(popup).click()
     await expect
-      .poll(async () => (await kemlock.call('contacts')).find((c) => c.id === ids.ada)?.company)
+      .poll(async () => (await klavidor.call('contacts')).find((c) => c.id === ids.ada)?.company)
       .toBe('Analytical Engines plc')
 
-    const stored = member(await folderAfterSync(kemlock, site), 'contacts', ids.ada)
+    const stored = member(await folderAfterSync(klavidor, site), 'contacts', ids.ada)
     const original = member(itemFormatDoc(), 'contacts', ids.ada)
     expect(stored).toMatchObject({
       company: 'Analytical Engines plc',
@@ -308,9 +308,9 @@ test.describe('the item format, over a WebDAV vault', () => {
   })
 
   test('MFA codes have a name and websites, a linked one shows its login’s, and "Code" is gone', async ({
-    kemlock,
+    klavidor,
   }) => {
-    const codes = await kemlock.call('codes')
+    const codes = await klavidor.call('codes')
     const vpn = codes.find((c) => c.id === ids.vpnCode)!
     expect(vpn).toMatchObject({
       name: 'Work VPN',
@@ -322,7 +322,7 @@ test.describe('the item format, over a WebDAV vault', () => {
     expect(orbit.websitesFrom).toEqual([login])
     expect(orbit.websites).toEqual(expect.arrayContaining(['orbit-cloud.com']))
 
-    const popup = await kemlock.popup()
+    const popup = await klavidor.popup()
     await openCodes(popup)
     await expect(popup.getByText('Work VPN').first()).toBeVisible()
     await expect(popup.getByText(/vpn\.example\.com/).first()).toBeVisible()
@@ -331,20 +331,20 @@ test.describe('the item format, over a WebDAV vault', () => {
   })
 
   test('files are listed, and a WebDAV vault offers what it can do with them: add and download', async ({
-    kemlock,
+    klavidor,
   }) => {
     // The vault keeps its files in this browser and carries them in the WebDAV folder (cbc7620)
-    expect(await kemlock.call('syncStatus')).toMatchObject({
+    expect(await klavidor.call('syncStatus')).toMatchObject({
       place: 'webdav',
       fileSync: 'webdav',
     })
-    const note = await kemlock.call('revealNote', { id: ids.wifi })
+    const note = await klavidor.call('revealNote', { id: ids.wifi })
     expect(note.attachments).toEqual([
       expect.objectContaining({ name: fileNames.attached, size: 2048, type: 'application/pdf' }),
     ])
-    expect((await kemlock.call('files')).map((f) => f.name)).toEqual([fileNames.itemName])
+    expect((await klavidor.call('files')).map((f) => f.name)).toEqual([fileNames.itemName])
 
-    const popup = await kemlock.popup()
+    const popup = await klavidor.popup()
     await openNote(popup, 'Wi-Fi')
     await expect(popup.getByText(fileNames.attached).first()).toBeVisible()
     await expect(fileAction(popup, /^add files\b/i)).toBeVisible()

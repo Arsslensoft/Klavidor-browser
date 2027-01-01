@@ -8,23 +8,23 @@
 // server: the sign-in that follows does.
 import 'dart:typed_data';
 
-import 'package:kemlock_core/core/ids.dart';
-import 'package:kemlock_core/crypto/account/argon2id.dart';
-import 'package:kemlock_core/crypto/account/bundle.dart';
-import 'package:kemlock_core/crypto/account/encoding.dart';
-import 'package:kemlock_core/crypto/account/keys.dart';
-import 'package:kemlock_core/crypto/account/kx1.dart';
-import 'package:kemlock_core/crypto/account/password_wrap.dart';
-import 'package:kemlock_core/crypto/account/private_keys.dart';
-import 'package:kemlock_core/crypto/account/secret_key.dart';
-import 'package:kemlock_core/crypto/account/secret_key_copy.dart';
-import 'package:kemlock_core/crypto/account/sig1.dart';
-import 'package:kemlock_core/crypto/bytes.dart';
-import 'package:kemlock_core/crypto/opaque/opaque2_client.dart' show Opaque2RegistrationState, opaque2CredentialId;
-import 'package:kemlock_core/crypto/opaque/opaque_client.dart' show OpaqueException;
-import 'package:kemlock_core/features/sync/kemlock/km_api.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_auth_api.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_signin.dart'
+import 'package:klavidor_core/core/ids.dart';
+import 'package:klavidor_core/crypto/account/argon2id.dart';
+import 'package:klavidor_core/crypto/account/bundle.dart';
+import 'package:klavidor_core/crypto/account/encoding.dart';
+import 'package:klavidor_core/crypto/account/keys.dart';
+import 'package:klavidor_core/crypto/account/kx1.dart';
+import 'package:klavidor_core/crypto/account/password_wrap.dart';
+import 'package:klavidor_core/crypto/account/private_keys.dart';
+import 'package:klavidor_core/crypto/account/secret_key.dart';
+import 'package:klavidor_core/crypto/account/secret_key_copy.dart';
+import 'package:klavidor_core/crypto/account/sig1.dart';
+import 'package:klavidor_core/crypto/bytes.dart';
+import 'package:klavidor_core/crypto/opaque/opaque2_client.dart' show Opaque2RegistrationState, opaque2CredentialId;
+import 'package:klavidor_core/crypto/opaque/opaque_client.dart' show OpaqueException;
+import 'package:klavidor_core/features/sync/klavidor/km_api.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_auth_api.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_signin.dart'
     show KmOpaque, KmOpaque2, Opaque2KmOpaque2, OpaqueKmOpaque, kmCheckServerKeys;
 
 /// What the server answers a finished registration with.

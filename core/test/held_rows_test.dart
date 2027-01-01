@@ -1,6 +1,6 @@
 // What a held item is looked at by before it is kept (`heldRows`): every value, with secrets marked, hidden ones not given
 // out and private keys never.
-import 'package:kemlock_extension_core/src/spaces_service.dart' show heldRows;
+import 'package:klavidor_extension_core/src/spaces_service.dart' show heldRows;
 import 'package:test/test.dart';
 
 const login = <String, Object?>{

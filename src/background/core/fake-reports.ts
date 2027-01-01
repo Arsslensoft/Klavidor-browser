@@ -51,7 +51,7 @@ interface Internals {
   now: () => number
 }
 
-const failure = (word: string): Error => Object.assign(new Error(word), { name: 'KemlockError' })
+const failure = (word: string): Error => Object.assign(new Error(word), { name: 'KlavidorError' })
 
 /** The fake's one breach with passwords, as `fake-tools.ts` lists it. */
 const breach = { name: 'OrbitCloud', domain: 'orbit-cloud.com', breachDate: '2026-02-01' }

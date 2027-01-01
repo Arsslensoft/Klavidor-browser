@@ -1,12 +1,12 @@
 // Changing the type of a shared item: a safe code leaves its type only where it may leave its space, and an item that holds what is
 // masked (a login, a safe code, any item with a hidden field) none at all where a grant hides passwords from some member, who would
 // read the secret in the new item.
-import 'package:kemlock_core/features/spaces/space_state.dart';
-import 'package:kemlock_core/models/safe_code.dart';
-import 'package:kemlock_extension_core/src/core_service.dart';
-import 'package:kemlock_extension_core/src/failure.dart';
-import 'package:kemlock_extension_core/src/storage_area.dart';
-import 'package:kemlock_extension_core/src/tools_service.dart' show listsWith;
+import 'package:klavidor_core/features/spaces/space_state.dart';
+import 'package:klavidor_core/models/safe_code.dart';
+import 'package:klavidor_extension_core/src/core_service.dart';
+import 'package:klavidor_extension_core/src/failure.dart';
+import 'package:klavidor_extension_core/src/storage_area.dart';
+import 'package:klavidor_extension_core/src/tools_service.dart' show listsWith;
 import 'package:test/test.dart';
 
 import 'chain_kit.dart';

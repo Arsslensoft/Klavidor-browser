@@ -2,11 +2,11 @@
 // JSON with no secret. What a key or a contact holds is read from its public half, which carries the self-signatures of the
 // secret one and none of its secrets, and what is worked out from the clock (in order, expiring soon, expired, revoked) is
 // worked out each time and never stored, as in the app (`key_standing.dart`, `contact_standing.dart`).
-import 'package:kemlock_core/crypto/bytes.dart';
-import 'package:kemlock_core/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock_core/features/keys/key_bridge.dart';
-import 'package:kemlock_core/models/contact.dart';
-import 'package:kemlock_core/models/vault_key.dart';
+import 'package:klavidor_core/crypto/bytes.dart';
+import 'package:klavidor_core/crypto/keys/keys.dart' as crypto;
+import 'package:klavidor_core/features/keys/key_bridge.dart';
+import 'package:klavidor_core/models/contact.dart';
+import 'package:klavidor_core/models/vault_key.dart';
 
 import 'keys_args.dart';
 

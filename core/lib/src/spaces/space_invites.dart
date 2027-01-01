@@ -18,10 +18,10 @@
 
 library;
 
-import 'package:kemlock_core/crypto/account/bundle.dart';
-import 'package:kemlock_core/crypto/account/encoding.dart';
-import 'package:kemlock_core/features/spaces/space_chain.dart' show ChainCrypto, RealChainCrypto;
-import 'package:kemlock_core/features/sync/kemlock/km_api.dart';
+import 'package:klavidor_core/crypto/account/bundle.dart';
+import 'package:klavidor_core/crypto/account/encoding.dart';
+import 'package:klavidor_core/features/spaces/space_chain.dart' show ChainCrypto, RealChainCrypto;
+import 'package:klavidor_core/features/sync/klavidor/km_api.dart';
 
 /// The account an invitation by email would reach, and the bundle the server holds for it.
 typedef InviteeLookup = ({String account, KeyBundle bundle});

@@ -9,24 +9,24 @@ import type {
   PgpDecrypted,
   PgpEncrypted,
 } from '../../src/shared/keys-api'
-import { expect, test } from './kemlock'
+import { expect, test } from './klavidor'
 import { control } from './ui'
 
 test.describe('keys', () => {
-  test.beforeEach(async ({ kemlock }) => {
-    await kemlock.createVault()
+  test.beforeEach(async ({ klavidor }) => {
+    await klavidor.createVault()
   })
 
   test('an SSH key made in the extension is listed, handed out for authorized_keys, and its private half asks first', async ({
-    kemlock,
+    klavidor,
   }) => {
-    const key = await kemlock.call('generateKey', {
+    const key = await klavidor.call('generateKey', {
       input: { kind: 'ssh', algorithm: 'ed25519', name: 'laptop' },
     })
     expect(key).toMatchObject({ kind: 'ssh', name: 'laptop', algorithm: 'Ed25519' })
     expect(key.fingerprint).toMatch(/^SHA256:[A-Za-z0-9+/]{43}$/)
 
-    const popup = await kemlock.popup()
+    const popup = await klavidor.popup()
     await control(popup, /^keys and pgp$/i).click()
     await expect(popup.getByText('laptop').first()).toBeVisible()
     await popup.getByRole('button', { name: /open laptop/i }).click()
@@ -79,34 +79,34 @@ test.describe('keys', () => {
       .toBe(false)
   })
 
-  test('the private half is copied by the background, never by the page', async ({ kemlock }) => {
-    const key = await kemlock.call('generateKey', {
+  test('the private half is copied by the background, never by the page', async ({ klavidor }) => {
+    const key = await klavidor.call('generateKey', {
       input: { kind: 'ssh', algorithm: 'ecdsa-p256', name: 'build server' },
     })
-    await kemlock.call('copyKey', { id: key.id })
-    expect(await kemlock.clipboard()).toContain('BEGIN OPENSSH PRIVATE KEY')
+    await klavidor.call('copyKey', { id: key.id })
+    expect(await klavidor.clipboard()).toContain('BEGIN OPENSSH PRIVATE KEY')
   })
 
   test('a key exported with a passphrase asks for it when it is imported again', async ({
-    kemlock,
+    klavidor,
   }) => {
-    const key = await kemlock.call('generateKey', {
+    const key = await klavidor.call('generateKey', {
       input: { kind: 'signing', algorithm: 'ed25519', name: 'releases' },
     })
-    const out: KeyExport = await kemlock.call('exportKey', {
+    const out: KeyExport = await klavidor.call('exportKey', {
       id: key.id,
       passphrase: 'blue heron lantern',
       purpose: 'file',
     })
     expect(out.text).toContain('ENCRYPTED PRIVATE KEY')
-    await kemlock.call('deleteKey', { id: key.id })
-    await expect(kemlock.call('previewKey', { text: out.text })).rejects.toThrow(
+    await klavidor.call('deleteKey', { id: key.id })
+    await expect(klavidor.call('previewKey', { text: out.text })).rejects.toThrow(
       /keyPassphraseNeeded/,
     )
     await expect(
-      kemlock.call('previewKey', { text: out.text, passphrase: 'red heron lantern' }),
+      klavidor.call('previewKey', { text: out.text, passphrase: 'red heron lantern' }),
     ).rejects.toThrow(/keyWrongPassphrase/)
-    const added = await kemlock.call('importKey', {
+    const added = await klavidor.call('importKey', {
       text: out.text,
       passphrase: 'blue heron lantern',
       name: 'releases again',
@@ -117,7 +117,7 @@ test.describe('keys', () => {
       fingerprint: key.fingerprint,
     })
     await expect(
-      kemlock.call('importKey', {
+      klavidor.call('importKey', {
         text: out.text,
         passphrase: 'blue heron lantern',
         name: 'twice',
@@ -126,10 +126,10 @@ test.describe('keys', () => {
   })
 
   test('a contact’s key encrypts a message that only the matching key opens', async ({
-    kemlock,
+    klavidor,
   }) => {
     // Ada's key pair is made here, then only its public half is kept, as a contact
-    const adaKey = await kemlock.call('generateKey', {
+    const adaKey = await klavidor.call('generateKey', {
       input: {
         kind: 'pgp',
         type: 'ed25519',
@@ -138,13 +138,13 @@ test.describe('keys', () => {
         expiresInYears: 2,
       },
     })
-    const armored = ((await kemlock.call('keyPublic', { id: adaKey.id })) as KeyPublic).pem!
+    const armored = ((await klavidor.call('keyPublic', { id: adaKey.id })) as KeyPublic).pem!
     expect(armored).toContain('BEGIN PGP PUBLIC KEY BLOCK')
-    await kemlock.call('deleteKey', { id: adaKey.id })
+    await klavidor.call('deleteKey', { id: adaKey.id })
 
-    const preview = await kemlock.call('previewContacts', { text: armored })
+    const preview = await klavidor.call('previewContacts', { text: armored })
     expect(preview[0]).toMatchObject({ status: 'new', name: 'Ada Lovelace' })
-    const [ada]: ContactView[] = await kemlock.call('addContacts', {
+    const [ada]: ContactView[] = await klavidor.call('addContacts', {
       text: armored,
       source: 'paste',
       checked: [preview[0]!.fingerprintHex],
@@ -152,7 +152,7 @@ test.describe('keys', () => {
     expect(ada).toMatchObject({ checked: true, canEncrypt: true, standing: 'ok' })
 
     // Sam's own key signs, and is also a recipient
-    const sam: KeyView = await kemlock.call('generateKey', {
+    const sam: KeyView = await klavidor.call('generateKey', {
       input: {
         kind: 'pgp',
         type: 'ed25519',
@@ -161,32 +161,32 @@ test.describe('keys', () => {
         expiresInYears: null,
       },
     })
-    const sent: PgpEncrypted = await kemlock.call('pgpEncrypt', {
+    const sent: PgpEncrypted = await klavidor.call('pgpEncrypt', {
       data: { text: 'meet at noon' },
       contactIds: [ada!.id],
       keyIds: [sam.id],
       signWith: sam.id,
     })
     expect('text' in sent && sent.text).toContain('BEGIN PGP MESSAGE')
-    const opened: PgpDecrypted = await kemlock.call('pgpDecrypt', {
+    const opened: PgpDecrypted = await klavidor.call('pgpDecrypt', {
       text: 'text' in sent ? sent.text : '',
     })
     expect(opened).toMatchObject({ text: 'meet at noon', isText: true, encrypted: true })
     expect(opened.signatures[0]).toMatchObject({ verdict: 'good', signer: { kind: 'key' } })
 
     // To Ada alone, nothing in this vault opens it
-    const toAda: PgpEncrypted = await kemlock.call('pgpEncrypt', {
+    const toAda: PgpEncrypted = await klavidor.call('pgpEncrypt', {
       data: { text: 'for Ada' },
       contactIds: [ada!.id],
       keyIds: [],
     })
     await expect(
-      kemlock.call('pgpDecrypt', { text: 'text' in toAda ? toAda.text : '' }),
+      klavidor.call('pgpDecrypt', { text: 'text' in toAda ? toAda.text : '' }),
     ).rejects.toThrow(/pgpNoKeyOpensIt/)
   })
 
-  test('the PGP tools page encrypts a text to a contact', async ({ kemlock }) => {
-    const other = await kemlock.call('generateKey', {
+  test('the PGP tools page encrypts a text to a contact', async ({ klavidor }) => {
+    const other = await klavidor.call('generateKey', {
       input: {
         kind: 'pgp',
         type: 'ed25519',
@@ -195,11 +195,11 @@ test.describe('keys', () => {
         expiresInYears: 2,
       },
     })
-    const armored = (await kemlock.call('keyPublic', { id: other.id })).pem!
-    await kemlock.call('deleteKey', { id: other.id })
-    await kemlock.call('addContacts', { text: armored })
+    const armored = (await klavidor.call('keyPublic', { id: other.id })).pem!
+    await klavidor.call('deleteKey', { id: other.id })
+    await klavidor.call('addContacts', { text: armored })
 
-    const popup = await kemlock.popup()
+    const popup = await klavidor.popup()
     await control(popup, /^keys and pgp$/i).click()
     await popup.getByRole('button', { name: /^pgp tools$/i }).click()
     await popup.getByRole('switch', { name: /^bo$/i }).check()
@@ -219,24 +219,24 @@ test.describe('keys', () => {
   })
 
   test('SSH signatures and git commits are checked against the namespace and the key', async ({
-    kemlock,
+    klavidor,
   }) => {
-    const key = await kemlock.call('generateKey', {
+    const key = await klavidor.call('generateKey', {
       input: { kind: 'ssh', algorithm: 'ed25519', name: 'laptop' },
     })
-    const { text } = await kemlock.call('sshSign', {
+    const { text } = await klavidor.call('sshSign', {
       keyId: key.id,
       namespace: 'file',
       text: 'release notes',
     })
     expect(text).toContain('BEGIN SSH SIGNATURE')
-    const good = await kemlock.call('sshVerify', {
+    const good = await klavidor.call('sshVerify', {
       signature: text,
       namespace: 'file',
       text: 'release notes',
     })
     expect(good).toMatchObject({ verdict: 'good', own: { name: 'laptop' } })
-    const wrong = await kemlock.call('sshVerify', {
+    const wrong = await klavidor.call('sshVerify', {
       signature: text,
       namespace: 'git',
       text: 'release notes',
@@ -244,17 +244,17 @@ test.describe('keys', () => {
     expect(wrong.verdict).toBe('wrongNamespace')
   })
 
-  test('nothing of a key is in the browser’s storage in the clear', async ({ kemlock }) => {
-    const key = await kemlock.call('generateKey', {
+  test('nothing of a key is in the browser’s storage in the clear', async ({ klavidor }) => {
+    const key = await klavidor.call('generateKey', {
       input: { kind: 'ssh', algorithm: 'ed25519', name: 'zq-unique-key-name-4711' },
     })
-    const out = await kemlock.call('exportKey', { id: key.id, purpose: 'show' })
+    const out = await klavidor.call('exportKey', { id: key.id, purpose: 'show' })
     const body = out.text.split('\n')[1]!
-    const stored = JSON.stringify(await kemlock.storage())
+    const stored = JSON.stringify(await klavidor.storage())
     expect(stored).not.toContain('zq-unique-key-name-4711')
     expect(stored).not.toContain(key.fingerprint)
     expect(stored).not.toContain(body)
-    const found = await kemlock.scanProfile(['zq-unique-key-name-4711', body])
+    const found = await klavidor.scanProfile(['zq-unique-key-name-4711', body])
     expect(found).toEqual([])
   })
 })

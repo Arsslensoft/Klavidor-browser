@@ -1,10 +1,10 @@
 // What becomes of a server space the server stops naming: removed from it, or it was deleted. And what a sync keeps of a move
 // made while it ran.
-import 'package:kemlock_core/features/spaces/space_scope.dart';
-import 'package:kemlock_core/features/sync/sync.dart';
-import 'package:kemlock_core/features/sync/sync_merge.dart';
-import 'package:kemlock_core/models/secure_note.dart';
-import 'package:kemlock_extension_core/src/spaces_service.dart' show goneSpaces, keepingMoves;
+import 'package:klavidor_core/features/spaces/space_scope.dart';
+import 'package:klavidor_core/features/sync/sync.dart';
+import 'package:klavidor_core/features/sync/sync_merge.dart';
+import 'package:klavidor_core/models/secure_note.dart';
+import 'package:klavidor_extension_core/src/spaces_service.dart' show goneSpaces, keepingMoves;
 import 'package:test/test.dart';
 
 const team = '3f1c2a9e-5b7d-4c1e-8a2b-9d4e6f708192';

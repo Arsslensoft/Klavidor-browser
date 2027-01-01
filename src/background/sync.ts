@@ -6,8 +6,8 @@ import { renameDraft } from '../shared/drafts'
 import { approvalsAlarm } from './account'
 import type { Toolbar } from './toolbar'
 
-export const syncAlarm = 'kemlock-sync'
-export const syncSoonAlarm = 'kemlock-sync-soon'
+export const syncAlarm = 'klavidor-sync'
+export const syncSoonAlarm = 'klavidor-sync-soon'
 const dueKey = 'kemlock_sync_due'
 const everyMinutes = 5
 const afterChangeMs = 10_000

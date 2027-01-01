@@ -2,7 +2,7 @@
 // since it is not the popup (the popup closes when a file dialog opens, which is why this is a tab).
 import { useCallback, useEffect, useState } from 'preact/hooks'
 import { isAutomatedBrowser } from '../shared/automation'
-import { KemlockIcon } from '../shared/brand/brand'
+import { KlavidorIcon } from '../shared/brand/brand'
 import type { ExportInfo } from '../shared/transfer'
 import { Button, Notice, Tabs, TextField } from '../shared/ui/components'
 import { t } from '../shared/ui/i18n'
@@ -139,7 +139,7 @@ export function App() {
   return (
     <div class="transfer">
       <header class="head">
-        <KemlockIcon size={32} />
+        <KlavidorIcon size={32} />
         <h1>{t('transfer_title')}</h1>
       </header>
       {gate.name === 'loading' && <p class="muted">{t('transfer_loading')}</p>}

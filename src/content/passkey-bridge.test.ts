@@ -9,7 +9,7 @@ const settle = async () => {
 const id = '0123456789abcdef0123456789abcdef'
 const options = { challenge: 'AQID' }
 const begin = (over: Record<string, unknown> = {}) => ({
-  kemlockPasskey: 1,
+  klavidorPasskey: 1,
   op: 'begin',
   id,
   type: 'create',
@@ -39,7 +39,7 @@ function setup(
   const sent: Record<string, unknown>[] = []
   let heard: Listener | undefined
   const runtime: BridgeRuntime = {
-    id: 'kemlockid',
+    id: 'klavidorid',
     sendMessage: vi.fn(async (message: unknown) => {
       sent.push(message as Record<string, unknown>)
       return background(message as Record<string, unknown>)
@@ -67,7 +67,7 @@ function setup(
       return { got, port: channel.port1, close: () => channel.port1.close() }
     },
     /** What the background says to the frame, with the answer the bridge gives. */
-    fromBackground(message: unknown, sender: { id?: string } = { id: 'kemlockid' }) {
+    fromBackground(message: unknown, sender: { id?: string } = { id: 'klavidorid' }) {
       let answer: unknown
       const result = heard!(message, sender, (response) => (answer = response))
       return { answer, keptOpen: result }
@@ -182,7 +182,7 @@ describe('a request from the page script', () => {
       [begin(), { from: other }],
       [begin(), { from: null }],
       [begin(), { from: undefined }],
-      [{ ...begin(), kemlockPasskey: 2 }, {}],
+      [{ ...begin(), klavidorPasskey: 2 }, {}],
       [{ op: 'begin', id }, {}],
       ['begin', {}],
       [null, {}],
@@ -350,7 +350,7 @@ describe('a check of whether Klavidor answers here', () => {
   it('asks the background and tells the page script', async () => {
     for (const active of [true, false]) {
       const bridge = setup(() => ok({ active }))
-      const page = bridge.post({ kemlockPasskey: 1, op: 'status' })
+      const page = bridge.post({ klavidorPasskey: 1, op: 'status' })
       await settle()
       expect(bridge.sent).toEqual([{ kind: 'passkeyStatus' }])
       expect(page.got).toEqual([{ op: 'status', active }])
@@ -362,7 +362,7 @@ describe('a check of whether Klavidor answers here', () => {
     const bridge = setup(() => {
       throw new Error('gone')
     })
-    const page = bridge.post({ kemlockPasskey: 1, op: 'status' })
+    const page = bridge.post({ klavidorPasskey: 1, op: 'status' })
     await settle()
     expect(page.got).toEqual([{ op: 'status', active: false }])
     page.close()

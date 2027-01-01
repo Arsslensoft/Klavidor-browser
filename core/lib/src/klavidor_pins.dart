@@ -4,13 +4,13 @@
 // dropped by itself: only on the person's word, after the server was restored from a backup or set up again.
 import 'dart:typed_data';
 
-import 'package:kemlock_core/crypto/account/encoding.dart';
-import 'package:kemlock_core/features/sync/kemlock/km_host.dart' show KmVaultValues;
+import 'package:klavidor_core/crypto/account/encoding.dart';
+import 'package:klavidor_core/features/sync/klavidor/km_host.dart' show KmVaultValues;
 
-const keyKemlockPins = 'backmycodes_kemlock_pins';
+const keyKlavidorPins = 'backmycodes_kemlock_pins';
 
-class KemlockPins {
-  KemlockPins(this.values, {this.flush});
+class KlavidorPins {
+  KlavidorPins(this.values, {this.flush});
 
   final KmVaultValues values;
 
@@ -20,7 +20,7 @@ class KemlockPins {
   String _slot(Uri server, String email) => '${server.origin}|${email.trim().toLowerCase()}';
 
   Future<Map<String, Object?>> _read() async {
-    final stored = await values.load(keyKemlockPins);
+    final stored = await values.load(keyKlavidorPins);
     return stored is Map<String, Object?> ? Map<String, Object?>.of(stored) : <String, Object?>{};
   }
 
@@ -30,7 +30,7 @@ class KemlockPins {
   }
 
   Future<void> _write(Map<String, Object?> record) async {
-    await values.save(keyKemlockPins, record);
+    await values.save(keyKlavidorPins, record);
     await flush?.call();
   }
 
