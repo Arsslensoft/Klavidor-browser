@@ -1,11 +1,11 @@
 // Sync with Klavidor Server (docs/plans/add-kemlock-server-sync.md). These need a real server, so
 // they are skipped unless KLAVIDOR_SERVER_URL is set:
 //
-//   KLAVIDOR_SERVER_URL=https://kemlock.example \
+//   KLAVIDOR_SERVER_URL=https://klavidor.example \
 //   KLAVIDOR_SERVER_EMAIL=me@example.com KLAVIDOR_SERVER_PASSWORD='master password' \
 //   [KLAVIDOR_SERVER_TOTP_SECRET=BASE32 for an account with an authenticator] \
 //   [KLAVIDOR_SERVER_SECRET_KEY=... for an account with a Secret Key] \
-//   npm run test:e2e -- kemlock-server
+//   npm run test:e2e -- klavidor-server
 //
 // The address must be https. The account should have no other trusted device, so that its key opens
 // with the master password; an account that asks for an approval from a phone can't be signed in
