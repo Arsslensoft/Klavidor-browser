@@ -185,12 +185,12 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.0"
-  kemlock_core:
+  klavidor_core:
     dependency: "direct main"
     description:
       path: "."
-      ref: 30ae830d983c1622ca22a08467d56be727f98c71
-      resolved-ref: 30ae830d983c1622ca22a08467d56be727f98c71
+      ref: c8283b33efee3843a99b3bbeb146772cb98af27d
+      resolved-ref: c8283b33efee3843a99b3bbeb146772cb98af27d
       url: "https://github.com/Arsslensoft/Klavidor-core.git"
     source: git
     version: "0.1.0"
